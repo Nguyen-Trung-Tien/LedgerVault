@@ -6,7 +6,7 @@ alwaysApply: true
 
 # LedgerVault — Mandatory Rules
 
-Follow `AGENTS.md`, `docs/`, and `.agents/rules/` strictly:
+Follow `AGENTS.md`, `docs/`, `.agents/rules/`, and `.agents/skills/` (`core-service-module`, `desktop-ui-feature`, `db-migration-safe`, `i18n-sync`, `desktop-qa-memory-audit`) strictly:
 
 1. **Architecture:** Clean Architecture/MVVM (`Domain`, `Application`, `Infrastructure`, `App.WinUI`). `Domain` must never reference WinUI or SQLite.
 2. **Stack & Security:** `.NET 10 LTS` + WinUI 3 Stable + SQLite WAL/SQLCipher + Windows DPAPI. Central Package Management (`Directory.Packages.props`) and `NuGetAudit` (`NU1902;NU1903;NU1904` fail build). Self-Contained + MSIX App Installer.

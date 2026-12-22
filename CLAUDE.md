@@ -1,6 +1,6 @@
 # CLAUDE.md — LedgerVault
 
-Luôn đọc và tuân thủ đầy đủ hệ thống quản trị tại [AGENTS.md](AGENTS.md), thư mục `docs/`, và `.agents/rules/`.
+Luôn đọc và tuân thủ đầy đủ hệ thống quản trị tại [AGENTS.md](AGENTS.md), thư mục `docs/`, `.agents/rules/` và `.agents/skills/` (`core-service-module`, `desktop-ui-feature`, `db-migration-safe`, `i18n-sync`, `desktop-qa-memory-audit`).
 
 ## Tóm tắt nhanh
 - **Stack:** C# `.NET 10 LTS` + WinUI 3 (Windows App SDK Stable) + `CommunityToolkit.Mvvm` + SQLite WAL/SQLCipher (`LOCAL_EMBEDDED`, `STANDARD_USER`).

@@ -10,6 +10,9 @@
    - Cấm double vertical scroll và cấm tràn ngang ở `MinWidth = 1024px`.
    - Danh sách `> 50` dòng bắt buộc dùng `ListView`/`ItemsRepeater` ảo hóa (cấm `StackPanel` thường).
 6. **5 Trạng thái UI bắt buộc:** Mọi màn hình phải có `Loading`, `Empty`, `Error` (kèm mã lỗi i18n + Retry nếu retryable), `Partial/Degraded`, và `Populated`.
-7. **0 Emoji Policy:** Tuyệt đối không dùng emoji trong UI/thông báo; dùng 100% `Segoe Fluent Icons`.
-8. **Keyboard-First & Reduced Motion:** Hỗ trợ đầy đủ phím tắt (`Ctrl+K`, `Ctrl+N`, `Ctrl+S`, `Ctrl+F`, `Ctrl+L`, `Ctrl+Shift+M`, `Ctrl+,`, `F5`, `Esc`), `AutomationProperties.Name` cho nút icon, và tôn trọng `UISettings.AnimationsEnabled`.
-9. **Dirty State Guard:** Cảnh báo khi rời trang/đóng app mà form còn thay đổi chưa lưu.
+7. **Radius Scale & Border `1px` đồng bộ:**
+   - `Radius.None=0px`, `Radius.XS=4px` (badge/checkbox), `Radius.SM=6px` (button/input/menu), `Radius.MD=8px` (card L2/InfoBar), `Radius.LG=12px` (modal L3/`Ctrl+K`), `Radius.Pill=999px` (progress bar).
+   - Mọi Card L2, Panel, Input, Table Header và Modal dùng **`BorderThickness="1"`** (`1px`), không trộn `1.5px`/`2px` cho viền khung; nút bấm không đổi `Padding`/`BorderThickness` khi hover/pressed/loading (chống giật layout).
+8. **0 Emoji Policy:** Tuyệt đối không dùng emoji trong UI/thông báo; dùng 100% `Segoe Fluent Icons`.
+9. **Keyboard-First & Reduced Motion:** Hỗ trợ đầy đủ phím tắt (`Ctrl+K`, `Ctrl+N`, `Ctrl+S`, `Ctrl+F`, `Ctrl+L`, `Ctrl+Shift+M`, `Ctrl+,`, `F5`, `Esc`), `AutomationProperties.Name` cho nút icon, và tôn trọng `UISettings.AnimationsEnabled`.
+10. **Dirty State Guard:** Cảnh báo khi rời trang/đóng app mà form còn thay đổi chưa lưu.

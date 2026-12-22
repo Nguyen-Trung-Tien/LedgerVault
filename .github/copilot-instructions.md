@@ -1,6 +1,6 @@
 # GitHub Copilot Instructions — LedgerVault
 
-Always follow [AGENTS.md](AGENTS.md), `docs/`, and `.agents/rules/` when generating or editing code in this repository.
+Always follow [AGENTS.md](AGENTS.md), `docs/`, `.agents/rules/`, and `.agents/skills/` (`core-service-module`, `desktop-ui-feature`, `db-migration-safe`, `i18n-sync`, `desktop-qa-memory-audit`) when generating or editing code in this repository.
 
 - **Stack:** C# `.NET 10 LTS` + WinUI 3 (Windows App SDK Stable) + `CommunityToolkit.Mvvm` + SQLite WAL/SQLCipher (`LOCAL_EMBEDDED`, `STANDARD_USER`, `Self-Contained + MSIX App Installer`).
 - **Theme:** **Obsidian Vault** (Warm Paper / Obsidian + Navy/Sapphire + Burnished Brass). Use `ThemeResource` tokens from `ObsidianVaultTheme.xaml`, `tabular-nums`, asymmetric layouts, UI virtualization (>50 rows), 5 UI states, and **0 Emoji** (`Segoe Fluent Icons` only).
