@@ -59,4 +59,23 @@
       <Link>Strings\en\Resources.resw</Link>
     </PRIResource>
   </ItemGroup>
+
+  <!--
+    Workaround for unpackaged WinUI 3 (WindowsPackageType=None + EnableMsixTooling=false):
+    dotnet publish -o omits compiled *.xbf files and $(AssemblyName).pri, causing
+    XamlParseException in MainWindow.InitializeComponent() on launch.
+  -->
+  <Target Name="IncludeWinUIXbfAndPriInPublish" AfterTargets="Publish" Condition="'$(WindowsPackageType)' == 'None'">
+    <ItemGroup>
+      <_WinUIPublishXbf Include="$(TargetDir)**\*.xbf" />
+      <_WinUIPublishPri Include="$(TargetDir)$(AssemblyName).pri" Condition="Exists('$(TargetDir)$(AssemblyName).pri')" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_WinUIPublishXbf)"
+          DestinationFiles="@(_WinUIPublishXbf->'$(PublishDir)%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_WinUIPublishPri)"
+          DestinationFolder="$(PublishDir)"
+          SkipUnchangedFiles="true" />
+    <Message Importance="high" Text="Included @(_WinUIPublishXbf->Count()) XBF file(s) and $(AssemblyName).pri in publish output." />
+  </Target>
 </Project>

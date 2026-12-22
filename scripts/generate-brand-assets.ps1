@@ -293,38 +293,106 @@ function Save-WizardSidebarBmp {
         $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
         $g.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::ClearTypeGridFit
 
-        # Deep obsidian gradient (#0F172A -> #121826)
+        $scale = [float]($Width / 164.0)
+
+        # Deep Obsidian Vault vertical gradient (#0B0D12 -> #141923 -> #090B10)
         $bgRect = New-Object System.Drawing.Rectangle(0, 0, $Width, $Height)
         $bgBrush = New-Object System.Drawing.Drawing2D.LinearGradientBrush(
             $bgRect,
-            [System.Drawing.Color]::FromArgb(255, 15, 23, 42),
-            [System.Drawing.Color]::FromArgb(255, 18, 24, 38),
+            [System.Drawing.Color]::FromArgb(255, 11, 13, 18),
+            [System.Drawing.Color]::FromArgb(255, 9, 11, 16),
             [System.Drawing.Drawing2D.LinearGradientMode]::Vertical)
+        $blend = New-Object System.Drawing.Drawing2D.ColorBlend
+        $blend.Colors = @(
+            [System.Drawing.Color]::FromArgb(255, 11, 13, 18),
+            [System.Drawing.Color]::FromArgb(255, 20, 25, 35),
+            [System.Drawing.Color]::FromArgb(255, 12, 15, 22),
+            [System.Drawing.Color]::FromArgb(255, 9, 11, 16)
+        )
+        $blend.Positions = @(0.0, 0.36, 0.72, 1.0)
+        $bgBrush.InterpolationColors = $blend
         $g.FillRectangle($bgBrush, $bgRect)
         $bgBrush.Dispose()
 
-        # Subtle emerald radial glow (#10B981) behind the upper-center logo
-        $glowSize = [int]($Width * 1.15)
+        # Subtle architectural ledger horizontal hairlines for tactile vault depth
+        $gridPen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(10, 212, 165, 90), 1)
+        $gridStep = [Math]::Max(8, [int][Math]::Round(18 * $scale))
+        for ($gy = $gridStep; $gy -lt $Height; $gy += $gridStep) {
+            $g.DrawLine($gridPen, 0, $gy, $Width, $gy)
+        }
+        $gridPen.Dispose()
+
+        # Outer Sapphire/Teal ambient radial glow matching the LV metallic bevel
+        $glowSize = [int]($Width * 1.28)
         $glowX = [int](($Width - $glowSize) / 2)
-        $glowY = [int]($Height * 0.14)
+        $glowY = [int]($Height * 0.11)
         $glowPath = New-Object System.Drawing.Drawing2D.GraphicsPath
         $glowPath.AddEllipse($glowX, $glowY, $glowSize, $glowSize)
         $pgb = New-Object System.Drawing.Drawing2D.PathGradientBrush($glowPath)
-        $pgb.CenterColor = [System.Drawing.Color]::FromArgb(52, 16, 185, 129)
-        $pgb.SurroundColors = @([System.Drawing.Color]::FromArgb(0, 16, 185, 129))
+        $pgb.CenterColor = [System.Drawing.Color]::FromArgb(46, 56, 189, 248)
+        $pgb.SurroundColors = @([System.Drawing.Color]::FromArgb(0, 14, 165, 233))
         $g.FillPath($pgb, $glowPath)
         $pgb.Dispose()
         $glowPath.Dispose()
 
-        # Hairline vertical right separator edge
-        $edgePen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(80, 16, 185, 129), 1)
+        # Secondary subtle Burnished Brass warmth behind emblem
+        $brassGlowSize = [int]($Width * 0.88)
+        $brassGlowX = [int](($Width - $brassGlowSize) / 2)
+        $brassGlowY = [int]($Height * 0.22)
+        $brassPath = New-Object System.Drawing.Drawing2D.GraphicsPath
+        $brassPath.AddEllipse($brassGlowX, $brassGlowY, $brassGlowSize, $brassGlowSize)
+        $bpgb = New-Object System.Drawing.Drawing2D.PathGradientBrush($brassPath)
+        $bpgb.CenterColor = [System.Drawing.Color]::FromArgb(24, 212, 165, 90)
+        $bpgb.SurroundColors = @([System.Drawing.Color]::FromArgb(0, 154, 107, 47))
+        $g.FillPath($bpgb, $brassPath)
+        $bpgb.Dispose()
+        $brassPath.Dispose()
+
+        # Top Burnished Brass hairline bar
+        $topBarH = [Math]::Max(2, [int][Math]::Round(2 * $scale))
+        $topBarBrush = New-Object System.Drawing.Drawing2D.LinearGradientBrush(
+            (New-Object System.Drawing.Rectangle(0, 0, $Width, $topBarH)),
+            [System.Drawing.Color]::FromArgb(255, 154, 107, 47),
+            [System.Drawing.Color]::FromArgb(255, 212, 165, 90),
+            [System.Drawing.Drawing2D.LinearGradientMode]::Horizontal)
+        $g.FillRectangle($topBarBrush, 0, 0, $Width, $topBarH)
+        $topBarBrush.Dispose()
+
+        # Subtle inner framing corner ticks (precision vault motif)
+        $tickPen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(65, 212, 165, 90), [Math]::Max(1, [int][Math]::Round(1 * $scale)))
+        $pad = [int][Math]::Round(10 * $scale)
+        $tickLen = [int][Math]::Round(10 * $scale)
+        # Top-left
+        $g.DrawLine($tickPen, $pad, $pad, $pad + $tickLen, $pad)
+        $g.DrawLine($tickPen, $pad, $pad, $pad, $pad + $tickLen)
+        # Top-right
+        $g.DrawLine($tickPen, $Width - $pad - $tickLen, $pad, $Width - $pad, $pad)
+        $g.DrawLine($tickPen, $Width - $pad, $pad, $Width - $pad, $pad + $tickLen)
+        # Bottom-left
+        $g.DrawLine($tickPen, $pad, $Height - $pad, $pad + $tickLen, $Height - $pad)
+        $g.DrawLine($tickPen, $pad, $Height - $pad - $tickLen, $pad, $Height - $pad)
+        # Bottom-right
+        $g.DrawLine($tickPen, $Width - $pad - $tickLen, $Height - $pad, $Width - $pad, $Height - $pad)
+        $g.DrawLine($tickPen, $Width - $pad, $Height - $pad - $tickLen, $Width - $pad, $Height - $pad)
+        $tickPen.Dispose()
+
+        # Right vertical separator edge in Burnished Brass
+        $edgePen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(95, 212, 165, 90), 1)
         $g.DrawLine($edgePen, $Width - 1, 0, $Width - 1, $Height)
         $edgePen.Dispose()
 
-        # Crisp centered logo in upper section (progressive mipmap downsampling)
+        # Soft drop shadow + crisp centered logo in upper section
         $logoSize = [int][Math]::Round($Width * 0.56)
         $logoX = [int](($Width - $logoSize) / 2)
-        $logoY = [int][Math]::Round($Height * 0.21)
+        $logoY = [int][Math]::Round($Height * 0.19)
+
+        $ringPad = [int][Math]::Round(4 * $scale)
+        $ringRect = New-RoundedRectPath -X ($logoX - $ringPad) -Y ($logoY - $ringPad) -Width ($logoSize + $ringPad * 2) -Height ($logoSize + $ringPad * 2) -Radius ([float]($logoSize * 0.23))
+        $ringPen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(65, 212, 165, 90), [Math]::Max(1, [float](1.0 * $scale)))
+        $g.DrawPath($ringPen, $ringRect)
+        $ringPen.Dispose()
+        $ringRect.Dispose()
+
         $logoScaled = Resize-BitmapMipmap -Source $Logo -TargetWidth $logoSize -TargetHeight $logoSize
         try {
             $g.DrawImage($logoScaled, $logoX, $logoY, $logoSize, $logoSize)
@@ -332,36 +400,64 @@ function Save-WizardSidebarBmp {
             $logoScaled.Dispose()
         }
 
-        # Minimalist brand title
-        $scale = [float]($Width / 164.0)
-        $titleFont = New-Object System.Drawing.Font("Segoe UI", [float](13.0 * $scale), [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Point)
-        $subFont = New-Object System.Drawing.Font("Segoe UI", [float](7.5 * $scale), [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Point)
+        # Brand typography
+        $titleFont = New-Object System.Drawing.Font("Segoe UI", [float](13.5 * $scale), [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Point)
+        $subFont = New-Object System.Drawing.Font("Segoe UI", [float](7.2 * $scale), [System.Drawing.FontStyle]::Regular, [System.Drawing.GraphicsUnit]::Point)
+        $badgeFont = New-Object System.Drawing.Font("Segoe UI", [float](6.0 * $scale), [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Point)
+
         $sf = New-Object System.Drawing.StringFormat
         $sf.Alignment = [System.Drawing.StringAlignment]::Center
         $sf.LineAlignment = [System.Drawing.StringAlignment]::Near
 
-        $titleBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(245, 237, 234, 228))
-        $subBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(190, 163, 179, 198))
-        $accentBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(200, 16, 185, 129))
+        $titleBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(250, 247, 245, 240))
+        $subBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(195, 178, 188, 204))
+        $brassBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(235, 212, 165, 90))
+        $brassDimBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(150, 154, 107, 47))
 
-        $textTop = [float]($logoY + $logoSize + (14 * $scale))
-        $titleRect = New-Object System.Drawing.RectangleF(0, $textTop, $Width, (30 * $scale))
+        $textTop = [float]($logoY + $logoSize + (16 * $scale))
+        $titleRect = New-Object System.Drawing.RectangleF(0, $textTop, $Width, (28 * $scale))
         $g.DrawString("LedgerVault", $titleFont, $titleBrush, $titleRect, $sf)
 
-        # Subtle emerald divider bar
-        $barW = [int](28 * $scale)
-        $barH = [Math]::Max(1, [int](2 * $scale))
-        $g.FillRectangle($accentBrush, [int](($Width - $barW) / 2), [int]($textTop + 26 * $scale), $barW, $barH)
+        # Signature double-line ledger rule in Burnished Brass
+        $barW = [int][Math]::Round(36 * $scale)
+        $barX = [int](($Width - $barW) / 2)
+        $barY1 = [int][Math]::Round($textTop + 26 * $scale)
+        $barY2 = $barY1 + [Math]::Max(2, [int][Math]::Round(3 * $scale))
+        $g.FillRectangle($brassBrush, $barX, $barY1, $barW, [Math]::Max(1, [int][Math]::Round(1.5 * $scale)))
+        $g.FillRectangle($brassDimBrush, $barX + [int](4 * $scale), $barY2, $barW - [int](8 * $scale), [Math]::Max(1, [int][Math]::Round(1 * $scale)))
 
-        $subRect = New-Object System.Drawing.RectangleF((8 * $scale), ($textTop + 34 * $scale), ($Width - 16 * $scale), (32 * $scale))
-        $g.DrawString("Personal Wealth & Cashflow OS", $subFont, $subBrush, $subRect, $sf)
+        $subRect = New-Object System.Drawing.RectangleF((10 * $scale), ($textTop + 35 * $scale), ($Width - 20 * $scale), (30 * $scale))
+        $g.DrawString("Personal Wealth`n& Cashflow OS", $subFont, $subBrush, $subRect, $sf)
+
+        # Bottom subtle pill badge: AES-256  |  LOCAL-FIRST
+        $pillW = [float]($Width - 36 * $scale)
+        $pillH = [float](18 * $scale)
+        $pillX = [float](($Width - $pillW) / 2.0)
+        $pillY = [float]($Height - $pad - $pillH - 8 * $scale)
+        $pillPath = New-RoundedRectPath -X $pillX -Y $pillY -Width $pillW -Height $pillH -Radius ([float]($pillH / 2.0))
+        $pillFill = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(40, 212, 165, 90))
+        $pillPen = New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(95, 212, 165, 90), [Math]::Max(1, [float](0.8 * $scale)))
+        $g.FillPath($pillFill, $pillPath)
+        $g.DrawPath($pillPen, $pillPath)
+        $pillFill.Dispose()
+        $pillPen.Dispose()
+        $pillPath.Dispose()
+
+        $sfMid = New-Object System.Drawing.StringFormat
+        $sfMid.Alignment = [System.Drawing.StringAlignment]::Center
+        $sfMid.LineAlignment = [System.Drawing.StringAlignment]::Center
+        $badgeRect = New-Object System.Drawing.RectangleF($pillX, $pillY, $pillW, $pillH)
+        $g.DrawString("AES-256  •  LOCAL-FIRST", $badgeFont, $brassBrush, $badgeRect, $sfMid)
 
         $titleFont.Dispose()
         $subFont.Dispose()
+        $badgeFont.Dispose()
         $sf.Dispose()
+        $sfMid.Dispose()
         $titleBrush.Dispose()
         $subBrush.Dispose()
-        $accentBrush.Dispose()
+        $brassBrush.Dispose()
+        $brassDimBrush.Dispose()
 
         $bmp.Save($OutputPath, [System.Drawing.Imaging.ImageFormat]::Bmp)
     } finally {
@@ -384,19 +480,25 @@ function Save-WizardSmallBmp {
         $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
         $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
 
-        # Dark obsidian matching header background (#0F172A -> #121826)
+        # Obsidian Vault matching background (#0B0D12 -> #141923)
         $rect = New-Object System.Drawing.Rectangle(0, 0, $Width, $Height)
         $bgBrush = New-Object System.Drawing.Drawing2D.LinearGradientBrush(
             $rect,
-            [System.Drawing.Color]::FromArgb(255, 15, 23, 42),
-            [System.Drawing.Color]::FromArgb(255, 18, 24, 38),
+            [System.Drawing.Color]::FromArgb(255, 11, 13, 18),
+            [System.Drawing.Color]::FromArgb(255, 20, 25, 35),
             [System.Drawing.Drawing2D.LinearGradientMode]::ForwardDiagonal)
         $g.FillRectangle($bgBrush, $rect)
         $bgBrush.Dispose()
 
-        $logoSize = [int][Math]::Round([Math]::Min($Width, $Height) * 0.80)
+        # Subtle bottom Burnished Brass hairline
+        $barH = [Math]::Max(1, [int][Math]::Round($Height * 0.035))
+        $brassBrush = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(220, 212, 165, 90))
+        $g.FillRectangle($brassBrush, 0, $Height - $barH, $Width, $barH)
+        $brassBrush.Dispose()
+
+        $logoSize = [int][Math]::Round([Math]::Min($Width, $Height) * 0.78)
         $x = [int](($Width - $logoSize) / 2)
-        $y = [int](($Height - $logoSize) / 2)
+        $y = [int](($Height - $barH - $logoSize) / 2)
         $logoScaled = Resize-BitmapMipmap -Source $Logo -TargetWidth $logoSize -TargetHeight $logoSize -SharpenSmall
         try {
             $g.DrawImage($logoScaled, $x, $y, $logoSize, $logoSize)
