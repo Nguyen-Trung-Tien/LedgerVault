@@ -8,7 +8,7 @@ namespace LedgerVault.App.WinUI.Controls.Layout;
 public sealed partial class AdaptivePageShell : UserControl
 {
     private const double UltraCompactWidthThreshold = 700.0;
-    private const double CompactWidthThreshold = 1100.0;
+    private const double CompactWidthThreshold = 960.0;
 
     public static readonly DependencyProperty TitleProperty = DependencyProperty.Register(
         nameof(Title), typeof(string), typeof(AdaptivePageShell), new PropertyMetadata(string.Empty, OnHeaderPropertyChanged));

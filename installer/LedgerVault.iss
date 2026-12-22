@@ -4,7 +4,7 @@
 ;         never touches %LocalAppData%\LedgerVault\vaults\ on uninstall or upgrade.
 
 #ifndef MyAppVersion
-  #define MyAppVersion "0.1.0"
+  #define MyAppVersion "1.0.0"
 #endif
 
 #ifndef PublishDir

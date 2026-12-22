@@ -16,7 +16,7 @@ $installerOutDir = Join-Path $repoRoot "artifacts\installer"
 [xml]$propsXml = Get-Content $propsPath
 $version = ($propsXml.Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1)
 if ([string]::IsNullOrWhiteSpace($version)) {
-    $version = "0.1.0"
+    $version = "1.0.0"
 }
 
 Write-Host "[1/3] LedgerVault version: $version" -ForegroundColor Cyan

@@ -133,10 +133,12 @@
                         PaneDisplayMode="Left"
                         IsBackButtonVisible="Collapsed"
                         IsSettingsVisible="True"
-                        OpenPaneLength="232"
+                        OpenPaneLength="240"
                         CompactPaneLength="48"
                         CompactModeThresholdWidth="820"
                         ExpandedModeThresholdWidth="1100"
+                        PaneOpening="OnNavPaneOpening"
+                        PaneClosing="OnNavPaneClosing"
                         SelectionChanged="OnNavigationSelectionChanged">
             <NavigationView.MenuItems>
                 <NavigationViewItemHeader x:Name="NavHeaderDaily" Content="Hằng ngày" />
@@ -147,6 +149,7 @@
                     <NavigationViewItem.Icon><FontIcon Glyph="&#xE8AB;" /></NavigationViewItem.Icon>
                 </NavigationViewItem>
 
+                <NavigationViewItemSeparator x:Name="NavSepPlanning" Visibility="Collapsed" />
                 <NavigationViewItemHeader x:Name="NavHeaderPlanning" Content="Kế hoạch" />
                 <NavigationViewItem Content="Tài khoản &amp; Ví" Tag="accounts">
                     <NavigationViewItem.Icon><FontIcon Glyph="&#xE8C7;" /></NavigationViewItem.Icon>
@@ -161,6 +164,7 @@
                     <NavigationViewItem.Icon><FontIcon Glyph="&#xE8EC;" /></NavigationViewItem.Icon>
                 </NavigationViewItem>
 
+                <NavigationViewItemSeparator x:Name="NavSepWealth" Visibility="Collapsed" />
                 <NavigationViewItemHeader x:Name="NavHeaderWealth" Content="Tài sản &amp; Nợ" />
                 <NavigationViewItem Content="Thẻ &amp; Nợ" Tag="debts">
                     <NavigationViewItem.Icon><FontIcon Glyph="&#xE8C7;" /></NavigationViewItem.Icon>
@@ -172,6 +176,7 @@
                     <NavigationViewItem.Icon><FontIcon Glyph="&#xE9D9;" /></NavigationViewItem.Icon>
                 </NavigationViewItem>
 
+                <NavigationViewItemSeparator x:Name="NavSepTools" Visibility="Collapsed" />
                 <NavigationViewItemHeader x:Name="NavHeaderTools" Content="Công cụ" />
                 <NavigationViewItem Content="Nhập sao kê" Tag="import">
                     <NavigationViewItem.Icon><FontIcon Glyph="&#xE8B5;" /></NavigationViewItem.Icon>

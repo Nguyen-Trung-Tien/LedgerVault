@@ -13,7 +13,6 @@
             <Grid x:Name="ScrollInnerGrid"
                   Padding="24"
                   RowSpacing="16"
-                  MaxWidth="1440"
                   HorizontalAlignment="Stretch">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />

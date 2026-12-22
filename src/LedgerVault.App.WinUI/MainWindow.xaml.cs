@@ -42,6 +42,8 @@ public sealed partial class MainWindow : Window
     private string _currentTag = "dashboard";
     private bool _suppressNavSelection;
     private bool _isWindowActive = true;
+    private bool _userPreferredPaneOpen = true;
+    private bool _isApplyingResponsiveChrome;
 
     private static readonly (string Tag, string I18nKey, string FallbackTitle, string Glyph)[] CommandItems =
     [
@@ -112,6 +114,7 @@ public sealed partial class MainWindow : Window
         _appWindow.Changed += OnAppWindowChanged;
 
         SyncTitleBarTheme(isActive: true);
+        SyncNavHeaderVisibility(NavView.IsPaneOpen);
 
         _inactivityLockService.Start(DispatcherQueue);
         _ = RefreshActiveVaultBadgeAsync();
@@ -183,8 +186,17 @@ public sealed partial class MainWindow : Window
         NavView.IsPaneToggleButtonVisible = !isLocked;
         if (isLocked)
         {
-            NavView.IsPaneOpen = false;
-            NavView.PaneDisplayMode = NavigationViewPaneDisplayMode.LeftMinimal;
+            _isApplyingResponsiveChrome = true;
+            try
+            {
+                NavView.IsPaneOpen = false;
+                NavView.PaneDisplayMode = NavigationViewPaneDisplayMode.LeftMinimal;
+                SyncNavHeaderVisibility(isPaneOpen: false);
+            }
+            finally
+            {
+                _isApplyingResponsiveChrome = false;
+            }
         }
         else
         {
@@ -234,58 +246,111 @@ public sealed partial class MainWindow : Window
         ApplyResponsiveChrome(logicalW);
     }
 
+    private void OnNavPaneOpening(NavigationView sender, object args)
+    {
+        SyncNavHeaderVisibility(isPaneOpen: true);
+        if (!_isApplyingResponsiveChrome && !_appLockService.IsLocked && NavView.PaneDisplayMode == NavigationViewPaneDisplayMode.Left)
+        {
+            _userPreferredPaneOpen = true;
+        }
+    }
+
+    private void OnNavPaneClosing(NavigationView sender, NavigationViewPaneClosingEventArgs args)
+    {
+        SyncNavHeaderVisibility(isPaneOpen: false);
+        if (!_isApplyingResponsiveChrome && !_appLockService.IsLocked && NavView.PaneDisplayMode == NavigationViewPaneDisplayMode.Left)
+        {
+            _userPreferredPaneOpen = false;
+        }
+    }
+
+    private void SyncNavHeaderVisibility(bool isPaneOpen)
+    {
+        var headerVis = isPaneOpen ? Visibility.Visible : Visibility.Collapsed;
+        var sepVis = isPaneOpen ? Visibility.Collapsed : Visibility.Visible;
+
+        NavHeaderDaily.Visibility = headerVis;
+        NavHeaderPlanning.Visibility = headerVis;
+        NavHeaderWealth.Visibility = headerVis;
+        NavHeaderTools.Visibility = headerVis;
+
+        NavSepPlanning.Visibility = sepVis;
+        NavSepWealth.Visibility = sepVis;
+        NavSepTools.Visibility = sepVis;
+    }
+
     private void ApplyResponsiveChrome(double logicalW)
     {
-        if (_appLockService.IsLocked)
+        _isApplyingResponsiveChrome = true;
+        try
         {
-            NavView.IsPaneOpen = false;
-            NavView.PaneDisplayMode = NavigationViewPaneDisplayMode.LeftMinimal;
-            return;
-        }
-
-        var bp = WindowBreakpointService.Resolve(logicalW);
-
-        switch (bp)
-        {
-            case WindowBreakpoint.UltraCompact:
+            if (_appLockService.IsLocked)
+            {
+                NavView.IsPaneOpen = false;
                 NavView.PaneDisplayMode = NavigationViewPaneDisplayMode.LeftMinimal;
-                NavView.IsPaneOpen = false;
-                BrandTitleText.Visibility = Visibility.Collapsed;
-                ActiveVaultBadgeText.Visibility = Visibility.Collapsed;
-                CommandPaletteTrigger.MinWidth = 36;
-                CommandPaletteTriggerText.Visibility = Visibility.Collapsed;
-                QuickAddTitleBarText.Visibility = Visibility.Collapsed;
-                break;
+                SyncNavHeaderVisibility(isPaneOpen: false);
+                return;
+            }
 
-            case WindowBreakpoint.Compact:
-                NavView.PaneDisplayMode = NavigationViewPaneDisplayMode.LeftCompact;
-                NavView.IsPaneOpen = false;
-                BrandTitleText.Visibility = Visibility.Visible;
-                ActiveVaultBadgeText.Visibility = Visibility.Visible;
-                CommandPaletteTrigger.MinWidth = 150;
-                CommandPaletteTriggerText.Visibility = Visibility.Visible;
-                QuickAddTitleBarText.Visibility = Visibility.Collapsed;
-                break;
+            var wasNarrowMode = NavView.PaneDisplayMode != NavigationViewPaneDisplayMode.Left;
+            var bp = WindowBreakpointService.Resolve(logicalW);
 
-            case WindowBreakpoint.Medium:
-                NavView.PaneDisplayMode = NavigationViewPaneDisplayMode.Left;
-                NavView.OpenPaneLength = 220;
-                BrandTitleText.Visibility = Visibility.Visible;
-                ActiveVaultBadgeText.Visibility = Visibility.Visible;
-                CommandPaletteTrigger.MinWidth = 220;
-                CommandPaletteTriggerText.Visibility = Visibility.Visible;
-                QuickAddTitleBarText.Visibility = Visibility.Visible;
-                break;
+            switch (bp)
+            {
+                case WindowBreakpoint.UltraCompact:
+                    NavView.PaneDisplayMode = NavigationViewPaneDisplayMode.LeftMinimal;
+                    NavView.IsPaneOpen = false;
+                    BrandTitleText.Visibility = Visibility.Collapsed;
+                    ActiveVaultBadgeText.Visibility = Visibility.Collapsed;
+                    CommandPaletteTrigger.MinWidth = 36;
+                    CommandPaletteTriggerText.Visibility = Visibility.Collapsed;
+                    QuickAddTitleBarText.Visibility = Visibility.Collapsed;
+                    break;
 
-            default:
-                NavView.PaneDisplayMode = NavigationViewPaneDisplayMode.Left;
-                NavView.OpenPaneLength = 240;
-                BrandTitleText.Visibility = Visibility.Visible;
-                ActiveVaultBadgeText.Visibility = Visibility.Visible;
-                CommandPaletteTrigger.MinWidth = 260;
-                CommandPaletteTriggerText.Visibility = Visibility.Visible;
-                QuickAddTitleBarText.Visibility = Visibility.Visible;
-                break;
+                case WindowBreakpoint.Compact:
+                    NavView.PaneDisplayMode = NavigationViewPaneDisplayMode.LeftCompact;
+                    NavView.IsPaneOpen = false;
+                    BrandTitleText.Visibility = Visibility.Visible;
+                    ActiveVaultBadgeText.Visibility = Visibility.Visible;
+                    CommandPaletteTrigger.MinWidth = 150;
+                    CommandPaletteTriggerText.Visibility = Visibility.Visible;
+                    QuickAddTitleBarText.Visibility = Visibility.Collapsed;
+                    break;
+
+                case WindowBreakpoint.Medium:
+                    NavView.PaneDisplayMode = NavigationViewPaneDisplayMode.Left;
+                    NavView.OpenPaneLength = 220;
+                    if (wasNarrowMode)
+                    {
+                        NavView.IsPaneOpen = _userPreferredPaneOpen;
+                    }
+                    BrandTitleText.Visibility = Visibility.Visible;
+                    ActiveVaultBadgeText.Visibility = Visibility.Visible;
+                    CommandPaletteTrigger.MinWidth = 220;
+                    CommandPaletteTriggerText.Visibility = Visibility.Visible;
+                    QuickAddTitleBarText.Visibility = Visibility.Visible;
+                    break;
+
+                default:
+                    NavView.PaneDisplayMode = NavigationViewPaneDisplayMode.Left;
+                    NavView.OpenPaneLength = 240;
+                    if (wasNarrowMode)
+                    {
+                        NavView.IsPaneOpen = _userPreferredPaneOpen;
+                    }
+                    BrandTitleText.Visibility = Visibility.Visible;
+                    ActiveVaultBadgeText.Visibility = Visibility.Visible;
+                    CommandPaletteTrigger.MinWidth = 260;
+                    CommandPaletteTriggerText.Visibility = Visibility.Visible;
+                    QuickAddTitleBarText.Visibility = Visibility.Visible;
+                    break;
+            }
+
+            SyncNavHeaderVisibility(NavView.IsPaneOpen);
+        }
+        finally
+        {
+            _isApplyingResponsiveChrome = false;
         }
     }
 
