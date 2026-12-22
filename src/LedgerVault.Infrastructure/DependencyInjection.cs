@@ -1,4 +1,5 @@
 using LedgerVault.Application.Interfaces;
+using LedgerVault.Infrastructure.Concurrency;
 using LedgerVault.Infrastructure.Config;
 using LedgerVault.Infrastructure.Database;
 using LedgerVault.Infrastructure.Logging;
@@ -32,12 +33,17 @@ public static class DependencyInjection
         });
 
         services.AddSingleton<ISafePathValidator, SafePathValidator>();
+        services.AddSingleton<IFileSystemGuard, FileSystemGuard>();
         services.AddSingleton<IKeyStore, DpapiKeyStore>();
+        services.AddSingleton<ISecretStorePort, DpapiSecretStorePort>();
         services.AddSingleton<ISettingsService, SettingsStore>();
         services.AddSingleton<ISqliteConnectionFactory, SqliteConnectionFactory>();
         services.AddSingleton<IMigrationRunner, MigrationRunner>();
         services.AddSingleton<ISeedRunner, SeedRunner>();
         services.AddSingleton<IAuditLogService, AuditLogService>();
+        services.AddSingleton<IVaultCryptoService, VaultCryptoService>();
+        services.AddSingleton<ILedgerService, LedgerService>();
+        services.AddSingleton<IBackgroundTaskRunner, BackgroundTaskRunner>();
         services.AddSingleton<IDatabaseBootstrapper, DatabaseBootstrapper>();
 
         return services;

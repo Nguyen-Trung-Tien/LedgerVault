@@ -1,0 +1,770 @@
+using LedgerVault.Application.Common;
+using LedgerVault.Application.Interfaces;
+using LedgerVault.Application.Validation;
+using LedgerVault.Domain.Entities;
+using LedgerVault.Domain.Enums;
+using LedgerVault.Domain.Primitives;
+using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.Logging;
+
+namespace LedgerVault.Infrastructure.Database;
+
+/// <summary>
+/// Transactional double-entry ledger service enforcing:
+/// - Σ Debit == Σ Credit in base minor units before write
+/// - Explicit SQLite transaction wrapping multi-table writes (Transfer, Split, Reversal, Void)
+/// - Single-Writer Gate (SemaphoreSlim(1,1))
+/// - Optimistic Locking (WHERE id = @id AND version = @expectedVersion)
+/// - Append-only audit_logs inside the same atomic transaction
+/// - 100% parameterized queries & zero hard-coded UI error text
+/// </summary>
+public sealed class LedgerService(
+    ISqliteConnectionFactory connectionFactory,
+    ILogger<LedgerService> logger) : ILedgerService
+{
+    public async Task<Result<JournalEntry>> PostJournalEntryAsync(
+        PostJournalEntryRequest request,
+        CancellationToken ct = default)
+    {
+        if (Guards.ValidatePostJournalEntry(request) is { } validationError)
+        {
+            return Result<JournalEntry>.Fail(validationError);
+        }
+
+        await connectionFactory.WriteGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var connResult = await connectionFactory.OpenVaultConnectionAsync(request.VaultId, ct).ConfigureAwait(false);
+            if (!connResult.IsSuccess || connResult.Value is null)
+            {
+                return Result<JournalEntry>.Fail(connResult.Error ?? ErrorCatalog.Create(ErrorCodes.InternalUnexpected));
+            }
+
+            await using var connection = connResult.Value;
+            await using var transaction = (SqliteTransaction)await connection.BeginTransactionAsync(ct).ConfigureAwait(false);
+
+            var entryId = EntityId.New();
+            var now = DateTimeOffset.UtcNow.ToString("O");
+            var entryTypeText = ToDbEntryType(request.EntryType);
+
+            await using (var insertEntry = connection.CreateCommand())
+            {
+                insertEntry.Transaction = transaction;
+                insertEntry.CommandText = """
+                    INSERT INTO journal_entries (
+                        id, entry_date, description, status, entry_type,
+                        reversed_entry_id, import_batch_id, recurring_rule_id,
+                        import_hash, notes, version, created_at, updated_at
+                    ) VALUES (
+                        @id, @entry_date, @description, 'POSTED', @entry_type,
+                        NULL, @import_batch_id, @recurring_rule_id,
+                        @import_hash, @notes, 1, @created_at, @updated_at
+                    );
+                    """;
+                insertEntry.Parameters.AddWithValue("@id", entryId);
+                insertEntry.Parameters.AddWithValue("@entry_date", request.EntryDate);
+                insertEntry.Parameters.AddWithValue("@description", request.Description.Trim());
+                insertEntry.Parameters.AddWithValue("@entry_type", entryTypeText);
+                insertEntry.Parameters.AddWithValue("@import_batch_id", (object?)request.ImportBatchId ?? DBNull.Value);
+                insertEntry.Parameters.AddWithValue("@recurring_rule_id", (object?)request.RecurringRuleId ?? DBNull.Value);
+                insertEntry.Parameters.AddWithValue("@import_hash", (object?)request.ImportHash ?? DBNull.Value);
+                insertEntry.Parameters.AddWithValue("@notes", (object?)request.Notes ?? DBNull.Value);
+                insertEntry.Parameters.AddWithValue("@created_at", now);
+                insertEntry.Parameters.AddWithValue("@updated_at", now);
+                await insertEntry.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+
+            foreach (var line in request.Lines)
+            {
+                await InsertJournalLineAsync(connection, transaction, entryId, line, ct).ConfigureAwait(false);
+            }
+
+            await InsertAuditLogAsync(
+                connection,
+                transaction,
+                AuditEventCodes.EntryPosted,
+                "journal_entry",
+                entryId,
+                $"{{\"entryType\":\"{entryTypeText}\",\"lineCount\":{request.Lines.Count}}}",
+                ct).ConfigureAwait(false);
+
+            await transaction.CommitAsync(ct).ConfigureAwait(false);
+
+            return Result<JournalEntry>.Ok(new JournalEntry(
+                Id: entryId,
+                EntryDate: request.EntryDate,
+                Description: request.Description.Trim(),
+                Status: EntryStatus.Posted,
+                EntryType: request.EntryType,
+                ReversedEntryId: null,
+                ImportBatchId: request.ImportBatchId,
+                RecurringRuleId: request.RecurringRuleId,
+                ImportHash: request.ImportHash,
+                Notes: request.Notes,
+                Version: 1,
+                CreatedAt: now,
+                UpdatedAt: now));
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (SqliteException ex)
+        {
+            logger.LogError(ex, "SQLite failure posting journal entry (code {Code}).", ex.SqliteErrorCode);
+            return MapSqliteError<JournalEntry>(ex);
+        }
+        finally
+        {
+            connectionFactory.WriteGate.Release();
+        }
+    }
+
+    public async Task<Result<JournalEntry>> UpdateJournalEntryAsync(
+        UpdateJournalEntryRequest request,
+        CancellationToken ct = default)
+    {
+        if (Guards.ValidateUpdateJournalEntry(request) is { } validationError)
+        {
+            return Result<JournalEntry>.Fail(validationError);
+        }
+
+        await connectionFactory.WriteGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var connResult = await connectionFactory.OpenVaultConnectionAsync(request.VaultId, ct).ConfigureAwait(false);
+            if (!connResult.IsSuccess || connResult.Value is null)
+            {
+                return Result<JournalEntry>.Fail(connResult.Error ?? ErrorCatalog.Create(ErrorCodes.InternalUnexpected));
+            }
+
+            await using var connection = connResult.Value;
+            await using var transaction = (SqliteTransaction)await connection.BeginTransactionAsync(ct).ConfigureAwait(false);
+
+            var existing = await ReadEntryAsync(connection, transaction, request.EntryId, ct).ConfigureAwait(false);
+            if (existing is null)
+            {
+                await transaction.RollbackAsync(ct).ConfigureAwait(false);
+                return ErrorCatalog.Fail<JournalEntry>(ErrorCodes.IoFileNotFound);
+            }
+
+            if (existing.Status == EntryStatus.Reconciled)
+            {
+                await transaction.RollbackAsync(ct).ConfigureAwait(false);
+                return ErrorCatalog.Fail<JournalEntry>(ErrorCodes.LedgerReconciledLocked);
+            }
+
+            if (existing.Status == EntryStatus.Reversed || existing.Status == EntryStatus.Voided)
+            {
+                await transaction.RollbackAsync(ct).ConfigureAwait(false);
+                return ErrorCatalog.Fail<JournalEntry>(ErrorCodes.LedgerAlreadyReversed);
+            }
+
+            var now = DateTimeOffset.UtcNow.ToString("O");
+            await using (var updateCmd = connection.CreateCommand())
+            {
+                updateCmd.Transaction = transaction;
+                updateCmd.CommandText = """
+                    UPDATE journal_entries
+                    SET entry_date = @entry_date,
+                        description = @description,
+                        notes = @notes,
+                        version = version + 1,
+                        updated_at = @updated_at
+                    WHERE id = @id AND version = @expected_version;
+                    """;
+                updateCmd.Parameters.AddWithValue("@entry_date", request.EntryDate);
+                updateCmd.Parameters.AddWithValue("@description", request.Description.Trim());
+                updateCmd.Parameters.AddWithValue("@notes", (object?)request.Notes ?? DBNull.Value);
+                updateCmd.Parameters.AddWithValue("@updated_at", now);
+                updateCmd.Parameters.AddWithValue("@id", request.EntryId);
+                updateCmd.Parameters.AddWithValue("@expected_version", request.ExpectedVersion);
+
+                var rows = await updateCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                if (rows == 0)
+                {
+                    await transaction.RollbackAsync(ct).ConfigureAwait(false);
+                    return ErrorCatalog.Fail<JournalEntry>(ErrorCodes.ConflictOptimisticLock);
+                }
+            }
+
+            await InsertAuditLogAsync(
+                connection,
+                transaction,
+                AuditEventCodes.EntryUpdated,
+                "journal_entry",
+                request.EntryId,
+                $"{{\"version\":{request.ExpectedVersion + 1}}}",
+                ct).ConfigureAwait(false);
+
+            await transaction.CommitAsync(ct).ConfigureAwait(false);
+
+            return Result<JournalEntry>.Ok(existing with
+            {
+                EntryDate = request.EntryDate,
+                Description = request.Description.Trim(),
+                Notes = request.Notes,
+                Version = existing.Version + 1,
+                UpdatedAt = now
+            });
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (SqliteException ex)
+        {
+            logger.LogError(ex, "SQLite failure updating journal entry (code {Code}).", ex.SqliteErrorCode);
+            return MapSqliteError<JournalEntry>(ex);
+        }
+        finally
+        {
+            connectionFactory.WriteGate.Release();
+        }
+    }
+
+    public async Task<Result<JournalEntry>> ReconcileEntryAsync(
+        string vaultId,
+        string entryId,
+        int expectedVersion,
+        CancellationToken ct = default)
+    {
+        var guard = Guards.Required(vaultId, "vaultId")
+            ?? Guards.Required(entryId, "entryId")
+            ?? Guards.NonNegativeVersion(expectedVersion, "expectedVersion");
+        if (guard is { } guardErr)
+        {
+            return Result<JournalEntry>.Fail(guardErr);
+        }
+
+        await connectionFactory.WriteGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var connResult = await connectionFactory.OpenVaultConnectionAsync(vaultId, ct).ConfigureAwait(false);
+            if (!connResult.IsSuccess || connResult.Value is null)
+            {
+                return Result<JournalEntry>.Fail(connResult.Error ?? ErrorCatalog.Create(ErrorCodes.InternalUnexpected));
+            }
+
+            await using var connection = connResult.Value;
+            await using var transaction = (SqliteTransaction)await connection.BeginTransactionAsync(ct).ConfigureAwait(false);
+
+            var existing = await ReadEntryAsync(connection, transaction, entryId, ct).ConfigureAwait(false);
+            if (existing is null)
+            {
+                await transaction.RollbackAsync(ct).ConfigureAwait(false);
+                return ErrorCatalog.Fail<JournalEntry>(ErrorCodes.IoFileNotFound);
+            }
+
+            var now = DateTimeOffset.UtcNow.ToString("O");
+            await using (var cmd = connection.CreateCommand())
+            {
+                cmd.Transaction = transaction;
+                cmd.CommandText = """
+                    UPDATE journal_entries
+                    SET status = 'RECONCILED',
+                        version = version + 1,
+                        updated_at = @updated_at
+                    WHERE id = @id AND version = @expected_version AND status = 'POSTED';
+                    """;
+                cmd.Parameters.AddWithValue("@updated_at", now);
+                cmd.Parameters.AddWithValue("@id", entryId);
+                cmd.Parameters.AddWithValue("@expected_version", expectedVersion);
+
+                var rows = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                if (rows == 0)
+                {
+                    await transaction.RollbackAsync(ct).ConfigureAwait(false);
+                    return existing.Status == EntryStatus.Reconciled
+                        ? ErrorCatalog.Fail<JournalEntry>(ErrorCodes.LedgerReconciledLocked)
+                        : ErrorCatalog.Fail<JournalEntry>(ErrorCodes.ConflictOptimisticLock);
+                }
+            }
+
+            await InsertAuditLogAsync(
+                connection,
+                transaction,
+                AuditEventCodes.ReconcileLock,
+                "journal_entry",
+                entryId,
+                $"{{\"version\":{expectedVersion + 1}}}",
+                ct).ConfigureAwait(false);
+
+            await transaction.CommitAsync(ct).ConfigureAwait(false);
+
+            return Result<JournalEntry>.Ok(existing with
+            {
+                Status = EntryStatus.Reconciled,
+                Version = existing.Version + 1,
+                UpdatedAt = now
+            });
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (SqliteException ex)
+        {
+            logger.LogError(ex, "SQLite failure reconciling entry (code {Code}).", ex.SqliteErrorCode);
+            return MapSqliteError<JournalEntry>(ex);
+        }
+        finally
+        {
+            connectionFactory.WriteGate.Release();
+        }
+    }
+
+    public async Task<Result<JournalEntry>> ReverseEntryAsync(
+        string vaultId,
+        string entryId,
+        string reversalDate,
+        int expectedVersion,
+        CancellationToken ct = default)
+    {
+        var guard = Guards.Required(vaultId, "vaultId")
+            ?? Guards.Required(entryId, "entryId")
+            ?? Guards.IsoDate(reversalDate, "reversalDate")
+            ?? Guards.NonNegativeVersion(expectedVersion, "expectedVersion");
+        if (guard is { } guardErr)
+        {
+            return Result<JournalEntry>.Fail(guardErr);
+        }
+
+        await connectionFactory.WriteGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var connResult = await connectionFactory.OpenVaultConnectionAsync(vaultId, ct).ConfigureAwait(false);
+            if (!connResult.IsSuccess || connResult.Value is null)
+            {
+                return Result<JournalEntry>.Fail(connResult.Error ?? ErrorCatalog.Create(ErrorCodes.InternalUnexpected));
+            }
+
+            await using var connection = connResult.Value;
+            await using var transaction = (SqliteTransaction)await connection.BeginTransactionAsync(ct).ConfigureAwait(false);
+
+            var existing = await ReadEntryAsync(connection, transaction, entryId, ct).ConfigureAwait(false);
+            if (existing is null)
+            {
+                await transaction.RollbackAsync(ct).ConfigureAwait(false);
+                return ErrorCatalog.Fail<JournalEntry>(ErrorCodes.IoFileNotFound);
+            }
+
+            if (existing.Status == EntryStatus.Reversed || existing.Status == EntryStatus.Voided)
+            {
+                await transaction.RollbackAsync(ct).ConfigureAwait(false);
+                return ErrorCatalog.Fail<JournalEntry>(ErrorCodes.LedgerAlreadyReversed);
+            }
+
+            var originalLines = await ReadLinesAsync(connection, transaction, entryId, ct).ConfigureAwait(false);
+            var now = DateTimeOffset.UtcNow.ToString("O");
+
+            // Mark original entry as REVERSED using optimistic lock.
+            await using (var updateOriginal = connection.CreateCommand())
+            {
+                updateOriginal.Transaction = transaction;
+                updateOriginal.CommandText = """
+                    UPDATE journal_entries
+                    SET status = 'REVERSED',
+                        version = version + 1,
+                        updated_at = @updated_at
+                    WHERE id = @id AND version = @expected_version;
+                    """;
+                updateOriginal.Parameters.AddWithValue("@updated_at", now);
+                updateOriginal.Parameters.AddWithValue("@id", entryId);
+                updateOriginal.Parameters.AddWithValue("@expected_version", expectedVersion);
+
+                var rows = await updateOriginal.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                if (rows == 0)
+                {
+                    await transaction.RollbackAsync(ct).ConfigureAwait(false);
+                    return ErrorCatalog.Fail<JournalEntry>(ErrorCodes.ConflictOptimisticLock);
+                }
+            }
+
+            var reversalId = EntityId.New();
+            await using (var insertReversal = connection.CreateCommand())
+            {
+                insertReversal.Transaction = transaction;
+                insertReversal.CommandText = """
+                    INSERT INTO journal_entries (
+                        id, entry_date, description, status, entry_type,
+                        reversed_entry_id, import_batch_id, recurring_rule_id,
+                        import_hash, notes, version, created_at, updated_at
+                    ) VALUES (
+                        @id, @entry_date, @description, 'POSTED', 'REVERSAL',
+                        @reversed_entry_id, NULL, NULL,
+                        NULL, @notes, 1, @created_at, @updated_at
+                    );
+                    """;
+                insertReversal.Parameters.AddWithValue("@id", reversalId);
+                insertReversal.Parameters.AddWithValue("@entry_date", reversalDate);
+                insertReversal.Parameters.AddWithValue("@description", $"REVERSAL:{existing.Id}");
+                insertReversal.Parameters.AddWithValue("@reversed_entry_id", existing.Id);
+                insertReversal.Parameters.AddWithValue("@notes", (object?)existing.Notes ?? DBNull.Value);
+                insertReversal.Parameters.AddWithValue("@created_at", now);
+                insertReversal.Parameters.AddWithValue("@updated_at", now);
+                await insertReversal.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+
+            foreach (var line in originalLines)
+            {
+                var invertedDirection = line.Direction == LineDirection.Debit
+                    ? LineDirection.Credit
+                    : LineDirection.Debit;
+
+                await InsertJournalLineAsync(
+                    connection,
+                    transaction,
+                    reversalId,
+                    new JournalLineInput(
+                        line.AccountId,
+                        line.CategoryId,
+                        invertedDirection,
+                        line.AmountMinor,
+                        line.Currency,
+                        line.BaseAmountMinor,
+                        line.ExchangeRateSnapshot,
+                        line.Memo),
+                    ct).ConfigureAwait(false);
+            }
+
+            await InsertAuditLogAsync(
+                connection,
+                transaction,
+                AuditEventCodes.EntryReversal,
+                "journal_entry",
+                entryId,
+                $"{{\"reversalEntryId\":\"{reversalId}\"}}",
+                ct).ConfigureAwait(false);
+
+            await transaction.CommitAsync(ct).ConfigureAwait(false);
+
+            return Result<JournalEntry>.Ok(new JournalEntry(
+                Id: reversalId,
+                EntryDate: reversalDate,
+                Description: $"REVERSAL:{existing.Id}",
+                Status: EntryStatus.Posted,
+                EntryType: EntryType.Reversal,
+                ReversedEntryId: existing.Id,
+                ImportBatchId: null,
+                RecurringRuleId: null,
+                ImportHash: null,
+                Notes: existing.Notes,
+                Version: 1,
+                CreatedAt: now,
+                UpdatedAt: now));
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (SqliteException ex)
+        {
+            logger.LogError(ex, "SQLite failure reversing journal entry (code {Code}).", ex.SqliteErrorCode);
+            return MapSqliteError<JournalEntry>(ex);
+        }
+        finally
+        {
+            connectionFactory.WriteGate.Release();
+        }
+    }
+
+    public async Task<Result<JournalEntry>> VoidEntryAsync(
+        string vaultId,
+        string entryId,
+        int expectedVersion,
+        CancellationToken ct = default)
+    {
+        var guard = Guards.Required(vaultId, "vaultId")
+            ?? Guards.Required(entryId, "entryId")
+            ?? Guards.NonNegativeVersion(expectedVersion, "expectedVersion");
+        if (guard is { } guardErr)
+        {
+            return Result<JournalEntry>.Fail(guardErr);
+        }
+
+        await connectionFactory.WriteGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var connResult = await connectionFactory.OpenVaultConnectionAsync(vaultId, ct).ConfigureAwait(false);
+            if (!connResult.IsSuccess || connResult.Value is null)
+            {
+                return Result<JournalEntry>.Fail(connResult.Error ?? ErrorCatalog.Create(ErrorCodes.InternalUnexpected));
+            }
+
+            await using var connection = connResult.Value;
+            await using var transaction = (SqliteTransaction)await connection.BeginTransactionAsync(ct).ConfigureAwait(false);
+
+            var existing = await ReadEntryAsync(connection, transaction, entryId, ct).ConfigureAwait(false);
+            if (existing is null)
+            {
+                await transaction.RollbackAsync(ct).ConfigureAwait(false);
+                return ErrorCatalog.Fail<JournalEntry>(ErrorCodes.IoFileNotFound);
+            }
+
+            if (existing.Status == EntryStatus.Reconciled)
+            {
+                await transaction.RollbackAsync(ct).ConfigureAwait(false);
+                return ErrorCatalog.Fail<JournalEntry>(ErrorCodes.LedgerReconciledLocked);
+            }
+
+            var now = DateTimeOffset.UtcNow.ToString("O");
+            await using (var cmd = connection.CreateCommand())
+            {
+                cmd.Transaction = transaction;
+                cmd.CommandText = """
+                    UPDATE journal_entries
+                    SET status = 'VOIDED',
+                        version = version + 1,
+                        updated_at = @updated_at
+                    WHERE id = @id AND version = @expected_version;
+                    """;
+                cmd.Parameters.AddWithValue("@updated_at", now);
+                cmd.Parameters.AddWithValue("@id", entryId);
+                cmd.Parameters.AddWithValue("@expected_version", expectedVersion);
+
+                var rows = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                if (rows == 0)
+                {
+                    await transaction.RollbackAsync(ct).ConfigureAwait(false);
+                    return ErrorCatalog.Fail<JournalEntry>(ErrorCodes.ConflictOptimisticLock);
+                }
+            }
+
+            await InsertAuditLogAsync(
+                connection,
+                transaction,
+                AuditEventCodes.EntryVoid,
+                "journal_entry",
+                entryId,
+                $"{{\"version\":{expectedVersion + 1}}}",
+                ct).ConfigureAwait(false);
+
+            await transaction.CommitAsync(ct).ConfigureAwait(false);
+
+            return Result<JournalEntry>.Ok(existing with
+            {
+                Status = EntryStatus.Voided,
+                Version = existing.Version + 1,
+                UpdatedAt = now
+            });
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (SqliteException ex)
+        {
+            logger.LogError(ex, "SQLite failure voiding journal entry (code {Code}).", ex.SqliteErrorCode);
+            return MapSqliteError<JournalEntry>(ex);
+        }
+        finally
+        {
+            connectionFactory.WriteGate.Release();
+        }
+    }
+
+    public async Task<Result<JournalEntry?>> GetEntryByIdAsync(
+        string vaultId,
+        string entryId,
+        CancellationToken ct = default)
+    {
+        var connResult = await connectionFactory.OpenVaultConnectionAsync(vaultId, ct).ConfigureAwait(false);
+        if (!connResult.IsSuccess || connResult.Value is null)
+        {
+            return Result<JournalEntry?>.Fail(connResult.Error ?? ErrorCatalog.Create(ErrorCodes.InternalUnexpected));
+        }
+
+        await using var connection = connResult.Value;
+        var entry = await ReadEntryAsync(connection, transaction: null, entryId, ct).ConfigureAwait(false);
+        return Result<JournalEntry?>.Ok(entry);
+    }
+
+    public async Task<Result<IReadOnlyList<JournalLine>>> GetEntryLinesAsync(
+        string vaultId,
+        string entryId,
+        CancellationToken ct = default)
+    {
+        var connResult = await connectionFactory.OpenVaultConnectionAsync(vaultId, ct).ConfigureAwait(false);
+        if (!connResult.IsSuccess || connResult.Value is null)
+        {
+            return Result<IReadOnlyList<JournalLine>>.Fail(
+                connResult.Error ?? ErrorCatalog.Create(ErrorCodes.InternalUnexpected));
+        }
+
+        await using var connection = connResult.Value;
+        var lines = await ReadLinesAsync(connection, transaction: null, entryId, ct).ConfigureAwait(false);
+        return Result<IReadOnlyList<JournalLine>>.Ok(lines);
+    }
+
+    private static async Task InsertJournalLineAsync(
+        SqliteConnection connection,
+        SqliteTransaction transaction,
+        string entryId,
+        JournalLineInput line,
+        CancellationToken ct)
+    {
+        await using var cmd = connection.CreateCommand();
+        cmd.Transaction = transaction;
+        cmd.CommandText = """
+            INSERT INTO journal_lines (
+                id, entry_id, account_id, category_id, direction,
+                amount_minor, currency, base_amount_minor, exchange_rate_snapshot, memo
+            ) VALUES (
+                @id, @entry_id, @account_id, @category_id, @direction,
+                @amount_minor, @currency, @base_amount_minor, @exchange_rate_snapshot, @memo
+            );
+            """;
+        cmd.Parameters.AddWithValue("@id", EntityId.New());
+        cmd.Parameters.AddWithValue("@entry_id", entryId);
+        cmd.Parameters.AddWithValue("@account_id", line.AccountId);
+        cmd.Parameters.AddWithValue("@category_id", (object?)line.CategoryId ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("@direction", line.Direction == LineDirection.Debit ? "DEBIT" : "CREDIT");
+        cmd.Parameters.AddWithValue("@amount_minor", line.AmountMinor);
+        cmd.Parameters.AddWithValue("@currency", line.Currency.Trim().ToUpperInvariant());
+        cmd.Parameters.AddWithValue("@base_amount_minor", line.BaseAmountMinor);
+        cmd.Parameters.AddWithValue("@exchange_rate_snapshot", line.ExchangeRateSnapshot);
+        cmd.Parameters.AddWithValue("@memo", (object?)line.Memo ?? DBNull.Value);
+        await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+    }
+
+    private static async Task InsertAuditLogAsync(
+        SqliteConnection connection,
+        SqliteTransaction transaction,
+        string eventCode,
+        string entityType,
+        string entityId,
+        string? metadataJson,
+        CancellationToken ct)
+    {
+        await using var cmd = connection.CreateCommand();
+        cmd.Transaction = transaction;
+        cmd.CommandText = """
+            INSERT INTO audit_logs (id, occurred_at, event_code, entity_type, entity_id, metadata_json)
+            VALUES (@id, @occurred_at, @event_code, @entity_type, @entity_id, @metadata_json);
+            """;
+        cmd.Parameters.AddWithValue("@id", EntityId.New());
+        cmd.Parameters.AddWithValue("@occurred_at", DateTimeOffset.UtcNow.ToString("O"));
+        cmd.Parameters.AddWithValue("@event_code", eventCode);
+        cmd.Parameters.AddWithValue("@entity_type", entityType);
+        cmd.Parameters.AddWithValue("@entity_id", entityId);
+        cmd.Parameters.AddWithValue("@metadata_json", (object?)metadataJson ?? DBNull.Value);
+        await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+    }
+
+    private static async Task<JournalEntry?> ReadEntryAsync(
+        SqliteConnection connection,
+        SqliteTransaction? transaction,
+        string entryId,
+        CancellationToken ct)
+    {
+        await using var cmd = connection.CreateCommand();
+        cmd.Transaction = transaction;
+        cmd.CommandText = """
+            SELECT id, entry_date, description, status, entry_type,
+                   reversed_entry_id, import_batch_id, recurring_rule_id,
+                   import_hash, notes, version, created_at, updated_at
+            FROM journal_entries
+            WHERE id = @id;
+            """;
+        cmd.Parameters.AddWithValue("@id", entryId);
+
+        await using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        if (!await reader.ReadAsync(ct).ConfigureAwait(false))
+        {
+            return null;
+        }
+
+        return new JournalEntry(
+            Id: reader.GetString(0),
+            EntryDate: reader.GetString(1),
+            Description: reader.GetString(2),
+            Status: ParseEntryStatus(reader.GetString(3)),
+            EntryType: ParseEntryType(reader.GetString(4)),
+            ReversedEntryId: reader.IsDBNull(5) ? null : reader.GetString(5),
+            ImportBatchId: reader.IsDBNull(6) ? null : reader.GetString(6),
+            RecurringRuleId: reader.IsDBNull(7) ? null : reader.GetString(7),
+            ImportHash: reader.IsDBNull(8) ? null : reader.GetString(8),
+            Notes: reader.IsDBNull(9) ? null : reader.GetString(9),
+            Version: reader.GetInt32(10),
+            CreatedAt: reader.GetString(11),
+            UpdatedAt: reader.GetString(12));
+    }
+
+    private static async Task<List<JournalLine>> ReadLinesAsync(
+        SqliteConnection connection,
+        SqliteTransaction? transaction,
+        string entryId,
+        CancellationToken ct)
+    {
+        await using var cmd = connection.CreateCommand();
+        cmd.Transaction = transaction;
+        cmd.CommandText = """
+            SELECT id, entry_id, account_id, category_id, direction,
+                   amount_minor, currency, base_amount_minor, exchange_rate_snapshot, memo
+            FROM journal_lines
+            WHERE entry_id = @entry_id;
+            """;
+        cmd.Parameters.AddWithValue("@entry_id", entryId);
+
+        var lines = new List<JournalLine>();
+        await using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        while (await reader.ReadAsync(ct).ConfigureAwait(false))
+        {
+            lines.Add(new JournalLine(
+                Id: reader.GetString(0),
+                EntryId: reader.GetString(1),
+                AccountId: reader.GetString(2),
+                CategoryId: reader.IsDBNull(3) ? null : reader.GetString(3),
+                Direction: string.Equals(reader.GetString(4), "DEBIT", StringComparison.OrdinalIgnoreCase)
+                    ? LineDirection.Debit
+                    : LineDirection.Credit,
+                AmountMinor: reader.GetInt64(5),
+                Currency: reader.GetString(6),
+                BaseAmountMinor: reader.GetInt64(7),
+                ExchangeRateSnapshot: reader.GetString(8),
+                Memo: reader.IsDBNull(9) ? null : reader.GetString(9)));
+        }
+
+        return lines;
+    }
+
+    private static string ToDbEntryType(EntryType type) => type switch
+    {
+        EntryType.Standard => "STANDARD",
+        EntryType.Transfer => "TRANSFER",
+        EntryType.Split => "SPLIT",
+        EntryType.Opening => "OPENING",
+        EntryType.Reversal => "REVERSAL",
+        EntryType.Adjustment => "ADJUSTMENT",
+        _ => "STANDARD"
+    };
+
+    private static EntryType ParseEntryType(string value) => value.ToUpperInvariant() switch
+    {
+        "TRANSFER" => EntryType.Transfer,
+        "SPLIT" => EntryType.Split,
+        "OPENING" => EntryType.Opening,
+        "REVERSAL" => EntryType.Reversal,
+        "ADJUSTMENT" => EntryType.Adjustment,
+        _ => EntryType.Standard
+    };
+
+    private static EntryStatus ParseEntryStatus(string value) => value.ToUpperInvariant() switch
+    {
+        "DRAFT" => EntryStatus.Draft,
+        "RECONCILED" => EntryStatus.Reconciled,
+        "REVERSED" => EntryStatus.Reversed,
+        "VOIDED" => EntryStatus.Voided,
+        _ => EntryStatus.Posted
+    };
+
+    private static Result<T> MapSqliteError<T>(SqliteException ex) => ex.SqliteErrorCode switch
+    {
+        5 => ErrorCatalog.Fail<T>(ErrorCodes.DbBusy, isRetryable: true),
+        19 => ErrorCatalog.Fail<T>(ErrorCodes.DbConstraintViolation),
+        11 => ErrorCatalog.Fail<T>(ErrorCodes.DbCorrupt),
+        26 => ErrorCatalog.Fail<T>(ErrorCodes.CryptoDecryptFailed),
+        _ => ErrorCatalog.Fail<T>(ErrorCodes.InternalUnexpected)
+    };
+}
