@@ -12,16 +12,16 @@ public sealed partial class LogsDiagnosticsViewModel(
     public ObservableCollection<string> RecentLogLines { get; } = [];
 
     [ObservableProperty]
-    private string _logsDirectory = string.Empty;
+    public partial string LogsDirectory { get; set; } = string.Empty;
 
     [ObservableProperty]
-    private string _activeCorrelationId = string.Empty;
+    public partial string ActiveCorrelationId { get; set; } = string.Empty;
 
     [ObservableProperty]
-    private string _workingSetText = string.Empty;
+    public partial string WorkingSetText { get; set; } = string.Empty;
 
     [ObservableProperty]
-    private bool _isLoading;
+    public partial bool IsLoading { get; set; }
 
     [RelayCommand]
     public async Task RefreshAsync(CancellationToken ct = default)

@@ -14,46 +14,46 @@ public sealed partial class DashboardViewModel(
     public const string DefaultVaultId = "default";
 
     [ObservableProperty]
-    private bool _isLoading;
+    public partial bool IsLoading { get; set; }
 
     [ObservableProperty]
-    private string? _errorMessage;
+    public partial string? ErrorMessage { get; set; }
 
     [ObservableProperty]
-    private StartupDiagnostics? _diagnostics;
+    public partial StartupDiagnostics? Diagnostics { get; set; }
 
     [ObservableProperty]
-    private string _integrityStatus = "Pending";
+    public partial string IntegrityStatus { get; set; } = "Pending";
 
     [ObservableProperty]
-    private string _encryptionBadgeText = "Checking...";
+    public partial string EncryptionBadgeText { get; set; } = "Checking...";
 
     [ObservableProperty]
-    private string _schemaVersionText = "v-";
+    public partial string SchemaVersionText { get; set; } = "v-";
 
     [ObservableProperty]
-    private string _journalModeText = "-";
+    public partial string JournalModeText { get; set; } = "-";
 
     [ObservableProperty]
-    private string _seedSummaryText = "-";
+    public partial string SeedSummaryText { get; set; } = "-";
 
     [ObservableProperty]
-    private string _databaseSizeText = "-";
+    public partial string DatabaseSizeText { get; set; } = "-";
 
     [ObservableProperty]
-    private string _correlationIdText = "-";
+    public partial string CorrelationIdText { get; set; } = "-";
 
     [ObservableProperty]
-    private string _logsDirectoryText = "-";
+    public partial string LogsDirectoryText { get; set; } = "-";
 
     [ObservableProperty]
-    private string _databasePathText = "-";
+    public partial string DatabasePathText { get; set; } = "-";
 
     [ObservableProperty]
-    private string _currentLanguage = "vi";
+    public partial string CurrentLanguage { get; set; } = "vi";
 
     [ObservableProperty]
-    private bool _settingsRecovered;
+    public partial bool SettingsRecovered { get; set; }
 
     [RelayCommand]
     public async Task InitializeAsync(CancellationToken ct = default)

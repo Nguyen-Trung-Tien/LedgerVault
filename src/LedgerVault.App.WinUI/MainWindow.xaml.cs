@@ -1,5 +1,6 @@
 using LedgerVault.App.WinUI.Views;
 using Microsoft.UI;
+using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -54,7 +55,7 @@ public sealed partial class MainWindow : Window
 
     private void ApplyBackdropWithFallback()
     {
-        if (_uiSettings.AdvancedEffectsEnabled && MicaBackdrop.IsSupported())
+        if (_uiSettings.AdvancedEffectsEnabled && MicaController.IsSupported())
         {
             SystemBackdrop = new MicaBackdrop();
         }
