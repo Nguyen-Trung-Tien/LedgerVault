@@ -1,0 +1,97 @@
+<UserControl
+    x:Class="LedgerVault.App.WinUI.Controls.Shared.VirtualizedDataGrid"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ui="using:LedgerVault.App.WinUI.Controls.UI"
+    xmlns:shared="using:LedgerVault.App.WinUI.Controls.Shared">
+
+    <!-- Solid Surface L2 container — strictly no glassmorphism on data tables -->
+    <Border Background="{ThemeResource Brush.Surface.L2}"
+            BorderBrush="{ThemeResource Brush.Border.Hairline}"
+            BorderThickness="1"
+            CornerRadius="{StaticResource Radius.MD}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- Toolbar: search + sort + count -->
+            <Grid Grid.Row="0"
+                  Padding="12,10"
+                  ColumnSpacing="8"
+                  BorderBrush="{ThemeResource Brush.Border.Hairline}"
+                  BorderThickness="0,0,0,1">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <TextBox x:Name="SearchBox"
+                         Grid.Column="0"
+                         Style="{StaticResource LedgerTextBoxStyle}"
+                         PlaceholderText="Search..."
+                         TextChanged="OnSearchTextChanged" />
+
+                <Button x:Name="SortButton"
+                        Grid.Column="1"
+                        Style="{StaticResource LedgerButtonStyle}"
+                        Click="OnSortClick">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon Glyph="&#xE8CB;" FontSize="12" />
+                        <TextBlock x:Name="SortLabel" Text="Sort" />
+                    </StackPanel>
+                </Button>
+
+                <TextBlock x:Name="CountLabel"
+                           Grid.Column="2"
+                           Style="{StaticResource TabularValueTextStyle}"
+                           FontSize="12"
+                           Foreground="{ThemeResource Brush.Text.Secondary}"
+                           VerticalAlignment="Center"
+                           Margin="4,0" />
+            </Grid>
+
+            <!-- State host (single vertical scroll via ListView UI Virtualization) -->
+            <Grid Grid.Row="1">
+                <!-- Virtualized ListView -->
+                <ListView x:Name="DataListView"
+                          SelectionMode="Single"
+                          IsItemClickEnabled="True"
+                          ScrollViewer.VerticalScrollBarVisibility="Auto"
+                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                          ItemClick="OnItemClick">
+                    <ListView.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <ItemsStackPanel Orientation="Vertical" />
+                        </ItemsPanelTemplate>
+                    </ListView.ItemsPanel>
+                </ListView>
+
+                <!-- Skeleton Loading State -->
+                <StackPanel x:Name="LoadingOverlay"
+                            Padding="16"
+                            Spacing="10"
+                            Visibility="Collapsed">
+                    <ui:SkeletonBlock Height="28" />
+                    <ui:SkeletonBlock Height="28" />
+                    <ui:SkeletonBlock Height="28" />
+                    <ui:SkeletonBlock Height="28" />
+                    <ui:SkeletonBlock Height="28" />
+                </StackPanel>
+
+                <!-- Empty / FilteredEmpty State -->
+                <shared:EmptyState x:Name="EmptyOverlay"
+                                   Margin="16"
+                                   Visibility="Collapsed" />
+
+                <!-- Error + Retry State -->
+                <shared:ErrorState x:Name="ErrorOverlay"
+                                   Margin="16"
+                                   Visibility="Collapsed"
+                                   RetryClick="OnRetryClick" />
+            </Grid>
+        </Grid>
+    </Border>
+</UserControl>

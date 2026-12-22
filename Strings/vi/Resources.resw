@@ -47,6 +47,14 @@
   <data name="Common.Loading" xml:space="preserve"><value>Đang khởi tạo dữ liệu...</value></data>
   <data name="Common.Retry" xml:space="preserve"><value>Thử lại</value></data>
   <data name="Common.Close" xml:space="preserve"><value>Đóng</value></data>
+  <data name="Common.Confirm" xml:space="preserve"><value>Xác nhận</value></data>
+  <data name="Common.Cancel" xml:space="preserve"><value>Hủy</value></data>
+  <data name="Common.Open" xml:space="preserve"><value>Mở</value></data>
+  <data name="Common.CopyDetails" xml:space="preserve"><value>Sao chép chi tiết</value></data>
+  <data name="Dialog.DirtyTitle" xml:space="preserve"><value>Thay đổi chưa lưu</value></data>
+  <data name="Dialog.DirtyMessage" xml:space="preserve"><value>Bạn đang có thay đổi chưa lưu. Bạn có muốn bỏ qua thay đổi và tiếp tục?</value></data>
+  <data name="Dialog.Discard" xml:space="preserve"><value>Bỏ thay đổi</value></data>
+  <data name="Dialog.KeepEditing" xml:space="preserve"><value>Tiếp tục sửa</value></data>
 
   <data name="Error.IO.FileNotFound" xml:space="preserve"><value>Không tìm thấy tệp được yêu cầu.</value></data>
   <data name="Error.IO.FileLocked" xml:space="preserve"><value>Tệp đang được ứng dụng khác mở. Vui lòng đóng tệp và thử lại.</value></data>

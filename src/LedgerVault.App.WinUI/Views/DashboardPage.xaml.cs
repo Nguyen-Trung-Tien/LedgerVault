@@ -1,3 +1,4 @@
+using LedgerVault.App.WinUI.Services;
 using LedgerVault.App.WinUI.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
@@ -8,10 +9,14 @@ namespace LedgerVault.App.WinUI.Views;
 public sealed partial class DashboardPage : Page
 {
     public DashboardViewModel ViewModel { get; }
+    private readonly ThemeService _themeService;
+    private readonly LocalizationService _loc;
 
     public DashboardPage()
     {
         ViewModel = App.Services.GetRequiredService<DashboardViewModel>();
+        _themeService = App.Services.GetRequiredService<ThemeService>();
+        _loc = App.Services.GetRequiredService<LocalizationService>();
         InitializeComponent();
         Loaded += OnLoaded;
     }
@@ -28,14 +33,13 @@ public sealed partial class DashboardPage : Page
     {
         if (XamlRoot?.Content is FrameworkElement root)
         {
-            root.RequestedTheme = root.RequestedTheme == ElementTheme.Dark
-                ? ElementTheme.Light
-                : ElementTheme.Dark;
+            _themeService.ToggleLightDark(root);
         }
     }
 
     private async void OnToggleLanguageClick(object sender, RoutedEventArgs e)
     {
         await ViewModel.ToggleLanguageAsync();
+        _loc.SetLanguage(ViewModel.CurrentLanguage);
     }
 }

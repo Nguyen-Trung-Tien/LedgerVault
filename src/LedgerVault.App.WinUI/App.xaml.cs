@@ -1,7 +1,9 @@
 using System.Runtime.InteropServices;
+using LedgerVault.App.WinUI.Controls.Shared;
+using LedgerVault.App.WinUI.Services;
+using LedgerVault.App.WinUI.ViewModels;
 using LedgerVault.Application.Interfaces;
 using LedgerVault.Infrastructure;
-using LedgerVault.App.WinUI.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml;
@@ -52,6 +54,10 @@ public partial class App : Microsoft.UI.Xaml.Application
     {
         var serviceCollection = new ServiceCollection();
         serviceCollection.AddLedgerVaultInfrastructure();
+        serviceCollection.AddSingleton<LocalizationService>();
+        serviceCollection.AddSingleton<ThemeService>();
+        serviceCollection.AddSingleton<MotionPreferences>();
+        serviceCollection.AddSingleton<DialogService>();
         serviceCollection.AddSingleton<DashboardViewModel>();
         serviceCollection.AddSingleton<LogsDiagnosticsViewModel>();
 

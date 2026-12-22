@@ -1,0 +1,47 @@
+<UserControl
+    x:Class="LedgerVault.App.WinUI.Controls.Shared.ProgressBanner"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Border Background="{ThemeResource Brush.Surface.L2}"
+            BorderBrush="{ThemeResource Brush.Border.Hairline}"
+            BorderThickness="1"
+            CornerRadius="{StaticResource Radius.MD}"
+            Padding="14,10">
+        <Grid ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Spacing="6" VerticalAlignment="Center">
+                <Grid>
+                    <TextBlock x:Name="StatusText"
+                               FontSize="12.5"
+                               FontWeight="Medium"
+                               Foreground="{ThemeResource Brush.Text.Primary}" />
+                    <TextBlock x:Name="PercentText"
+                               HorizontalAlignment="Right"
+                               Style="{StaticResource TabularValueTextStyle}"
+                               FontSize="12"
+                               Foreground="{ThemeResource Brush.Text.Secondary}" />
+                </Grid>
+                <ProgressBar x:Name="Bar"
+                             Minimum="0"
+                             Maximum="100"
+                             CornerRadius="{StaticResource Radius.Pill}" />
+            </StackPanel>
+
+            <Button x:Name="CancelButton"
+                    Grid.Column="1"
+                    Style="{StaticResource LedgerButtonStyle}"
+                    VerticalAlignment="Center"
+                    Click="OnCancelClick">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <FontIcon Glyph="&#xE711;" FontSize="11" />
+                    <TextBlock x:Name="CancelLabel" Text="Cancel" />
+                </StackPanel>
+            </Button>
+        </Grid>
+    </Border>
+</UserControl>

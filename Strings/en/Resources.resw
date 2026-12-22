@@ -47,6 +47,14 @@
   <data name="Common.Loading" xml:space="preserve"><value>Initializing data...</value></data>
   <data name="Common.Retry" xml:space="preserve"><value>Retry</value></data>
   <data name="Common.Close" xml:space="preserve"><value>Close</value></data>
+  <data name="Common.Confirm" xml:space="preserve"><value>Confirm</value></data>
+  <data name="Common.Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="Common.Open" xml:space="preserve"><value>Open</value></data>
+  <data name="Common.CopyDetails" xml:space="preserve"><value>Copy details</value></data>
+  <data name="Dialog.DirtyTitle" xml:space="preserve"><value>Unsaved Changes</value></data>
+  <data name="Dialog.DirtyMessage" xml:space="preserve"><value>You have unsaved changes. Discard them and continue?</value></data>
+  <data name="Dialog.Discard" xml:space="preserve"><value>Discard</value></data>
+  <data name="Dialog.KeepEditing" xml:space="preserve"><value>Keep Editing</value></data>
 
   <data name="Error.IO.FileNotFound" xml:space="preserve"><value>The requested file could not be found.</value></data>
   <data name="Error.IO.FileLocked" xml:space="preserve"><value>The file is locked by another application. Close it and retry.</value></data>

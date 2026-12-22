@@ -3,47 +3,122 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <!-- Obsidian Vault Theme Dictionaries (Light: Warm Paper / Dark: Obsidian) -->
+    <!-- Exact token alignment with docs/05-design-system-ui-spec.md (WCAG AA >= 4.5:1) -->
     <ResourceDictionary.ThemeDictionaries>
         <ResourceDictionary x:Key="Light">
+            <!-- Core Surfaces (L0 - L3) -->
             <SolidColorBrush x:Key="Brush.Canvas" Color="#F7F5F0" />
             <SolidColorBrush x:Key="Brush.Surface.L1" Color="#EFECE6" />
             <SolidColorBrush x:Key="Brush.Surface.L2" Color="#FFFEFA" />
             <SolidColorBrush x:Key="Brush.Surface.L3" Color="#FFFFFF" />
+
+            <!-- Inactive Window Fallbacks -->
+            <SolidColorBrush x:Key="Brush.Canvas.Inactive" Color="#F2F0EC" />
+            <SolidColorBrush x:Key="Brush.Surface.L1.Inactive" Color="#EDEBE6" />
+            <SolidColorBrush x:Key="Brush.Surface.L2.Inactive" Color="#FAF9F5" />
+            <SolidColorBrush x:Key="Brush.Surface.L3.Inactive" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="Brush.Border.Hairline.Inactive" Color="#E3DDD3" />
+            <SolidColorBrush x:Key="Brush.Border.Strong.Inactive" Color="#D1CABC" />
+            <SolidColorBrush x:Key="Brush.Text.Primary.Inactive" Color="#44403C" />
+            <SolidColorBrush x:Key="Brush.Text.Secondary.Inactive" Color="#78716C" />
+            <SolidColorBrush x:Key="Brush.Accent.Brand.Inactive" Color="#78716C" />
+            <SolidColorBrush x:Key="Brush.Accent.Signature.Inactive" Color="#8B7E6A" />
+
+            <!-- Borders & Focus -->
             <SolidColorBrush x:Key="Brush.Border.Hairline" Color="#DFD9CE" />
             <SolidColorBrush x:Key="Brush.Border.Strong" Color="#C7BFAE" />
+            <SolidColorBrush x:Key="Brush.Focus.Ring" Color="#1E3A5F" />
+
+            <!-- Typography -->
             <SolidColorBrush x:Key="Brush.Text.Primary" Color="#1C1917" />
             <SolidColorBrush x:Key="Brush.Text.Secondary" Color="#57534E" />
+            <SolidColorBrush x:Key="Brush.Text.OnAccent" Color="#FFFFFF" />
+
+            <!-- Brand & Signature Accents -->
             <SolidColorBrush x:Key="Brush.Accent.Brand" Color="#1E3A5F" />
+            <SolidColorBrush x:Key="Brush.Accent.Brand.Hover" Color="#162D4A" />
+            <SolidColorBrush x:Key="Brush.Accent.Brand.Pressed" Color="#0F2035" />
             <SolidColorBrush x:Key="Brush.Accent.Signature" Color="#9A6B2F" />
+
+            <!-- Semantic Status Colors -->
             <SolidColorBrush x:Key="Brush.Status.Income" Color="#166534" />
             <SolidColorBrush x:Key="Brush.Status.Expense" Color="#9F1239" />
             <SolidColorBrush x:Key="Brush.Status.Warning" Color="#9A5B13" />
             <SolidColorBrush x:Key="Brush.Status.Transfer" Color="#1E40AF" />
+
+            <!-- Soft Badge & Hover Backgrounds -->
             <SolidColorBrush x:Key="Brush.Badge.BrassBg" Color="#269A6B2F" />
             <SolidColorBrush x:Key="Brush.Badge.IncomeBg" Color="#1F166534" />
+            <SolidColorBrush x:Key="Brush.Badge.ExpenseBg" Color="#1F9F1239" />
+            <SolidColorBrush x:Key="Brush.Badge.WarningBg" Color="#1F9A5B13" />
+            <SolidColorBrush x:Key="Brush.Badge.TransferBg" Color="#1F1E40AF" />
+            <SolidColorBrush x:Key="Brush.Row.Hover" Color="#121C1917" />
+            <SolidColorBrush x:Key="Brush.Row.Selected" Color="#1C1E3A5F" />
+            <SolidColorBrush x:Key="Brush.Skeleton.Base" Color="#1F57534E" />
+
+            <!-- Focus Visual Overrides -->
+            <SolidColorBrush x:Key="FocusVisualPrimaryBrush" Color="#1E3A5F" />
+            <SolidColorBrush x:Key="FocusVisualSecondaryBrush" Color="#FFFEFA" />
         </ResourceDictionary>
 
         <ResourceDictionary x:Key="Dark">
+            <!-- Core Surfaces (L0 - L3) -->
             <SolidColorBrush x:Key="Brush.Canvas" Color="#0E0F12" />
             <SolidColorBrush x:Key="Brush.Surface.L1" Color="#141519" />
             <SolidColorBrush x:Key="Brush.Surface.L2" Color="#1A1C21" />
             <SolidColorBrush x:Key="Brush.Surface.L3" Color="#23262E" />
+
+            <!-- Inactive Window Fallbacks -->
+            <SolidColorBrush x:Key="Brush.Canvas.Inactive" Color="#16171B" />
+            <SolidColorBrush x:Key="Brush.Surface.L1.Inactive" Color="#191B20" />
+            <SolidColorBrush x:Key="Brush.Surface.L2.Inactive" Color="#1A1C21" />
+            <SolidColorBrush x:Key="Brush.Surface.L3.Inactive" Color="#23262E" />
+            <SolidColorBrush x:Key="Brush.Border.Hairline.Inactive" Color="#282B33" />
+            <SolidColorBrush x:Key="Brush.Border.Strong.Inactive" Color="#343945" />
+            <SolidColorBrush x:Key="Brush.Text.Primary.Inactive" Color="#C7C3BA" />
+            <SolidColorBrush x:Key="Brush.Text.Secondary.Inactive" Color="#858076" />
+            <SolidColorBrush x:Key="Brush.Accent.Brand.Inactive" Color="#64748B" />
+            <SolidColorBrush x:Key="Brush.Accent.Signature.Inactive" Color="#8C7F66" />
+
+            <!-- Borders & Focus -->
             <SolidColorBrush x:Key="Brush.Border.Hairline" Color="#2D313B" />
             <SolidColorBrush x:Key="Brush.Border.Strong" Color="#3F4554" />
+            <SolidColorBrush x:Key="Brush.Focus.Ring" Color="#3B82F6" />
+
+            <!-- Typography -->
             <SolidColorBrush x:Key="Brush.Text.Primary" Color="#EDEAE4" />
             <SolidColorBrush x:Key="Brush.Text.Secondary" Color="#A39E93" />
+            <SolidColorBrush x:Key="Brush.Text.OnAccent" Color="#FFFFFF" />
+
+            <!-- Brand & Signature Accents -->
             <SolidColorBrush x:Key="Brush.Accent.Brand" Color="#3B82F6" />
+            <SolidColorBrush x:Key="Brush.Accent.Brand.Hover" Color="#2563EB" />
+            <SolidColorBrush x:Key="Brush.Accent.Brand.Pressed" Color="#1D4ED8" />
             <SolidColorBrush x:Key="Brush.Accent.Signature" Color="#D4A55A" />
+
+            <!-- Semantic Status Colors -->
             <SolidColorBrush x:Key="Brush.Status.Income" Color="#4ADE80" />
             <SolidColorBrush x:Key="Brush.Status.Expense" Color="#FB7185" />
             <SolidColorBrush x:Key="Brush.Status.Warning" Color="#EAB308" />
             <SolidColorBrush x:Key="Brush.Status.Transfer" Color="#7DD3FC" />
+
+            <!-- Soft Badge & Hover Backgrounds -->
             <SolidColorBrush x:Key="Brush.Badge.BrassBg" Color="#2AD4A55A" />
             <SolidColorBrush x:Key="Brush.Badge.IncomeBg" Color="#244ADE80" />
+            <SolidColorBrush x:Key="Brush.Badge.ExpenseBg" Color="#24FB7185" />
+            <SolidColorBrush x:Key="Brush.Badge.WarningBg" Color="#24EAB308" />
+            <SolidColorBrush x:Key="Brush.Badge.TransferBg" Color="#247DD3FC" />
+            <SolidColorBrush x:Key="Brush.Row.Hover" Color="#14FFFFFF" />
+            <SolidColorBrush x:Key="Brush.Row.Selected" Color="#283B82F6" />
+            <SolidColorBrush x:Key="Brush.Skeleton.Base" Color="#24A39E93" />
+
+            <!-- Focus Visual Overrides -->
+            <SolidColorBrush x:Key="FocusVisualPrimaryBrush" Color="#3B82F6" />
+            <SolidColorBrush x:Key="FocusVisualSecondaryBrush" Color="#0E0F12" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 
-    <!-- Radius Scale -->
+    <!-- Synchronized Radius Scale -->
     <CornerRadius x:Key="Radius.None">0</CornerRadius>
     <CornerRadius x:Key="Radius.XS">4</CornerRadius>
     <CornerRadius x:Key="Radius.SM">6</CornerRadius>
@@ -51,7 +126,15 @@
     <CornerRadius x:Key="Radius.LG">12</CornerRadius>
     <CornerRadius x:Key="Radius.Pill">999</CornerRadius>
 
-    <!-- Surface L2 Card Style (1px border, solid background, no glassmorphism) -->
+    <!-- Font Families (sharp Vietnamese diacritics at 100%-200% DPI) -->
+    <FontFamily x:Key="Font.UI">Segoe UI Variable Text, Segoe UI</FontFamily>
+    <FontFamily x:Key="Font.Display">Segoe UI Variable Display, Segoe UI</FontFamily>
+    <FontFamily x:Key="Font.Mono">Cascadia Mono, Consolas</FontFamily>
+
+    <!-- Global Border Thickness Token -->
+    <Thickness x:Key="Border.Standard">1</Thickness>
+
+    <!-- Surface L2 Card Style (1px border, solid background, NO glassmorphism) -->
     <Style x:Key="ObsidianCardStyle" TargetType="Border">
         <Setter Property="Background" Value="{ThemeResource Brush.Surface.L2}" />
         <Setter Property="BorderBrush" Value="{ThemeResource Brush.Border.Hairline}" />
@@ -60,8 +143,59 @@
         <Setter Property="Padding" Value="20" />
     </Style>
 
-    <!-- Typography Styles -->
+    <!-- Surface L3 Elevated Dialog / Palette Container -->
+    <Style x:Key="ObsidianSurfaceL3Style" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource Brush.Surface.L3}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource Brush.Border.Strong}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{StaticResource Radius.LG}" />
+        <Setter Property="Padding" Value="20" />
+    </Style>
+
+    <!-- Standard Hairline Button (anti-layout-shift: fixed height/border/padding across states) -->
+    <Style x:Key="LedgerButtonStyle" TargetType="Button">
+        <Setter Property="MinHeight" Value="32" />
+        <Setter Property="Padding" Value="12,5" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="BorderBrush" Value="{ThemeResource Brush.Border.Hairline}" />
+        <Setter Property="Background" Value="{ThemeResource Brush.Surface.L2}" />
+        <Setter Property="Foreground" Value="{ThemeResource Brush.Text.Primary}" />
+        <Setter Property="CornerRadius" Value="{StaticResource Radius.SM}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="UseSystemFocusVisuals" Value="True" />
+    </Style>
+
+    <!-- Primary Brand Button (anti-layout-shift) -->
+    <Style x:Key="LedgerPrimaryButtonStyle" TargetType="Button" BasedOn="{StaticResource LedgerButtonStyle}">
+        <Setter Property="Background" Value="{ThemeResource Brush.Accent.Brand}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource Brush.Accent.Brand}" />
+        <Setter Property="Foreground" Value="{ThemeResource Brush.Text.OnAccent}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+
+    <!-- Danger Button (anti-layout-shift) -->
+    <Style x:Key="LedgerDangerButtonStyle" TargetType="Button" BasedOn="{StaticResource LedgerButtonStyle}">
+        <Setter Property="Background" Value="{ThemeResource Brush.Status.Expense}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource Brush.Status.Expense}" />
+        <Setter Property="Foreground" Value="{ThemeResource Brush.Text.OnAccent}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+
+    <!-- Standard Input Box (1px border, Radius.SM) -->
+    <Style x:Key="LedgerTextBoxStyle" TargetType="TextBox">
+        <Setter Property="MinHeight" Value="32" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="BorderBrush" Value="{ThemeResource Brush.Border.Hairline}" />
+        <Setter Property="Background" Value="{ThemeResource Brush.Surface.L2}" />
+        <Setter Property="Foreground" Value="{ThemeResource Brush.Text.Primary}" />
+        <Setter Property="CornerRadius" Value="{StaticResource Radius.SM}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontFamily" Value="{StaticResource Font.UI}" />
+    </Style>
+
+    <!-- Typography Styles (tabular-nums lining for all numeric columns & metrics) -->
     <Style x:Key="HeroMetricTextStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource Font.Display}" />
         <Setter Property="FontSize" Value="30" />
         <Setter Property="LineHeight" Value="36" />
         <Setter Property="FontWeight" Value="SemiBold" />
@@ -71,6 +205,7 @@
     </Style>
 
     <Style x:Key="PageTitleTextStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource Font.Display}" />
         <Setter Property="FontSize" Value="20" />
         <Setter Property="LineHeight" Value="28" />
         <Setter Property="FontWeight" Value="SemiBold" />
@@ -78,13 +213,25 @@
     </Style>
 
     <Style x:Key="SectionTitleTextStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource Font.UI}" />
         <Setter Property="FontSize" Value="14" />
         <Setter Property="LineHeight" Value="20" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Foreground" Value="{ThemeResource Brush.Text.Primary}" />
     </Style>
 
+    <Style x:Key="LedgerTotalRowTextStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource Font.UI}" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="LineHeight" Value="20" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{ThemeResource Brush.Text.Primary}" />
+        <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
+        <Setter Property="Typography.NumeralStyle" Value="Lining" />
+    </Style>
+
     <Style x:Key="TabularValueTextStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource Font.UI}" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="LineHeight" Value="20" />
         <Setter Property="Foreground" Value="{ThemeResource Brush.Text.Primary}" />
@@ -93,6 +240,7 @@
     </Style>
 
     <Style x:Key="MicroLabelTextStyle" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource Font.UI}" />
         <Setter Property="FontSize" Value="11" />
         <Setter Property="LineHeight" Value="16" />
         <Setter Property="FontWeight" Value="Medium" />

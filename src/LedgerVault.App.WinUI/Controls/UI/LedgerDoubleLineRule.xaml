@@ -1,0 +1,11 @@
+<UserControl
+    x:Class="LedgerVault.App.WinUI.Controls.UI.LedgerDoubleLineRule"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Signature accounting double-line rule (1px top + 2px gap + 1px bottom) -->
+    <StackPanel Spacing="2" Margin="0,4">
+        <Rectangle Height="1" Fill="{ThemeResource Brush.Border.Strong}" />
+        <Rectangle Height="1" Fill="{ThemeResource Brush.Border.Strong}" />
+    </StackPanel>
+</UserControl>
