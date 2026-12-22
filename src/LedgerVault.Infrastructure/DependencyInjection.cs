@@ -1,0 +1,45 @@
+using LedgerVault.Application.Interfaces;
+using LedgerVault.Infrastructure.Config;
+using LedgerVault.Infrastructure.Database;
+using LedgerVault.Infrastructure.Logging;
+using LedgerVault.Infrastructure.Paths;
+using LedgerVault.Infrastructure.Security;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Serilog;
+
+namespace LedgerVault.Infrastructure;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddLedgerVaultInfrastructure(
+        this IServiceCollection services,
+        string? customBaseDirectory = null)
+    {
+        var appPaths = new AppPaths(customBaseDirectory);
+        var correlationContext = new CorrelationContext();
+        var serilogLogger = LoggingConfigurator.CreateLogger(appPaths, correlationContext);
+
+        Log.Logger = serilogLogger;
+
+        services.AddSingleton<IAppPaths>(appPaths);
+        services.AddSingleton(correlationContext);
+        services.AddSingleton<ICorrelationContext>(correlationContext);
+        services.AddLogging(builder =>
+        {
+            builder.ClearProviders();
+            builder.AddSerilog(serilogLogger, dispose: true);
+        });
+
+        services.AddSingleton<ISafePathValidator, SafePathValidator>();
+        services.AddSingleton<IKeyStore, DpapiKeyStore>();
+        services.AddSingleton<ISettingsService, SettingsStore>();
+        services.AddSingleton<ISqliteConnectionFactory, SqliteConnectionFactory>();
+        services.AddSingleton<IMigrationRunner, MigrationRunner>();
+        services.AddSingleton<ISeedRunner, SeedRunner>();
+        services.AddSingleton<IAuditLogService, AuditLogService>();
+        services.AddSingleton<IDatabaseBootstrapper, DatabaseBootstrapper>();
+
+        return services;
+    }
+}

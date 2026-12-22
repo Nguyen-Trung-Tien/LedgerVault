@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+
+  <data name="App.Title" xml:space="preserve"><value>LedgerVault</value></data>
+  <data name="App.Subtitle" xml:space="preserve"><value>Hệ điều hành tài chính cá nhân cục bộ</value></data>
+  <data name="TitleBar.VaultBadge" xml:space="preserve"><value>Vault Mặc định</value></data>
+  <data name="TitleBar.SearchPlaceholder" xml:space="preserve"><value>Tìm nhanh lệnh hoặc trang (Ctrl+K)</value></data>
+  <data name="TitleBar.PrivacyMask" xml:space="preserve"><value>Ẩn/hiện số tiền</value></data>
+
+  <data name="Nav.Dashboard" xml:space="preserve"><value>Tổng quan</value></data>
+  <data name="Nav.Transactions" xml:space="preserve"><value>Giao dịch &amp; Sổ cái</value></data>
+  <data name="Nav.Accounts" xml:space="preserve"><value>Tài khoản &amp; Ví</value></data>
+  <data name="Nav.Budgets" xml:space="preserve"><value>Ngân sách phong bì</value></data>
+  <data name="Nav.Forecast" xml:space="preserve"><value>Dự báo &amp; What-If</value></data>
+  <data name="Nav.Debts" xml:space="preserve"><value>Thẻ &amp; Khoản nợ</value></data>
+  <data name="Nav.Recurring" xml:space="preserve"><value>Định kỳ &amp; Đăng ký</value></data>
+  <data name="Nav.Assets" xml:space="preserve"><value>Tài sản &amp; Net Worth</value></data>
+  <data name="Nav.Import" xml:space="preserve"><value>Nhập sao kê</value></data>
+  <data name="Nav.Receipts" xml:space="preserve"><value>Kho hóa đơn</value></data>
+  <data name="Nav.Logs" xml:space="preserve"><value>Nhật ký &amp; Chẩn đoán</value></data>
+  <data name="Nav.About" xml:space="preserve"><value>Giới thiệu &amp; Cập nhật</value></data>
+  <data name="Nav.Settings" xml:space="preserve"><value>Cài đặt</value></data>
+
+  <data name="Dashboard.Heading" xml:space="preserve"><value>Tổng quan nền tảng Phase 1</value></data>
+  <data name="Dashboard.StorageCardTitle" xml:space="preserve"><value>Lưu trữ mã hóa SQLCipher &amp; WAL</value></data>
+  <data name="Dashboard.SystemCardTitle" xml:space="preserve"><value>Phiên chạy &amp; Chẩn đoán</value></data>
+  <data name="Dashboard.IntegrityButton" xml:space="preserve"><value>Kiểm tra toàn vẹn DB</value></data>
+  <data name="Dashboard.RefreshButton" xml:space="preserve"><value>Làm mới trạng thái</value></data>
+  <data name="Dashboard.ThemeToggle" xml:space="preserve"><value>Đổi giao diện Sáng / Tối</value></data>
+  <data name="Dashboard.LanguageToggle" xml:space="preserve"><value>Chuyển ngôn ngữ (VI/EN)</value></data>
+  <data name="Placeholder.Description" xml:space="preserve"><value>Module này đã sẵn sàng khung điều hướng và sẽ được triển khai đầy đủ ở Phase 4.</value></data>
+  <data name="CommandPalette.Title" xml:space="preserve"><value>Bảng lệnh nhanh</value></data>
+  <data name="CommandPalette.Placeholder" xml:space="preserve"><value>Gõ tên trang hoặc lệnh...</value></data>
+
+  <data name="Common.Loading" xml:space="preserve"><value>Đang khởi tạo dữ liệu...</value></data>
+  <data name="Common.Retry" xml:space="preserve"><value>Thử lại</value></data>
+  <data name="Common.Close" xml:space="preserve"><value>Đóng</value></data>
+
+  <data name="Error.IO.FileNotFound" xml:space="preserve"><value>Không tìm thấy tệp được yêu cầu.</value></data>
+  <data name="Error.IO.FileLocked" xml:space="preserve"><value>Tệp đang được ứng dụng khác mở. Vui lòng đóng tệp và thử lại.</value></data>
+  <data name="Error.IO.DiskFull" xml:space="preserve"><value>Không đủ dung lượng ổ đĩa để lưu dữ liệu.</value></data>
+  <data name="Error.IO.PathTraversal" xml:space="preserve"><value>Đường dẫn không hợp lệ hoặc vượt ngoài vùng cho phép.</value></data>
+  <data name="Error.IO.FileTooLarge" xml:space="preserve"><value>Tệp vượt quá giới hạn dung lượng 15 MB.</value></data>
+  <data name="Error.IO.ImageDecodeFailed" xml:space="preserve"><value>Không thể đọc định dạng ảnh hoặc tệp bị hỏng.</value></data>
+  <data name="Error.OsPerm.Denied" xml:space="preserve"><value>Không có quyền truy cập tệp hoặc thư mục.</value></data>
+  <data name="Error.OsPerm.HelloUnavailable" xml:space="preserve"><value>Thiết bị chưa hỗ trợ hoặc chưa thiết lập Windows Hello.</value></data>
+  <data name="Error.Db.Busy" xml:space="preserve"><value>Cơ sở dữ liệu đang bận. Vui lòng thử lại.</value></data>
+  <data name="Error.Db.Corrupt" xml:space="preserve"><value>Phát hiện lỗi toàn vẹn cơ sở dữ liệu. Vui lòng khôi phục từ bản sao lưu.</value></data>
+  <data name="Error.Db.MigrationFailed" xml:space="preserve"><value>Cập nhật cấu trúc dữ liệu thất bại và đã tự động hoàn tác.</value></data>
+  <data name="Error.Db.Constraint" xml:space="preserve"><value>Dữ liệu vi phạm ràng buộc toàn vẹn.</value></data>
+  <data name="Error.Validation.Required" xml:space="preserve"><value>Vui lòng nhập đầy đủ thông tin bắt buộc.</value></data>
+  <data name="Error.Validation.InvalidAmount" xml:space="preserve"><value>Số tiền không hợp lệ.</value></data>
+  <data name="Error.Validation.InvalidDate" xml:space="preserve"><value>Ngày tháng không đúng định dạng.</value></data>
+  <data name="Error.Validation.CurrencyMismatch" xml:space="preserve"><value>Khác loại tiền tệ và thiếu tỷ giá quy đổi.</value></data>
+  <data name="Error.Ledger.Unbalanced" xml:space="preserve"><value>Bút toán kép chưa cân bằng (Tổng Nợ khác Tổng Có).</value></data>
+  <data name="Error.Ledger.ReconciledLocked" xml:space="preserve"><value>Giao dịch đã đối soát nên không thể sửa hoặc xóa trực tiếp.</value></data>
+  <data name="Error.Ledger.AccountHasEntries" xml:space="preserve"><value>Tài khoản đã có phát sinh giao dịch, chỉ có thể lưu trữ.</value></data>
+  <data name="Error.Ledger.AlreadyReversed" xml:space="preserve"><value>Giao dịch đã được tạo bút toán đảo trước đó.</value></data>
+  <data name="Error.Import.SchemaInvalid" xml:space="preserve"><value>Thiếu cột ánh xạ bắt buộc trong tệp sao kê.</value></data>
+  <data name="Error.Import.EmptyFile" xml:space="preserve"><value>Tệp không có dòng dữ liệu hợp lệ.</value></data>
+  <data name="Error.Import.RegexTimeout" xml:space="preserve"><value>Biểu thức quy tắc vượt quá thời gian xử lý cho phép (100ms).</value></data>
+  <data name="Error.Crypto.KeyUnavailable" xml:space="preserve"><value>Không thể đọc khóa bảo mật của Vault.</value></data>
+  <data name="Error.Crypto.DecryptFailed" xml:space="preserve"><value>Giải mã dữ liệu thất bại.</value></data>
+  <data name="Error.Crypto.InvalidRecoveryKey" xml:space="preserve"><value>Khóa khôi phục không hợp lệ.</value></data>
+  <data name="Error.Crypto.InvalidPin" xml:space="preserve"><value>Mã PIN không chính xác.</value></data>
+  <data name="Error.Crypto.LockedOut" xml:space="preserve"><value>Tạm khóa do nhập sai mã PIN nhiều lần.</value></data>
+  <data name="Error.Conflict.OptimisticLock" xml:space="preserve"><value>Dữ liệu đã thay đổi bởi tác vụ khác. Vui lòng tải lại.</value></data>
+  <data name="Error.Conflict.DuplicateName" xml:space="preserve"><value>Tên đã tồn tại.</value></data>
+  <data name="Error.Internal.Unexpected" xml:space="preserve"><value>Đã xảy ra lỗi ngoài ý muốn. Vui lòng kiểm tra nhật ký.</value></data>
+</root>

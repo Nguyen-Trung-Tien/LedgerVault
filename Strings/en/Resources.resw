@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+
+  <data name="App.Title" xml:space="preserve"><value>LedgerVault</value></data>
+  <data name="App.Subtitle" xml:space="preserve"><value>Local-First Personal Wealth &amp; Cashflow OS</value></data>
+  <data name="TitleBar.VaultBadge" xml:space="preserve"><value>Default Vault</value></data>
+  <data name="TitleBar.SearchPlaceholder" xml:space="preserve"><value>Quick search commands or pages (Ctrl+K)</value></data>
+  <data name="TitleBar.PrivacyMask" xml:space="preserve"><value>Toggle privacy mask</value></data>
+
+  <data name="Nav.Dashboard" xml:space="preserve"><value>Dashboard</value></data>
+  <data name="Nav.Transactions" xml:space="preserve"><value>Transactions &amp; Ledger</value></data>
+  <data name="Nav.Accounts" xml:space="preserve"><value>Accounts &amp; Wallets</value></data>
+  <data name="Nav.Budgets" xml:space="preserve"><value>Envelope Budgets</value></data>
+  <data name="Nav.Forecast" xml:space="preserve"><value>Forecast &amp; What-If</value></data>
+  <data name="Nav.Debts" xml:space="preserve"><value>Cards &amp; Debts</value></data>
+  <data name="Nav.Recurring" xml:space="preserve"><value>Recurring &amp; Subscriptions</value></data>
+  <data name="Nav.Assets" xml:space="preserve"><value>Assets &amp; Net Worth</value></data>
+  <data name="Nav.Import" xml:space="preserve"><value>Statement Import</value></data>
+  <data name="Nav.Receipts" xml:space="preserve"><value>Receipt Vault</value></data>
+  <data name="Nav.Logs" xml:space="preserve"><value>Logs &amp; Diagnostics</value></data>
+  <data name="Nav.About" xml:space="preserve"><value>About &amp; Updates</value></data>
+  <data name="Nav.Settings" xml:space="preserve"><value>Settings</value></data>
+
+  <data name="Dashboard.Heading" xml:space="preserve"><value>Phase 1 Foundation Overview</value></data>
+  <data name="Dashboard.StorageCardTitle" xml:space="preserve"><value>SQLCipher Encrypted Storage &amp; WAL</value></data>
+  <data name="Dashboard.SystemCardTitle" xml:space="preserve"><value>Session &amp; Diagnostics</value></data>
+  <data name="Dashboard.IntegrityButton" xml:space="preserve"><value>Run DB Integrity Check</value></data>
+  <data name="Dashboard.RefreshButton" xml:space="preserve"><value>Refresh Status</value></data>
+  <data name="Dashboard.ThemeToggle" xml:space="preserve"><value>Switch Light / Dark Theme</value></data>
+  <data name="Dashboard.LanguageToggle" xml:space="preserve"><value>Switch Language (VI/EN)</value></data>
+  <data name="Placeholder.Description" xml:space="preserve"><value>Navigation shell is ready for this module and full features will be implemented in Phase 4.</value></data>
+  <data name="CommandPalette.Title" xml:space="preserve"><value>Command Palette</value></data>
+  <data name="CommandPalette.Placeholder" xml:space="preserve"><value>Type a page or command...</value></data>
+
+  <data name="Common.Loading" xml:space="preserve"><value>Initializing data...</value></data>
+  <data name="Common.Retry" xml:space="preserve"><value>Retry</value></data>
+  <data name="Common.Close" xml:space="preserve"><value>Close</value></data>
+
+  <data name="Error.IO.FileNotFound" xml:space="preserve"><value>The requested file could not be found.</value></data>
+  <data name="Error.IO.FileLocked" xml:space="preserve"><value>The file is locked by another application. Close it and retry.</value></data>
+  <data name="Error.IO.DiskFull" xml:space="preserve"><value>Insufficient disk space to save data.</value></data>
+  <data name="Error.IO.PathTraversal" xml:space="preserve"><value>The path is invalid or outside the allowed directory.</value></data>
+  <data name="Error.IO.FileTooLarge" xml:space="preserve"><value>The file exceeds the 15 MB size limit.</value></data>
+  <data name="Error.IO.ImageDecodeFailed" xml:space="preserve"><value>Unable to decode the image format or the file is corrupted.</value></data>
+  <data name="Error.OsPerm.Denied" xml:space="preserve"><value>Permission denied while accessing the file or folder.</value></data>
+  <data name="Error.OsPerm.HelloUnavailable" xml:space="preserve"><value>Windows Hello is unavailable or not configured on this device.</value></data>
+  <data name="Error.Db.Busy" xml:space="preserve"><value>The database is busy. Please retry.</value></data>
+  <data name="Error.Db.Corrupt" xml:space="preserve"><value>Database integrity check failed. Please restore from a backup.</value></data>
+  <data name="Error.Db.MigrationFailed" xml:space="preserve"><value>Schema migration failed and was rolled back automatically.</value></data>
+  <data name="Error.Db.Constraint" xml:space="preserve"><value>Data violates an integrity constraint.</value></data>
+  <data name="Error.Validation.Required" xml:space="preserve"><value>Please provide all required fields.</value></data>
+  <data name="Error.Validation.InvalidAmount" xml:space="preserve"><value>Invalid monetary amount.</value></data>
+  <data name="Error.Validation.InvalidDate" xml:space="preserve"><value>Invalid date format.</value></data>
+  <data name="Error.Validation.CurrencyMismatch" xml:space="preserve"><value>Currency mismatch without an exchange rate snapshot.</value></data>
+  <data name="Error.Ledger.Unbalanced" xml:space="preserve"><value>Double-entry journal is unbalanced (Debit sum != Credit sum).</value></data>
+  <data name="Error.Ledger.ReconciledLocked" xml:space="preserve"><value>Reconciled entries cannot be edited or deleted directly.</value></data>
+  <data name="Error.Ledger.AccountHasEntries" xml:space="preserve"><value>Accounts with transactions cannot be deleted; archive instead.</value></data>
+  <data name="Error.Ledger.AlreadyReversed" xml:space="preserve"><value>This entry has already been reversed.</value></data>
+  <data name="Error.Import.SchemaInvalid" xml:space="preserve"><value>Required column mappings are missing in the statement file.</value></data>
+  <data name="Error.Import.EmptyFile" xml:space="preserve"><value>The file contains no valid data rows.</value></data>
+  <data name="Error.Import.RegexTimeout" xml:space="preserve"><value>Auto-rule regex exceeded the 100ms timeout limit.</value></data>
+  <data name="Error.Crypto.KeyUnavailable" xml:space="preserve"><value>Unable to retrieve the vault master key.</value></data>
+  <data name="Error.Crypto.DecryptFailed" xml:space="preserve"><value>Failed to decrypt data.</value></data>
+  <data name="Error.Crypto.InvalidRecoveryKey" xml:space="preserve"><value>The recovery key is invalid.</value></data>
+  <data name="Error.Crypto.InvalidPin" xml:space="preserve"><value>Incorrect PIN.</value></data>
+  <data name="Error.Crypto.LockedOut" xml:space="preserve"><value>Temporarily locked after multiple failed PIN attempts.</value></data>
+  <data name="Error.Conflict.OptimisticLock" xml:space="preserve"><value>The record was modified by another operation. Please reload.</value></data>
+  <data name="Error.Conflict.DuplicateName" xml:space="preserve"><value>That name already exists.</value></data>
+  <data name="Error.Internal.Unexpected" xml:space="preserve"><value>An unexpected error occurred. Please check the diagnostic logs.</value></data>
+</root>

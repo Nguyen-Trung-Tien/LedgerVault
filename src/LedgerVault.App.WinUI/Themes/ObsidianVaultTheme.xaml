@@ -1,0 +1,101 @@
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Obsidian Vault Theme Dictionaries (Light: Warm Paper / Dark: Obsidian) -->
+    <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+            <SolidColorBrush x:Key="Brush.Canvas" Color="#F7F5F0" />
+            <SolidColorBrush x:Key="Brush.Surface.L1" Color="#EFECE6" />
+            <SolidColorBrush x:Key="Brush.Surface.L2" Color="#FFFEFA" />
+            <SolidColorBrush x:Key="Brush.Surface.L3" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="Brush.Border.Hairline" Color="#DFD9CE" />
+            <SolidColorBrush x:Key="Brush.Border.Strong" Color="#C7BFAE" />
+            <SolidColorBrush x:Key="Brush.Text.Primary" Color="#1C1917" />
+            <SolidColorBrush x:Key="Brush.Text.Secondary" Color="#57534E" />
+            <SolidColorBrush x:Key="Brush.Accent.Brand" Color="#1E3A5F" />
+            <SolidColorBrush x:Key="Brush.Accent.Signature" Color="#9A6B2F" />
+            <SolidColorBrush x:Key="Brush.Status.Income" Color="#166534" />
+            <SolidColorBrush x:Key="Brush.Status.Expense" Color="#9F1239" />
+            <SolidColorBrush x:Key="Brush.Status.Warning" Color="#9A5B13" />
+            <SolidColorBrush x:Key="Brush.Status.Transfer" Color="#1E40AF" />
+            <SolidColorBrush x:Key="Brush.Badge.BrassBg" Color="#269A6B2F" />
+            <SolidColorBrush x:Key="Brush.Badge.IncomeBg" Color="#1F166534" />
+        </ResourceDictionary>
+
+        <ResourceDictionary x:Key="Dark">
+            <SolidColorBrush x:Key="Brush.Canvas" Color="#0E0F12" />
+            <SolidColorBrush x:Key="Brush.Surface.L1" Color="#141519" />
+            <SolidColorBrush x:Key="Brush.Surface.L2" Color="#1A1C21" />
+            <SolidColorBrush x:Key="Brush.Surface.L3" Color="#23262E" />
+            <SolidColorBrush x:Key="Brush.Border.Hairline" Color="#2D313B" />
+            <SolidColorBrush x:Key="Brush.Border.Strong" Color="#3F4554" />
+            <SolidColorBrush x:Key="Brush.Text.Primary" Color="#EDEAE4" />
+            <SolidColorBrush x:Key="Brush.Text.Secondary" Color="#A39E93" />
+            <SolidColorBrush x:Key="Brush.Accent.Brand" Color="#3B82F6" />
+            <SolidColorBrush x:Key="Brush.Accent.Signature" Color="#D4A55A" />
+            <SolidColorBrush x:Key="Brush.Status.Income" Color="#4ADE80" />
+            <SolidColorBrush x:Key="Brush.Status.Expense" Color="#FB7185" />
+            <SolidColorBrush x:Key="Brush.Status.Warning" Color="#EAB308" />
+            <SolidColorBrush x:Key="Brush.Status.Transfer" Color="#7DD3FC" />
+            <SolidColorBrush x:Key="Brush.Badge.BrassBg" Color="#2AD4A55A" />
+            <SolidColorBrush x:Key="Brush.Badge.IncomeBg" Color="#244ADE80" />
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+
+    <!-- Radius Scale -->
+    <CornerRadius x:Key="Radius.None">0</CornerRadius>
+    <CornerRadius x:Key="Radius.XS">4</CornerRadius>
+    <CornerRadius x:Key="Radius.SM">6</CornerRadius>
+    <CornerRadius x:Key="Radius.MD">8</CornerRadius>
+    <CornerRadius x:Key="Radius.LG">12</CornerRadius>
+    <CornerRadius x:Key="Radius.Pill">999</CornerRadius>
+
+    <!-- Surface L2 Card Style (1px border, solid background, no glassmorphism) -->
+    <Style x:Key="ObsidianCardStyle" TargetType="Border">
+        <Setter Property="Background" Value="{ThemeResource Brush.Surface.L2}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource Brush.Border.Hairline}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="{StaticResource Radius.MD}" />
+        <Setter Property="Padding" Value="20" />
+    </Style>
+
+    <!-- Typography Styles -->
+    <Style x:Key="HeroMetricTextStyle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="30" />
+        <Setter Property="LineHeight" Value="36" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{ThemeResource Brush.Text.Primary}" />
+        <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
+        <Setter Property="Typography.NumeralStyle" Value="Lining" />
+    </Style>
+
+    <Style x:Key="PageTitleTextStyle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="20" />
+        <Setter Property="LineHeight" Value="28" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{ThemeResource Brush.Text.Primary}" />
+    </Style>
+
+    <Style x:Key="SectionTitleTextStyle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="LineHeight" Value="20" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Foreground" Value="{ThemeResource Brush.Text.Primary}" />
+    </Style>
+
+    <Style x:Key="TabularValueTextStyle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="LineHeight" Value="20" />
+        <Setter Property="Foreground" Value="{ThemeResource Brush.Text.Primary}" />
+        <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
+        <Setter Property="Typography.NumeralStyle" Value="Lining" />
+    </Style>
+
+    <Style x:Key="MicroLabelTextStyle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="LineHeight" Value="16" />
+        <Setter Property="FontWeight" Value="Medium" />
+        <Setter Property="Foreground" Value="{ThemeResource Brush.Text.Secondary}" />
+    </Style>
+</ResourceDictionary>
