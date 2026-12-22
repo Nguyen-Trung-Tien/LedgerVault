@@ -11,11 +11,13 @@ public sealed partial class AssetsPage : Page
 {
     public AssetsViewModel ViewModel { get; }
     private readonly LocalizationService _loc;
+    private readonly DialogService _dialogService;
 
     public AssetsPage()
     {
         ViewModel = App.Services.GetRequiredService<AssetsViewModel>();
         _loc = App.Services.GetRequiredService<LocalizationService>();
+        _dialogService = App.Services.GetRequiredService<DialogService>();
         InitializeComponent();
         ApplyLocalizedText();
         Loaded += async (_, _) => await ViewModel.LoadAsync();
@@ -58,6 +60,27 @@ public sealed partial class AssetsPage : Page
         if (await dlg.ShowAsync() == ContentDialogResult.Primary)
         {
             await ViewModel.UpdateValuationAsync(holding.AccountId, (decimal)qtyBox.Value, (long)Math.Round(priceBox.Value));
+        }
+    }
+
+    private async void OnDeleteValuationClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: AssetHoldingDisplayItem holding })
+        {
+            return;
+        }
+
+        var confirmed = await _dialogService.ConfirmAsync(
+            XamlRoot,
+            _loc.GetString("Assets.DeleteValuationTitle", "Xóa định giá thủ công?"),
+            string.Format(
+                _loc.GetString("Assets.DeleteValuationMessage", "Xóa toàn bộ lịch sử định giá thủ công của \"{0}\" để quay về giá trị sổ sách gốc?"),
+                holding.AccountName),
+            DialogVariant.Danger);
+
+        if (confirmed)
+        {
+            await ViewModel.DeleteValuationsAsync(holding.AccountId);
         }
     }
 }

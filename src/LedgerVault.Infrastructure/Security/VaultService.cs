@@ -28,6 +28,7 @@ public sealed class VaultService(
     private const string DefaultVaultId = "default";
     private readonly SemaphoreSlim _registryGate = new(1, 1);
     private string _activeVaultId = DefaultVaultId;
+    private int _activeVaultInitialized;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -65,10 +66,18 @@ public sealed class VaultService(
                     entry.UpdatedAtUtc));
             }
 
-            if (!string.IsNullOrWhiteSpace(settingsService.Current.LastVaultId) &&
-                entries.Any(e => string.Equals(e.Id, settingsService.Current.LastVaultId, StringComparison.Ordinal)))
+            if (Interlocked.CompareExchange(ref _activeVaultInitialized, 1, 0) == 0)
             {
-                Volatile.Write(ref _activeVaultId, settingsService.Current.LastVaultId!);
+                if (!string.IsNullOrWhiteSpace(settingsService.Current.LastVaultId) &&
+                    entries.Any(e => string.Equals(e.Id, settingsService.Current.LastVaultId, StringComparison.Ordinal)))
+                {
+                    Volatile.Write(ref _activeVaultId, settingsService.Current.LastVaultId!);
+                }
+                else if (entries.Count > 0 &&
+                    !entries.Any(e => string.Equals(e.Id, ActiveVaultId, StringComparison.Ordinal)))
+                {
+                    Volatile.Write(ref _activeVaultId, entries[0].Id);
+                }
             }
 
             return Result<IReadOnlyList<VaultSummary>>.Ok(summaries);
@@ -115,81 +124,94 @@ public sealed class VaultService(
 
             var vaultId = $"v-{EntityId.New()[..12]}";
             var now = DateTimeOffset.UtcNow.ToString("O");
+            var createdVaultDir = appPaths.GetVaultDirectory(vaultId);
 
-            // 1. Bootstrap SQLCipher DB + migrations + seed
-            var boot = await bootstrapper.BootstrapAsync(vaultId, ct).ConfigureAwait(false);
-            if (!boot.IsSuccess)
-            {
-                return Result<CreateVaultResult>.Fail(boot.Error ?? ErrorCatalog.Create(ErrorCodes.InternalUnexpected));
-            }
-
-            // 2. Update vault_metadata inside DB with selected name & base currency
-            await UpdateVaultMetadataAsync(vaultId, trimmedName, normalizedCurrency, exponent, now, ct)
-                .ConfigureAwait(false);
-
-            // 3. Create independent Recovery Key envelope
-            var keyResult = await keyStore.GetOrCreateVaultKeyAsync(vaultId, ct).ConfigureAwait(false);
-            if (!keyResult.IsSuccess || keyResult.Value is null)
-            {
-                return Result<CreateVaultResult>.Fail(keyResult.Error ?? ErrorCatalog.Create(ErrorCodes.CryptoKeyUnavailable));
-            }
-
-            string recoveryKeyFormatted;
             try
             {
-                var envResult = await vaultCrypto.CreateRecoveryEnvelopeAsync(vaultId, keyResult.Value, ct)
-                    .ConfigureAwait(false);
-                if (!envResult.IsSuccess || envResult.Value is null)
+                // 1. Bootstrap SQLCipher DB + migrations + seed
+                var boot = await bootstrapper.BootstrapAsync(vaultId, ct).ConfigureAwait(false);
+                if (!boot.IsSuccess)
                 {
-                    return Result<CreateVaultResult>.Fail(envResult.Error ?? ErrorCatalog.Create(ErrorCodes.InternalUnexpected));
+                    await CleanupFailedVaultCreationAsync(vaultId, createdVaultDir, ct).ConfigureAwait(false);
+                    return Result<CreateVaultResult>.Fail(boot.Error ?? ErrorCatalog.Create(ErrorCodes.InternalUnexpected));
                 }
 
-                recoveryKeyFormatted = envResult.Value.RecoveryKeyFormatted;
-            }
-            finally
-            {
-                CryptographicOperations.ZeroMemory(keyResult.Value);
-            }
-
-            // 4. Optional initial PIN
-            var hasPin = false;
-            if (!string.IsNullOrEmpty(request.InitialPin))
-            {
-                var pinSet = await appLockService.SetPinAsync(vaultId, request.InitialPin, currentPin: null, ct)
+                // 2. Update vault_metadata inside DB with selected name & base currency
+                await UpdateVaultMetadataAsync(vaultId, trimmedName, normalizedCurrency, exponent, now, ct)
                     .ConfigureAwait(false);
-                if (!pinSet.IsSuccess)
+
+                // 3. Create independent Recovery Key envelope
+                var keyResult = await keyStore.GetOrCreateVaultKeyAsync(vaultId, ct).ConfigureAwait(false);
+                if (!keyResult.IsSuccess || keyResult.Value is null)
                 {
-                    return Result<CreateVaultResult>.Fail(pinSet.Error ?? ErrorCatalog.Create(ErrorCodes.CryptoInvalidPin));
+                    await CleanupFailedVaultCreationAsync(vaultId, createdVaultDir, ct).ConfigureAwait(false);
+                    return Result<CreateVaultResult>.Fail(keyResult.Error ?? ErrorCatalog.Create(ErrorCodes.CryptoKeyUnavailable));
                 }
 
-                hasPin = true;
+                string recoveryKeyFormatted;
+                try
+                {
+                    var envResult = await vaultCrypto.CreateRecoveryEnvelopeAsync(vaultId, keyResult.Value, ct)
+                        .ConfigureAwait(false);
+                    if (!envResult.IsSuccess || envResult.Value is null)
+                    {
+                        await CleanupFailedVaultCreationAsync(vaultId, createdVaultDir, ct).ConfigureAwait(false);
+                        return Result<CreateVaultResult>.Fail(envResult.Error ?? ErrorCatalog.Create(ErrorCodes.InternalUnexpected));
+                    }
+
+                    recoveryKeyFormatted = envResult.Value.RecoveryKeyFormatted;
+                }
+                finally
+                {
+                    CryptographicOperations.ZeroMemory(keyResult.Value);
+                }
+
+                // 4. Optional initial PIN
+                var hasPin = false;
+                if (!string.IsNullOrEmpty(request.InitialPin))
+                {
+                    var pinSet = await appLockService.SetPinAsync(vaultId, request.InitialPin, currentPin: null, ct)
+                        .ConfigureAwait(false);
+                    if (!pinSet.IsSuccess)
+                    {
+                        await CleanupFailedVaultCreationAsync(vaultId, createdVaultDir, ct).ConfigureAwait(false);
+                        return Result<CreateVaultResult>.Fail(pinSet.Error ?? ErrorCatalog.Create(ErrorCodes.CryptoInvalidPin));
+                    }
+
+                    hasPin = true;
+                }
+
+                // 5. Save registry + audit
+                var entry = new VaultRegistryEntry(vaultId, trimmedName, normalizedCurrency, exponent, now, now);
+                entries.Add(entry);
+                await SaveRegistryAsync(entries, ct).ConfigureAwait(false);
+
+                _ = await auditLogService.AppendAsync(
+                    vaultId,
+                    AuditEventCodes.VaultCreated,
+                    "vault",
+                    vaultId,
+                    $"{{\"baseCurrency\":\"{normalizedCurrency}\"}}",
+                    ct).ConfigureAwait(false);
+
+                var summary = new VaultSummary(
+                    vaultId,
+                    trimmedName,
+                    normalizedCurrency,
+                    exponent,
+                    HasRecoveryEnvelope: true,
+                    HasPinConfigured: hasPin,
+                    now,
+                    now);
+
+                logger.LogInformation("Created new isolated vault {VaultId} ({Currency}).", vaultId, normalizedCurrency);
+                return Result<CreateVaultResult>.Ok(new CreateVaultResult(summary, recoveryKeyFormatted));
             }
-
-            // 5. Save registry + audit
-            var entry = new VaultRegistryEntry(vaultId, trimmedName, normalizedCurrency, exponent, now, now);
-            entries.Add(entry);
-            await SaveRegistryAsync(entries, ct).ConfigureAwait(false);
-
-            _ = await auditLogService.AppendAsync(
-                vaultId,
-                AuditEventCodes.VaultCreated,
-                "vault",
-                vaultId,
-                $"{{\"baseCurrency\":\"{normalizedCurrency}\"}}",
-                ct).ConfigureAwait(false);
-
-            var summary = new VaultSummary(
-                vaultId,
-                trimmedName,
-                normalizedCurrency,
-                exponent,
-                HasRecoveryEnvelope: true,
-                HasPinConfigured: hasPin,
-                now,
-                now);
-
-            logger.LogInformation("Created new isolated vault {VaultId} ({Currency}).", vaultId, normalizedCurrency);
-            return Result<CreateVaultResult>.Ok(new CreateVaultResult(summary, recoveryKeyFormatted));
+            catch
+            {
+                await CleanupFailedVaultCreationAsync(vaultId, createdVaultDir, CancellationToken.None).ConfigureAwait(false);
+                throw;
+            }
         }
         finally
         {
@@ -284,6 +306,7 @@ public sealed class VaultService(
         }
 
         Volatile.Write(ref _activeVaultId, vaultId);
+        Interlocked.Exchange(ref _activeVaultInitialized, 1);
         var updatedSettings = settingsService.Current with { LastVaultId = vaultId };
         _ = await settingsService.SaveAsync(updatedSettings, ct).ConfigureAwait(false);
 
@@ -308,12 +331,12 @@ public sealed class VaultService(
                 return ErrorCatalog.Fail<Unit>(ErrorCodes.IoFileNotFound);
             }
 
-            entries.Remove(target);
-            if (entries.Count == 0)
+            if (entries.Count <= 1)
             {
                 return ErrorCatalog.Fail<Unit>(ErrorCodes.ValidationRequired);
             }
 
+            entries.Remove(target);
             await SaveRegistryAsync(entries, ct).ConfigureAwait(false);
 
             _ = await secretStore.DeleteSecretAsync($"applock::{vaultId}", "pin.v1", ct).ConfigureAwait(false);
@@ -322,10 +345,7 @@ public sealed class VaultService(
             await CheckpointAndCloseVaultAsync(vaultId, ct).ConfigureAwait(false);
 
             var vaultDir = appPaths.GetVaultDirectory(vaultId);
-            if (Directory.Exists(vaultDir))
-            {
-                Directory.Delete(vaultDir, recursive: true);
-            }
+            await DeleteDirectoryWithRetryAsync(vaultDir, ct).ConfigureAwait(false);
 
             if (string.Equals(ActiveVaultId, vaultId, StringComparison.Ordinal))
             {
@@ -346,6 +366,42 @@ public sealed class VaultService(
         finally
         {
             _registryGate.Release();
+        }
+    }
+
+    private async Task CleanupFailedVaultCreationAsync(string vaultId, string vaultDir, CancellationToken ct)
+    {
+        try
+        {
+            _ = await secretStore.DeleteSecretAsync($"applock::{vaultId}", "pin.v1", ct).ConfigureAwait(false);
+            await CheckpointAndCloseVaultAsync(vaultId, ct).ConfigureAwait(false);
+            await DeleteDirectoryWithRetryAsync(vaultDir, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Best-effort cleanup failed for incomplete vault {VaultId}.", vaultId);
+        }
+    }
+
+    private static async Task DeleteDirectoryWithRetryAsync(string directoryPath, CancellationToken ct)
+    {
+        if (!Directory.Exists(directoryPath))
+        {
+            return;
+        }
+
+        const int maxAttempts = 3;
+        for (var attempt = 1; attempt <= maxAttempts; attempt++)
+        {
+            try
+            {
+                Directory.Delete(directoryPath, recursive: true);
+                return;
+            }
+            catch (IOException) when (attempt < maxAttempts)
+            {
+                await Task.Delay(150 * attempt, ct).ConfigureAwait(false);
+            }
         }
     }
 

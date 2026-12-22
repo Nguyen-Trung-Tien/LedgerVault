@@ -1,3 +1,4 @@
+using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using LedgerVault.Infrastructure.Updates;
@@ -8,6 +9,116 @@ namespace LedgerVault.Tests.Unit;
 
 public sealed class AppUpdateServiceTests
 {
+    [Fact]
+    public void DefaultReleaseApiUrl_PointsToOfficialRepository()
+    {
+        Assert.Equal(
+            "https://api.github.com/repos/Nguyen-Trung-Tien/LedgerVault/releases/latest",
+            AppUpdateService.DefaultReleaseApiUrl);
+        Assert.Equal(
+            "https://github.com/Nguyen-Trung-Tien/LedgerVault/releases",
+            AppUpdateService.DefaultReleasesPageUrl);
+    }
+
+    [Fact]
+    public void ParseGitHubAssetDigest_ExtractsValidSha256()
+    {
+        var validHex = "deadbeef11111111222222223333333344444444555555556666666677777777";
+        Assert.Equal(validHex, AppUpdateService.ParseGitHubAssetDigest($"sha256:{validHex}"));
+        Assert.Equal(validHex, AppUpdateService.ParseGitHubAssetDigest(validHex));
+        Assert.Null(AppUpdateService.ParseGitHubAssetDigest("sha256:invalid"));
+        Assert.Null(AppUpdateService.ParseGitHubAssetDigest(null));
+    }
+
+    [Fact]
+    public async Task CheckForUpdatesAsync_FallsBackToReleasesListOn404AndDetectsAssetWithoutSumsFile()
+    {
+        var digestHex = "aaaaaaaaaaaaaaaa111111112222222233333333444444445555555566666666";
+        var listJson = $$"""
+            [
+              {
+                "tag_name": "v1.1.0",
+                "draft": false,
+                "prerelease": false,
+                "html_url": "https://github.com/Nguyen-Trung-Tien/LedgerVault/releases/tag/v1.1.0",
+                "assets": [
+                  {
+                    "name": "LedgerVault-Setup-1.1.0-x64.exe",
+                    "browser_download_url": "https://github.com/Nguyen-Trung-Tien/LedgerVault/releases/download/v1.1.0/LedgerVault-Setup-1.1.0-x64.exe",
+                    "digest": "sha256:{{digestHex}}"
+                  }
+                ]
+              }
+            ]
+            """;
+
+        using var httpClient = new HttpClient(new StubHandler(req =>
+        {
+            if (req.RequestUri?.AbsolutePath.EndsWith("/releases/latest", StringComparison.OrdinalIgnoreCase) == true)
+            {
+                return new HttpResponseMessage(HttpStatusCode.NotFound);
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(listJson, Encoding.UTF8, "application/json")
+            };
+        }));
+
+        using var service = new AppUpdateService(
+            new DummyAppPaths(),
+            null!,
+            NullLogger<AppUpdateService>.Instance,
+            AppUpdateService.DefaultReleaseApiUrl,
+            httpClient);
+
+        var res = await service.CheckForUpdatesAsync("1.0.0");
+
+        Assert.True(res.IsSuccess);
+        Assert.NotNull(res.Value);
+        Assert.True(res.Value.IsUpdateAvailable);
+        Assert.Equal("1.1.0", res.Value.LatestVersion);
+        Assert.Equal("LedgerVault-Setup-1.1.0-x64.exe", res.Value.AssetFileName);
+        Assert.Equal(digestHex, res.Value.ExpectedSha256);
+        Assert.True(res.Value.HasChecksum);
+    }
+
+    [Fact]
+    public async Task CheckForUpdatesAsync_ReportsAvailableEvenWhenNoChecksumPublished()
+    {
+        const string releaseJson = """
+            {
+              "tag_name": "v1.2.0",
+              "html_url": "https://github.com/Nguyen-Trung-Tien/LedgerVault/releases/tag/v1.2.0",
+              "assets": [
+                {
+                  "name": "LedgerVault-Setup-1.2.0-x64.exe",
+                  "browser_download_url": "https://github.com/Nguyen-Trung-Tien/LedgerVault/releases/download/v1.2.0/LedgerVault-Setup-1.2.0-x64.exe"
+                }
+              ]
+            }
+            """;
+
+        using var httpClient = new HttpClient(new StubHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(releaseJson, Encoding.UTF8, "application/json")
+        }));
+
+        using var service = new AppUpdateService(
+            new DummyAppPaths(),
+            null!,
+            NullLogger<AppUpdateService>.Instance,
+            AppUpdateService.DefaultReleaseApiUrl,
+            httpClient);
+
+        var res = await service.CheckForUpdatesAsync("1.0.0");
+
+        Assert.True(res.IsSuccess);
+        Assert.NotNull(res.Value);
+        Assert.True(res.Value.IsUpdateAvailable);
+        Assert.False(res.Value.HasChecksum);
+    }
+
     [Fact]
     public void ParseExpectedSha256_FindsMatchingAssetDigest()
     {
@@ -58,6 +169,12 @@ public sealed class AppUpdateServiceTests
                 File.Delete(tempFile);
             }
         }
+    }
+
+    private sealed class StubHandler(Func<HttpRequestMessage, HttpResponseMessage> responder) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            => Task.FromResult(responder(request));
     }
 
     private sealed class DummyAppPaths : LedgerVault.Application.Interfaces.IAppPaths

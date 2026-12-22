@@ -119,4 +119,19 @@ public sealed partial class DebtsViewModel : ObservableObject
             await LoadAsync();
         }
     }
+
+    public async Task DeleteProfileAsync(string accountId)
+    {
+        var res = await _debtService.DeleteDebtProfileAsync(ActiveVaultId, accountId);
+        if (res.IsSuccess)
+        {
+            await LoadAsync();
+        }
+        else
+        {
+            ErrorCode = res.Error?.Code ?? "INTERNAL_UNEXPECTED";
+            ErrorMessage = res.Error is { } e ? _loc.GetErrorMessage(e) : "Failed to delete debt profile.";
+            HasError = true;
+        }
+    }
 }

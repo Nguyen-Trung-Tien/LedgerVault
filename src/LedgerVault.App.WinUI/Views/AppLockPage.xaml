@@ -6,7 +6,7 @@
     Background="{ThemeResource Brush.Canvas}">
 
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <Grid Padding="24" MinHeight="560">
+        <Grid Padding="24">
             <Border Style="{StaticResource ObsidianCardElevatedStyle}"
                     Translation="0,0,16"
                     MaxWidth="460"

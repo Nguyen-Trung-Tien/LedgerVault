@@ -96,6 +96,8 @@ public sealed partial class AppLockViewModel : ObservableObject, IDisposable
         _lockStateCts?.Cancel();
         _lockStateCts?.Dispose();
         _lockStateCts = null;
+        ClearError();
+        PinInput = string.Empty;
 
         if (value is null)
         {

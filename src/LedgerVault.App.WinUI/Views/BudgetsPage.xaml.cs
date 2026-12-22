@@ -12,11 +12,13 @@ public sealed partial class BudgetsPage : Page
 {
     public BudgetsViewModel ViewModel { get; }
     private readonly LocalizationService _loc;
+    private readonly DialogService _dialogService;
 
     public BudgetsPage()
     {
         ViewModel = App.Services.GetRequiredService<BudgetsViewModel>();
         _loc = App.Services.GetRequiredService<LocalizationService>();
+        _dialogService = App.Services.GetRequiredService<DialogService>();
         InitializeComponent();
         ApplyLocalizedText();
         Loaded += async (_, _) => await ViewModel.LoadAsync();
@@ -50,6 +52,28 @@ public sealed partial class BudgetsPage : Page
         if (sender is Button { Tag: Category cat })
         {
             await ShowAllocateDialogAsync(cat);
+        }
+    }
+
+    private async void OnDeleteEnvelopeClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: BudgetEnvelopeDisplayItem env })
+        {
+            return;
+        }
+
+        var confirmed = await _dialogService.ConfirmAsync(
+            XamlRoot,
+            _loc.GetString("Budgets.DeleteTitle", "Xóa phong bì ngân sách?"),
+            string.Format(
+                _loc.GetString("Budgets.DeleteMessage", "Xác nhận xóa hạn mức tháng {0} cho danh mục \"{1}\"? Các giao dịch đã ghi sổ vẫn được giữ nguyên."),
+                ViewModel.MonthKey,
+                env.CategoryName),
+            DialogVariant.Danger);
+
+        if (confirmed)
+        {
+            await ViewModel.DeleteEnvelopeAsync(env.EnvelopeId);
         }
     }
 

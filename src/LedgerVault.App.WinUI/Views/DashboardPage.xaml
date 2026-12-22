@@ -18,18 +18,15 @@
                         <TextBlock x:Name="RefreshText" />
                     </StackPanel>
                 </Button>
-                <Button Style="{StaticResource LedgerButtonStyle}" Click="OnToggleThemeClick">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <FontIcon Glyph="&#xE793;" FontSize="13" />
-                        <TextBlock x:Name="ThemeToggleText" />
-                    </StackPanel>
-                </Button>
-                <Button Style="{StaticResource LedgerButtonStyle}" Click="OnToggleLanguageClick">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <FontIcon Glyph="&#xF2B7;" FontSize="13" />
-                        <TextBlock Text="{x:Bind ViewModel.CurrentLanguage, Mode=OneWay}" />
-                    </StackPanel>
-                </Button>
+                <ToggleButton x:Name="PrivacyMaskButton"
+                              Height="34"
+                              MinWidth="38"
+                              Padding="10,0"
+                              CornerRadius="{StaticResource Radius.XS}"
+                              AutomationProperties.Name="Toggle Privacy Mask"
+                              Click="OnPrivacyMaskClick">
+                    <FontIcon x:Name="PrivacyMaskIcon" Glyph="&#xE7B3;" FontSize="14" />
+                </ToggleButton>
                 <Button Style="{StaticResource LedgerPrimaryButtonStyle}" Click="OnQuickTransactionClick">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <FontIcon Glyph="&#xE710;" FontSize="13" />

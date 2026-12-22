@@ -10,6 +10,13 @@ namespace LedgerVault.App.WinUI.Views;
 
 public sealed partial class SettingsPage : Page
 {
+    private sealed record SettingsSnapshot(
+        string Language,
+        string ThemeMode,
+        int AutoLockMinutes,
+        bool DefaultPrivacyMask,
+        bool AskVaultOnStartup);
+
     private const string DirtyKey = "settings";
     public SettingsViewModel ViewModel { get; }
     private readonly LocalizationService _loc;
@@ -17,6 +24,7 @@ public sealed partial class SettingsPage : Page
     private readonly DirtyStateService _dirtyStateService;
     private readonly ToastNotificationService _toast;
     private bool _isInitializing;
+    private SettingsSnapshot? _savedSnapshot;
     private string _activeSection = "general";
     private bool _logsLoaded;
     private bool _aboutLoaded;
@@ -45,11 +53,19 @@ public sealed partial class SettingsPage : Page
             await ViewModel.LoadAsync();
             SelectComboByTag(LanguageCombo, ViewModel.SelectedLanguage);
             SelectComboByTag(ThemeCombo, ViewModel.SelectedThemeMode);
+            CaptureSavedSnapshot();
+            _dirtyStateService.Clear(DirtyKey);
             UpdatePinLockUi();
         }
         finally
         {
-            _isInitializing = false;
+            // Defer clearing _isInitializing until WinUI 3 finishes dispatching initial x:Bind / SelectionChanged events.
+            DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+            {
+                CaptureSavedSnapshot();
+                _dirtyStateService.Clear(DirtyKey);
+                _isInitializing = false;
+            });
         }
     }
 
@@ -147,6 +163,7 @@ public sealed partial class SettingsPage : Page
         ThemeCombo.Header = _loc.GetString("Settings.Theme", "Giao diện");
         AutoLockBox.Header = _loc.GetString("Settings.AutoLockMinutes", "Tự khóa sau (phút, 0 = tắt)");
         PrivacyDefaultToggle.Header = _loc.GetString("Settings.DefaultPrivacyMask", "Ẩn số tiền khi mở app");
+        AskVaultOnStartupToggle.Header = _loc.GetString("Settings.AskVaultOnStartup", "Hỏi chọn két khi mở ứng dụng");
 
         VaultsHeading.Text = _loc.GetString("Settings.MultiVault", "Danh sách Két (Vaults)");
         OpenFolderText.Text = _loc.GetString("ErrorFallback.OpenDataFolder", "Mở thư mục");
@@ -179,11 +196,45 @@ public sealed partial class SettingsPage : Page
         }
     }
 
-    private void MarkSettingsDirty()
+    private void CaptureSavedSnapshot()
     {
-        if (!_isInitializing)
+        _savedSnapshot = new SettingsSnapshot(
+            Language: ViewModel.SelectedLanguage,
+            ThemeMode: ViewModel.SelectedThemeMode,
+            AutoLockMinutes: Math.Clamp(ViewModel.AutoLockMinutes, 0, 120),
+            DefaultPrivacyMask: ViewModel.DefaultPrivacyMask,
+            AskVaultOnStartup: ViewModel.AskVaultOnStartup);
+    }
+
+    private void EvaluateDirtyState()
+    {
+        if (_isInitializing || _savedSnapshot is null)
+        {
+            return;
+        }
+
+        var currentLang = (LanguageCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? ViewModel.SelectedLanguage;
+        var currentTheme = (ThemeCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? ViewModel.SelectedThemeMode;
+        var currentAutoLock = double.IsNaN(AutoLockBox.Value)
+            ? _savedSnapshot.AutoLockMinutes
+            : Math.Clamp((int)Math.Round(AutoLockBox.Value), 0, 120);
+        var currentPrivacy = PrivacyDefaultToggle.IsOn;
+        var currentAskVault = AskVaultOnStartupToggle.IsOn;
+
+        var hasChanges =
+            !string.Equals(currentLang, _savedSnapshot.Language, StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(currentTheme, _savedSnapshot.ThemeMode, StringComparison.OrdinalIgnoreCase) ||
+            currentAutoLock != _savedSnapshot.AutoLockMinutes ||
+            currentPrivacy != _savedSnapshot.DefaultPrivacyMask ||
+            currentAskVault != _savedSnapshot.AskVaultOnStartup;
+
+        if (hasChanges)
         {
             _dirtyStateService.MarkDirty(DirtyKey, () => ViewModel.SaveGeneralSettingsAsync(XamlRoot?.Content as FrameworkElement));
+        }
+        else
+        {
+            _dirtyStateService.Clear(DirtyKey);
         }
     }
 
@@ -202,16 +253,27 @@ public sealed partial class SettingsPage : Page
         {
             ViewModel.SelectedThemeMode = theme;
         }
-        MarkSettingsDirty();
+        EvaluateDirtyState();
     }
 
-    private void OnAutoLockChanged(NumberBox sender, NumberBoxValueChangedEventArgs args) => MarkSettingsDirty();
-    private void OnPrivacyToggled(object sender, RoutedEventArgs e) => MarkSettingsDirty();
+    private void OnAutoLockChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
+    {
+        if (_isInitializing || double.IsNaN(args.NewValue))
+        {
+            return;
+        }
+
+        EvaluateDirtyState();
+    }
+
+    private void OnPrivacyToggled(object sender, RoutedEventArgs e) => EvaluateDirtyState();
+    private void OnAskVaultOnStartupToggled(object sender, RoutedEventArgs e) => EvaluateDirtyState();
 
     private async void OnSaveGeneralClick(object sender, RoutedEventArgs e)
     {
         if (await ViewModel.SaveGeneralSettingsAsync(XamlRoot?.Content as FrameworkElement))
         {
+            CaptureSavedSnapshot();
             _dirtyStateService.Clear(DirtyKey);
         }
     }
@@ -241,6 +303,33 @@ public sealed partial class SettingsPage : Page
         if (sender is Button { Tag: string vaultId })
         {
             await ViewModel.SwitchVaultAsync(vaultId);
+        }
+    }
+
+    private async void OnDeleteVaultClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: LedgerVault.Application.Interfaces.VaultSummary vault })
+        {
+            return;
+        }
+
+        if (ViewModel.Vaults.Count <= 1 || string.Equals(vault.Id, ViewModel.ActiveVaultId, StringComparison.OrdinalIgnoreCase))
+        {
+            _toast.ShowWarning(_loc.GetString("Settings.CannotDeleteActiveVault", "Không thể xóa két đang mở hoặc két duy nhất còn lại. Hãy chuyển sang két khác trước."));
+            return;
+        }
+
+        var confirmed = await _dialogService.ConfirmAsync(
+            XamlRoot,
+            _loc.GetString("Vault.DeleteTitle", "Xóa két?"),
+            string.Format(
+                _loc.GetString("Settings.DeleteVaultConfirm", "Xóa vĩnh viễn két \"{0}\" và toàn bộ dữ liệu mã hóa bên trong? Thao tác này không thể hoàn tác."),
+                vault.Name),
+            DialogVariant.Danger);
+
+        if (confirmed)
+        {
+            await ViewModel.DeleteVaultAsync(vault.Id);
         }
     }
 

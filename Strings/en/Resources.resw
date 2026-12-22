@@ -302,6 +302,9 @@
 
   <data name="About.NoReleaseNotes" xml:space="preserve"><value>No release notes available yet.</value></data>
   <data name="About.ReleaseNotesHeading" xml:space="preserve"><value>What's new in the latest release</value></data>
+  <data name="About.OpenReleasePage" xml:space="preserve"><value>Open Releases Page</value></data>
+  <data name="About.NoChecksumTitle" xml:space="preserve"><value>Release missing SHA-256 checksum</value></data>
+  <data name="About.NoChecksumMessage" xml:space="preserve"><value>Found v{0} ({1}) without SHA256SUMS.txt. Do you want to continue downloading and installing directly from GitHub Releases?</value></data>
   <data name="Accounts.CurrencyField" xml:space="preserve"><value>Base Currency</value></data>
   <data name="Accounts.NameField" xml:space="preserve"><value>Name</value></data>
   <data name="Assets.AllocationHeading" xml:space="preserve"><value>Asset Class Allocation</value></data>
@@ -320,6 +323,16 @@
   <data name="Budgets.Rollover" xml:space="preserve"><value>Rollover</value></data>
   <data name="Budgets.RolloverEnabled" xml:space="preserve"><value>Enable Rollover to Next Month</value></data>
   <data name="Budgets.Saved" xml:space="preserve"><value>Budget envelope saved.</value></data>
+  <data name="Budgets.Deleted" xml:space="preserve"><value>Budget envelope deleted.</value></data>
+  <data name="Budgets.DeleteTitle" xml:space="preserve"><value>Delete budget envelope?</value></data>
+  <data name="Budgets.DeleteMessage" xml:space="preserve"><value>Remove the {0} budget limit for "{1}"? Recorded transactions remain intact.</value></data>
+  <data name="Debts.DeleteProfileTitle" xml:space="preserve"><value>Delete debt profile?</value></data>
+  <data name="Debts.DeleteProfileMessage" xml:space="preserve"><value>Remove APR, credit limit, and statement settings for "{0}"? The account and transaction history remain intact.</value></data>
+  <data name="Assets.DeleteValuationTitle" xml:space="preserve"><value>Reset manual valuation?</value></data>
+  <data name="Assets.DeleteValuationMessage" xml:space="preserve"><value>Delete all manual valuation entries for "{0}" and revert to book value?</value></data>
+  <data name="Settings.CannotDeleteActiveVault" xml:space="preserve"><value>Cannot delete the active vault or the last remaining vault. Switch to another vault first.</value></data>
+  <data name="Settings.DeleteVaultConfirm" xml:space="preserve"><value>Permanently delete vault "{0}" and all encrypted data inside it? This action cannot be undone.</value></data>
+  <data name="Settings.VaultDeleted" xml:space="preserve"><value>Vault deleted successfully.</value></data>
   <data name="Budgets.Spent" xml:space="preserve"><value>SPENT</value></data>
   <data name="Budgets.Subtitle" xml:space="preserve"><value>Monthly spending envelopes with daily burn rate projection and rollover.</value></data>
   <data name="Budgets.UnallocatedHeading" xml:space="preserve"><value>Unallocated Categories</value></data>
@@ -432,6 +445,9 @@
   <data name="Settings.CreateVault" xml:space="preserve"><value>Create Vault</value></data>
   <data name="Settings.CsvExported" xml:space="preserve"><value>CSV exported</value></data>
   <data name="Settings.DefaultPrivacyMask" xml:space="preserve"><value>Mask amounts on startup</value></data>
+  <data name="Settings.AskVaultOnStartup" xml:space="preserve"><value>Ask to choose vault on startup</value></data>
+  <data name="TitleBar.ManageVaults" xml:space="preserve"><value>Manage Vaults...</value></data>
+  <data name="Lock.OpenVaultButton" xml:space="preserve"><value>Open Vault</value></data>
   <data name="Settings.EnablePin" xml:space="preserve"><value>Set PIN</value></data>
   <data name="Settings.ExportCsvBtn" xml:space="preserve"><value>Export CSV</value></data>
   <data name="Settings.General" xml:space="preserve"><value>General Preferences</value></data>

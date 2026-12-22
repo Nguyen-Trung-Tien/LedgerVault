@@ -1,8 +1,12 @@
+using System.Diagnostics;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using LedgerVault.App.WinUI.Controls.Shared;
 using LedgerVault.App.WinUI.Services;
+using LedgerVault.Application.Common;
 using LedgerVault.Application.Interfaces;
+using LedgerVault.Infrastructure.Updates;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -15,14 +19,17 @@ public sealed partial class AboutPage : Page
     private readonly LocalizationService _loc;
     private readonly IAppUpdateService _updateService;
     private readonly IVaultService _vaultService;
+    private readonly DialogService _dialogService;
     private CancellationTokenSource? _updateCts;
     private List<ReleaseNoteEntry> _releaseNotes = [];
+    private string _latestReleasePageUrl = AppUpdateService.DefaultReleasesPageUrl;
 
     public AboutPage()
     {
         _loc = App.Services.GetRequiredService<LocalizationService>();
         _updateService = App.Services.GetRequiredService<IAppUpdateService>();
         _vaultService = App.Services.GetRequiredService<IVaultService>();
+        _dialogService = App.Services.GetRequiredService<DialogService>();
         InitializeComponent();
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
@@ -69,6 +76,7 @@ public sealed partial class AboutPage : Page
         ChannelLabelText.Text = _loc.GetString("About.ChannelLabel", "UPDATE CHANNEL");
         ChannelValueText.Text = _loc.GetString("About.ChannelValue", "Stable (Inno Setup Silent Update)");
         CheckUpdatesLabel.Text = _loc.GetString("About.CheckUpdates", "Check for Updates");
+        OpenReleasesLabel.Text = _loc.GetString("About.OpenReleasePage", "Mở trang phát hành");
         UpdateNoteText.Text = _loc.GetString(
             "About.UpdateNote",
             "Vault data inside %LocalAppData%\\LedgerVault\\vaults\\ is always preserved across updates and uninstalls.");
@@ -276,6 +284,33 @@ public sealed partial class AboutPage : Page
         LocalizedText? Summary,
         List<ReleaseNoteSection>? Sections);
 
+    private void OnOpenReleasesClick(object sender, RoutedEventArgs e)
+    {
+        OpenExternalReleasePage(_latestReleasePageUrl);
+    }
+
+    private static void OpenExternalReleasePage(string? url)
+    {
+        var target = !string.IsNullOrWhiteSpace(url) &&
+                     Uri.TryCreate(url, UriKind.Absolute, out var uri) &&
+                     string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)
+            ? uri.ToString()
+            : AppUpdateService.DefaultReleasesPageUrl;
+
+        try
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = target,
+                UseShellExecute = true
+            });
+        }
+        catch
+        {
+            // Ignore shell launch error.
+        }
+    }
+
     private async void OnCheckUpdatesClick(object sender, RoutedEventArgs e)
     {
         _updateCts?.Cancel();
@@ -285,6 +320,8 @@ public sealed partial class AboutPage : Page
 
         CheckUpdatesButton.IsEnabled = false;
         UpdateProgressRing.IsActive = true;
+        UpdateDownloadBar.Visibility = Visibility.Collapsed;
+        UpdateDownloadBar.Value = 0;
         UpdateInfoBar.IsOpen = false;
 
         try
@@ -294,12 +331,17 @@ public sealed partial class AboutPage : Page
             {
                 UpdateInfoBar.Severity = InfoBarSeverity.Warning;
                 UpdateInfoBar.Title = _loc.GetString("About.CheckFailedTitle", "Update check unavailable");
-                UpdateInfoBar.Message = _loc.GetString("About.CheckFailedMessage", "Could not reach the release server. Verify internet access or try again later.");
+                UpdateInfoBar.Message = _loc.GetString("About.CheckFailedMessage", "Could not reach the release server. Verify internet access or open GitHub Releases manually.");
                 UpdateInfoBar.IsOpen = true;
                 return;
             }
 
             var info = result.Value;
+            if (!string.IsNullOrWhiteSpace(info.ReleaseNotesUrl))
+            {
+                _latestReleasePageUrl = info.ReleaseNotesUrl;
+            }
+
             if (!info.IsUpdateAvailable)
             {
                 UpdateStatusText.Text = _loc.GetString("About.UpToDate", "Up to date");
@@ -310,12 +352,47 @@ public sealed partial class AboutPage : Page
                 return;
             }
 
+            var allowUnverified = false;
+            if (!info.HasChecksum)
+            {
+                var confirm = await _dialogService.ConfirmAsync(
+                    XamlRoot,
+                    _loc.GetString("About.NoChecksumTitle", "Bản phát hành chưa có mã SHA-256"),
+                    string.Format(
+                        _loc.GetString("About.NoChecksumMessage", "Phát hiện bản mới v{0} ({1}) nhưng chưa kèm SHA256SUMS.txt. Bạn muốn tiếp tục tải & cài đặt trực tiếp từ GitHub Releases không?"),
+                        info.LatestVersion,
+                        info.AssetFileName ?? "Setup.exe"),
+                    DialogVariant.Alert);
+
+                if (!confirm)
+                {
+                    UpdateInfoBar.Severity = InfoBarSeverity.Informational;
+                    UpdateInfoBar.Title = _loc.GetString("About.UpdateAvailableTitle", "Update available");
+                    UpdateInfoBar.Message = $"v{info.LatestVersion} ({info.AssetFileName})";
+                    UpdateInfoBar.IsOpen = true;
+                    return;
+                }
+
+                allowUnverified = true;
+            }
+
             UpdateInfoBar.Severity = InfoBarSeverity.Informational;
             UpdateInfoBar.Title = _loc.GetString("About.UpdateAvailableTitle", "Update available");
-            UpdateInfoBar.Message = $"v{info.LatestVersion} ({info.AssetFileName}) — SHA-256 verification enabled.";
+            UpdateInfoBar.Message = info.HasChecksum
+                ? $"v{info.LatestVersion} ({info.AssetFileName}) — SHA-256 verification enabled."
+                : $"v{info.LatestVersion} ({info.AssetFileName})";
             UpdateInfoBar.IsOpen = true;
+            UpdateDownloadBar.Visibility = Visibility.Visible;
 
-            var downloadRes = await _updateService.DownloadAndVerifyInstallerAsync(info, progress: null, ct);
+            var progress = new Progress<TaskProgress>(p =>
+            {
+                DispatcherQueue.TryEnqueue(() =>
+                {
+                    UpdateDownloadBar.Value = p.Percent;
+                });
+            });
+
+            var downloadRes = await _updateService.DownloadAndVerifyInstallerAsync(info, allowUnverified, progress, ct);
             if (!downloadRes.IsSuccess || string.IsNullOrWhiteSpace(downloadRes.Value))
             {
                 UpdateInfoBar.Severity = InfoBarSeverity.Error;
@@ -340,6 +417,7 @@ public sealed partial class AboutPage : Page
         {
             CheckUpdatesButton.IsEnabled = true;
             UpdateProgressRing.IsActive = false;
+            UpdateDownloadBar.Visibility = Visibility.Collapsed;
         }
     }
 }

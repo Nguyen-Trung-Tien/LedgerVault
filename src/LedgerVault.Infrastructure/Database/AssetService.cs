@@ -167,6 +167,37 @@ public sealed class AssetService(
         }
     }
 
+    public async Task<Result<Unit>> DeleteValuationsAsync(string vaultId, string accountId, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(accountId))
+        {
+            return Result<Unit>.Fail(ErrorCodes.ValidationRequired, ErrorI18nKeys.ValidationRequired);
+        }
+
+        await connectionFactory.WriteGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var connRes = await connectionFactory.OpenVaultConnectionAsync(vaultId, ct).ConfigureAwait(false);
+            if (!connRes.IsSuccess || connRes.Value is null)
+            {
+                return Result<Unit>.Fail(
+                    connRes.Error ?? new AppError(ErrorCodes.InternalUnexpected, ErrorI18nKeys.InternalUnexpected));
+            }
+
+            await using var conn = connRes.Value;
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = "DELETE FROM asset_valuations WHERE account_id = @accId;";
+            cmd.Parameters.AddWithValue("@accId", accountId);
+            await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+
+            return Result<Unit>.Ok(Unit.Value);
+        }
+        finally
+        {
+            connectionFactory.WriteGate.Release();
+        }
+    }
+
     public long CalculateSavingsMaturityInterest(long principalMinor, decimal annualRatePercent, int termDays)
     {
         if (principalMinor <= 0 || annualRatePercent <= 0m || termDays <= 0)

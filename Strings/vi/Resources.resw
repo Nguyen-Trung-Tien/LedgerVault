@@ -26,13 +26,13 @@
   <data name="Nav.Transactions" xml:space="preserve"><value>Giao dịch &amp; Sổ cái</value></data>
   <data name="Nav.Accounts" xml:space="preserve"><value>Tài khoản &amp; Ví</value></data>
   <data name="Nav.Budgets" xml:space="preserve"><value>Ngân sách phong bì</value></data>
-  <data name="Nav.Forecast" xml:space="preserve"><value>Dự báo &amp; What-If</value></data>
+  <data name="Nav.Forecast" xml:space="preserve"><value>Dự báo</value></data>
   <data name="Nav.Debts" xml:space="preserve"><value>Thẻ &amp; Khoản nợ</value></data>
   <data name="Nav.Recurring" xml:space="preserve"><value>Định kỳ &amp; Đăng ký</value></data>
-  <data name="Nav.Assets" xml:space="preserve"><value>Tài sản &amp; Net Worth</value></data>
+  <data name="Nav.Assets" xml:space="preserve"><value>Tài sản ròng</value></data>
   <data name="Nav.Import" xml:space="preserve"><value>Nhập sao kê</value></data>
   <data name="Nav.Receipts" xml:space="preserve"><value>Kho hóa đơn</value></data>
-  <data name="Nav.Lock" xml:space="preserve"><value>Khóa Vault</value></data>
+  <data name="Nav.Lock" xml:space="preserve"><value>Khóa két</value></data>
   <data name="Nav.Logs" xml:space="preserve"><value>Nhật ký &amp; Chẩn đoán</value></data>
   <data name="Nav.About" xml:space="preserve"><value>Giới thiệu &amp; Cập nhật</value></data>
   <data name="Nav.Settings" xml:space="preserve"><value>Cài đặt</value></data>
@@ -302,6 +302,9 @@
 
   <data name="About.NoReleaseNotes" xml:space="preserve"><value>Chưa có ghi chú phát hành.</value></data>
   <data name="About.ReleaseNotesHeading" xml:space="preserve"><value>Có gì mới trong phiên bản mới nhất</value></data>
+  <data name="About.OpenReleasePage" xml:space="preserve"><value>Mở trang phát hành</value></data>
+  <data name="About.NoChecksumTitle" xml:space="preserve"><value>Bản phát hành chưa có mã SHA-256</value></data>
+  <data name="About.NoChecksumMessage" xml:space="preserve"><value>Phát hiện bản mới v{0} ({1}) nhưng chưa kèm SHA256SUMS.txt. Bạn muốn tiếp tục tải và cài đặt trực tiếp từ GitHub Releases không?</value></data>
   <data name="Accounts.CurrencyField" xml:space="preserve"><value>Tiền tệ gốc</value></data>
   <data name="Accounts.NameField" xml:space="preserve"><value>Tên tài khoản</value></data>
   <data name="Assets.AllocationHeading" xml:space="preserve"><value>Phân bổ loại tài sản</value></data>
@@ -320,6 +323,16 @@
   <data name="Budgets.Rollover" xml:space="preserve"><value>Chuyển kỳ (Rollover)</value></data>
   <data name="Budgets.RolloverEnabled" xml:space="preserve"><value>Bật chuyển số dư sang tháng sau</value></data>
   <data name="Budgets.Saved" xml:space="preserve"><value>Đã lưu phong bì ngân sách.</value></data>
+  <data name="Budgets.Deleted" xml:space="preserve"><value>Đã xóa phong bì ngân sách.</value></data>
+  <data name="Budgets.DeleteTitle" xml:space="preserve"><value>Xóa phong bì ngân sách?</value></data>
+  <data name="Budgets.DeleteMessage" xml:space="preserve"><value>Xác nhận xóa hạn mức tháng {0} cho danh mục "{1}"? Các giao dịch đã ghi sổ vẫn được giữ nguyên.</value></data>
+  <data name="Debts.DeleteProfileTitle" xml:space="preserve"><value>Xóa cấu hình hồ sơ nợ?</value></data>
+  <data name="Debts.DeleteProfileMessage" xml:space="preserve"><value>Xóa cấu hình lãi suất, hạn mức và ngày chốt sao kê của "{0}"? Tài khoản và lịch sử giao dịch vẫn được giữ nguyên.</value></data>
+  <data name="Assets.DeleteValuationTitle" xml:space="preserve"><value>Xóa định giá thủ công?</value></data>
+  <data name="Assets.DeleteValuationMessage" xml:space="preserve"><value>Xóa toàn bộ lịch sử định giá thủ công của "{0}" để quay về giá trị sổ sách gốc?</value></data>
+  <data name="Settings.CannotDeleteActiveVault" xml:space="preserve"><value>Không thể xóa két đang mở hoặc két duy nhất còn lại. Hãy chuyển sang két khác trước.</value></data>
+  <data name="Settings.DeleteVaultConfirm" xml:space="preserve"><value>Xóa vĩnh viễn két "{0}" và toàn bộ dữ liệu mã hóa bên trong? Thao tác này không thể hoàn tác.</value></data>
+  <data name="Settings.VaultDeleted" xml:space="preserve"><value>Đã xóa két thành công.</value></data>
   <data name="Budgets.Spent" xml:space="preserve"><value>ĐÃ CHI</value></data>
   <data name="Budgets.Subtitle" xml:space="preserve"><value>Ngân sách phong bì theo tháng với dự báo tốc độ đốt tiền và chuyển kỳ.</value></data>
   <data name="Budgets.UnallocatedHeading" xml:space="preserve"><value>Danh mục chưa phân bổ</value></data>
@@ -432,6 +445,9 @@
   <data name="Settings.CreateVault" xml:space="preserve"><value>Tạo két mới</value></data>
   <data name="Settings.CsvExported" xml:space="preserve"><value>Đã xuất CSV</value></data>
   <data name="Settings.DefaultPrivacyMask" xml:space="preserve"><value>Ẩn số tiền khi mở app</value></data>
+  <data name="Settings.AskVaultOnStartup" xml:space="preserve"><value>Hỏi chọn két khi mở ứng dụng</value></data>
+  <data name="TitleBar.ManageVaults" xml:space="preserve"><value>Quản lý Két...</value></data>
+  <data name="Lock.OpenVaultButton" xml:space="preserve"><value>Vào két</value></data>
   <data name="Settings.EnablePin" xml:space="preserve"><value>Đặt mã PIN</value></data>
   <data name="Settings.ExportCsvBtn" xml:space="preserve"><value>Xuất CSV</value></data>
   <data name="Settings.General" xml:space="preserve"><value>Tùy chọn chung</value></data>

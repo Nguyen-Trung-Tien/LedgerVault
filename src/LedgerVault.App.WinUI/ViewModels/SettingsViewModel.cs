@@ -28,6 +28,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] public partial string SelectedThemeMode { get; set; } = "System";
     [ObservableProperty] public partial int AutoLockMinutes { get; set; } = 5;
     [ObservableProperty] public partial bool DefaultPrivacyMask { get; set; }
+    [ObservableProperty] public partial bool AskVaultOnStartup { get; set; }
     [ObservableProperty] public partial string ActiveVaultId { get; set; } = "default";
     [ObservableProperty] public partial string DataDirectoryPath { get; set; } = string.Empty;
     [ObservableProperty] public partial bool HasPinConfigured { get; set; }
@@ -75,6 +76,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             SelectedThemeMode = cfg.ThemeMode;
             AutoLockMinutes = cfg.AutoLockMinutes;
             DefaultPrivacyMask = cfg.PrivacyMaskEnabled;
+            AskVaultOnStartup = cfg.AskVaultOnStartup;
             ActiveVaultId = string.IsNullOrWhiteSpace(_vaultService.ActiveVaultId) ? "default" : _vaultService.ActiveVaultId;
             DataDirectoryPath = _appPaths.BaseDirectory;
 
@@ -115,7 +117,8 @@ public sealed partial class SettingsViewModel : ObservableObject
             Language = SelectedLanguage,
             ThemeMode = SelectedThemeMode,
             AutoLockMinutes = Math.Clamp(AutoLockMinutes, 0, 120),
-            PrivacyMaskEnabled = DefaultPrivacyMask
+            PrivacyMaskEnabled = DefaultPrivacyMask,
+            AskVaultOnStartup = AskVaultOnStartup
         };
 
         var res = await _settingsService.SaveAsync(updated);
@@ -175,6 +178,30 @@ public sealed partial class SettingsViewModel : ObservableObject
         ActiveVaultId = vaultId;
         await LoadAsync();
         StatusMessage = _loc.GetString("Settings.VaultSwitched", "Active vault switched.");
+        HasStatusMessage = true;
+        return true;
+    }
+
+    public async Task<bool> DeleteVaultAsync(string vaultId)
+    {
+        HasError = false;
+        if (Vaults.Count <= 1 || string.Equals(vaultId, ActiveVaultId, StringComparison.OrdinalIgnoreCase))
+        {
+            ErrorMessage = _loc.GetString("Settings.CannotDeleteActiveVault", "Không thể xóa két đang mở hoặc két duy nhất còn lại. Hãy chuyển sang két khác trước.");
+            HasError = true;
+            return false;
+        }
+
+        var res = await _vaultService.DeleteVaultAsync(vaultId);
+        if (!res.IsSuccess)
+        {
+            ErrorMessage = res.Error is { } e ? _loc.GetErrorMessage(e.I18nKey, e.Code) : "Delete failed.";
+            HasError = true;
+            return false;
+        }
+
+        await LoadAsync();
+        StatusMessage = _loc.GetString("Settings.VaultDeleted", "Đã xóa két thành công.");
         HasStatusMessage = true;
         return true;
     }

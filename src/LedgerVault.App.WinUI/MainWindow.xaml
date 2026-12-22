@@ -115,15 +115,6 @@
                                    FontWeight="SemiBold" />
                     </StackPanel>
                 </Button>
-                <ToggleButton x:Name="PrivacyMaskButton"
-                              VerticalAlignment="Center"
-                              Height="28"
-                              Width="32"
-                              Padding="0"
-                              AutomationProperties.Name="Toggle Privacy Mask"
-                              Click="OnPrivacyMaskClick">
-                    <FontIcon Glyph="&#xE7B3;" FontSize="13" />
-                </ToggleButton>
             </StackPanel>
         </Grid>
 
@@ -135,8 +126,8 @@
                         IsSettingsVisible="True"
                         OpenPaneLength="240"
                         CompactPaneLength="48"
-                        CompactModeThresholdWidth="820"
-                        ExpandedModeThresholdWidth="1100"
+                        CompactModeThresholdWidth="0"
+                        ExpandedModeThresholdWidth="0"
                         PaneOpening="OnNavPaneOpening"
                         PaneClosing="OnNavPaneClosing"
                         SelectionChanged="OnNavigationSelectionChanged">

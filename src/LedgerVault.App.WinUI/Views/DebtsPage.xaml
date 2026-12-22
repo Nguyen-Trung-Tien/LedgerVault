@@ -69,11 +69,21 @@
                                                     </StackPanel>
                                                 </shared:ActionListItemCard.MainContent>
                                                 <shared:ActionListItemCard.TrailingContent>
-                                                    <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center">
-                                                        <TextBlock Text="{x:Bind FormattedBalance}" Style="{StaticResource TabularValueTextStyle}" FontWeight="SemiBold" HorizontalAlignment="Right" Foreground="{ThemeResource Brush.Status.Expense}" />
-                                                        <TextBlock FontSize="11" Foreground="{ThemeResource Brush.Text.Secondary}" HorizontalAlignment="Right">
-                                                            <Run Text="{x:Bind FormattedLimit}" />
-                                                        </TextBlock>
+                                                    <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                                        <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center">
+                                                            <TextBlock Text="{x:Bind FormattedBalance}" Style="{StaticResource TabularValueTextStyle}" FontWeight="SemiBold" HorizontalAlignment="Right" Foreground="{ThemeResource Brush.Status.Expense}" />
+                                                            <TextBlock FontSize="11" Foreground="{ThemeResource Brush.Text.Secondary}" HorizontalAlignment="Right">
+                                                                <Run Text="{x:Bind FormattedLimit}" />
+                                                            </TextBlock>
+                                                        </StackPanel>
+                                                        <Button Style="{StaticResource LedgerDangerButtonStyle}"
+                                                                MinHeight="30" Height="30" MinWidth="32" Padding="0"
+                                                                VerticalAlignment="Center"
+                                                                Tag="{x:Bind}"
+                                                                Click="OnDeleteDebtProfileClick"
+                                                                ToolTipService.ToolTip="Xóa cấu hình hồ sơ nợ">
+                                                            <FontIcon Glyph="&#xE74D;" FontSize="12" />
+                                                        </Button>
                                                     </StackPanel>
                                                 </shared:ActionListItemCard.TrailingContent>
                                             </shared:ActionListItemCard>

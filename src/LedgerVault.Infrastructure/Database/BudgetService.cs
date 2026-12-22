@@ -251,4 +251,40 @@ public sealed class BudgetService(
             connectionFactory.WriteGate.Release();
         }
     }
+
+    public async Task<Result<Unit>> DeleteEnvelopeAsync(
+        string vaultId,
+        string envelopeId,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(envelopeId))
+        {
+            return Result<Unit>.Fail(ErrorCodes.ValidationRequired, ErrorI18nKeys.ValidationRequired);
+        }
+
+        await connectionFactory.WriteGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var connRes = await connectionFactory.OpenVaultConnectionAsync(vaultId, ct).ConfigureAwait(false);
+            if (!connRes.IsSuccess || connRes.Value is null)
+            {
+                return Result<Unit>.Fail(
+                    connRes.Error ?? new AppError(ErrorCodes.InternalUnexpected, ErrorI18nKeys.InternalUnexpected));
+            }
+
+            await using var conn = connRes.Value;
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = "DELETE FROM budget_envelopes WHERE id = @id;";
+            cmd.Parameters.AddWithValue("@id", envelopeId);
+            var rows = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+
+            return rows > 0
+                ? Result<Unit>.Ok(Unit.Value)
+                : Result<Unit>.Fail(ErrorCodes.IoFileNotFound, ErrorI18nKeys.IoFileNotFound);
+        }
+        finally
+        {
+            connectionFactory.WriteGate.Release();
+        }
+    }
 }

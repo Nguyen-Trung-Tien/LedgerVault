@@ -13,12 +13,14 @@ public sealed partial class DebtsPage : Page
     public DebtsViewModel ViewModel { get; }
     private readonly LocalizationService _loc;
     private readonly IVaultService _vaultService;
+    private readonly DialogService _dialogService;
 
     public DebtsPage()
     {
         ViewModel = App.Services.GetRequiredService<DebtsViewModel>();
         _loc = App.Services.GetRequiredService<LocalizationService>();
         _vaultService = App.Services.GetRequiredService<IVaultService>();
+        _dialogService = App.Services.GetRequiredService<DialogService>();
         InitializeComponent();
         ApplyLocalizedText();
         Loaded += async (_, _) => await ViewModel.LoadAsync();
@@ -42,6 +44,27 @@ public sealed partial class DebtsPage : Page
     }
 
     private void OnRetryClick(object sender, RoutedEventArgs e) => _ = ViewModel.LoadAsync();
+
+    private async void OnDeleteDebtProfileClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: DebtDisplayItem debt })
+        {
+            return;
+        }
+
+        var confirmed = await _dialogService.ConfirmAsync(
+            XamlRoot,
+            _loc.GetString("Debts.DeleteProfileTitle", "Xóa cấu hình hồ sơ nợ?"),
+            string.Format(
+                _loc.GetString("Debts.DeleteProfileMessage", "Xóa cấu hình lãi suất, hạn mức và ngày chốt sao kê của \"{0}\"? Tài khoản và lịch sử giao dịch vẫn được giữ nguyên."),
+                debt.AccountName),
+            DialogVariant.Danger);
+
+        if (confirmed)
+        {
+            await ViewModel.DeleteProfileAsync(debt.AccountId);
+        }
+    }
 
     private async void OnConfigureDebtClick(object sender, RoutedEventArgs e)
     {

@@ -102,12 +102,19 @@ jobs:
       - name: Build Inno Setup installer
         shell: pwsh
         run: |
-          choco install innosetup --yes --no-progress
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup --yes --no-progress
+          }
           $version = "${{ steps.version.outputs.tag }}".TrimStart('v', 'V')
-          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" `
+          $publishDir = (Resolve-Path "artifacts\publish\win-x64").Path
+          & $iscc `
             "/DMyAppVersion=$version" `
-            "/DPublishDir=artifacts\publish\win-x64" `
+            "/DPublishDir=$publishDir" `
             "installer\LedgerVault.iss"
+          if ($LASTEXITCODE -ne 0) {
+            throw "ISCC failed with exit code $LASTEXITCODE."
+          }
 
       - name: Package release archive and SHA256 checksums
         shell: pwsh

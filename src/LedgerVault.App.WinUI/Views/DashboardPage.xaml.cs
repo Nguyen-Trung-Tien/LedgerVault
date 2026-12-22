@@ -9,18 +9,20 @@ namespace LedgerVault.App.WinUI.Views;
 public sealed partial class DashboardPage : Page, IPageShortcutTarget
 {
     public DashboardViewModel ViewModel { get; }
-    private readonly ThemeService _themeService;
     private readonly LocalizationService _loc;
+    private readonly PrivacyMaskService _privacyMask;
 
     public DashboardPage()
     {
         ViewModel = App.Services.GetRequiredService<DashboardViewModel>();
-        _themeService = App.Services.GetRequiredService<ThemeService>();
         _loc = App.Services.GetRequiredService<LocalizationService>();
+        _privacyMask = App.Services.GetRequiredService<PrivacyMaskService>();
         InitializeComponent();
         ApplyLocalizedText();
+        SyncPrivacyMaskButton(_privacyMask.IsMasked);
 
         _loc.LanguageChanged += OnLanguageChanged;
+        _privacyMask.MaskChanged += OnPrivacyMaskChanged;
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
     }
@@ -47,7 +49,22 @@ public sealed partial class DashboardPage : Page, IPageShortcutTarget
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
         _loc.LanguageChanged -= OnLanguageChanged;
+        _privacyMask.MaskChanged -= OnPrivacyMaskChanged;
         ViewModel.Dispose();
+    }
+
+    private void OnPrivacyMaskChanged(object? sender, bool isMasked)
+    {
+        DispatcherQueue.TryEnqueue(() => SyncPrivacyMaskButton(isMasked));
+    }
+
+    private void SyncPrivacyMaskButton(bool isMasked)
+    {
+        PrivacyMaskButton.IsChecked = isMasked;
+        PrivacyMaskIcon.Glyph = isMasked ? "\uED1A" : "\uE7B3";
+        ToolTipService.SetToolTip(
+            PrivacyMaskButton,
+            _loc.GetString("TitleBar.PrivacyMaskTooltip", "Ẩn/Hiện số tiền (Ctrl+Shift+M)"));
     }
 
     private void ApplyLocalizedText()
@@ -55,8 +72,8 @@ public sealed partial class DashboardPage : Page, IPageShortcutTarget
         PageShell.Title = _loc.GetString("Dashboard.Title", "Financial Health Dashboard");
         PageShell.Subtitle = _loc.GetString("Dashboard.Subtitle", "Net Worth, Runway, Cashflow & Actionable Alerts · 100% Local-First");
         RefreshText.Text = _loc.GetString("Common.Refresh", "Refresh");
-        ThemeToggleText.Text = _loc.GetString("Dashboard.ThemeToggle", "Light / Dark");
         QuickAddText.Text = _loc.GetString("Transactions.NewEntry", "New Entry");
+        SyncPrivacyMaskButton(_privacyMask.IsMasked);
         RecoveredInfoBar.Title = _loc.GetString("Dashboard.SettingsRecoveredTitle", "Settings Recovered");
         RecoveredInfoBar.Message = _loc.GetString("Dashboard.SettingsRecoveredMessage", "Corrupt settings.json was backed up and defaults restored.");
 
@@ -78,20 +95,9 @@ public sealed partial class DashboardPage : Page, IPageShortcutTarget
         ActionRailEmptyText.Text = _loc.GetString("Dashboard.ActionRailEmpty", "All caught up — no overdue bills, budget overruns, or unreconciled entries.");
     }
 
-    private void OnToggleThemeClick(object sender, RoutedEventArgs e)
+    private void OnPrivacyMaskClick(object sender, RoutedEventArgs e)
     {
-        var next = _themeService.CurrentThemeMode == "Dark" ? "Light" : "Dark";
-        if (XamlRoot?.Content is FrameworkElement root)
-        {
-            _themeService.ApplyTheme(root, next);
-        }
-    }
-
-    private void OnToggleLanguageClick(object sender, RoutedEventArgs e)
-    {
-        var next = _loc.CurrentLanguage == "vi" ? "en" : "vi";
-        _loc.SetLanguage(next);
-        ViewModel.CurrentLanguage = next;
+        _privacyMask.SetMasked(PrivacyMaskButton.IsChecked ?? false);
     }
 
     private async void OnQuickTransactionClick(object sender, RoutedEventArgs e)

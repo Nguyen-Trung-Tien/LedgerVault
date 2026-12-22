@@ -64,6 +64,11 @@ public interface IDebtService
     Task<Result<Unit>> UpsertDebtProfileAsync(
         UpsertDebtProfileRequest request,
         CancellationToken ct = default);
+
+    Task<Result<Unit>> DeleteDebtProfileAsync(
+        string vaultId,
+        string accountId,
+        CancellationToken ct = default);
 }
 
 // ── Slice 8: Net Worth & Asset Tracker ────────────────────────────────────────
@@ -104,6 +109,11 @@ public interface IAssetService
         decimal quantity,
         long unitPriceMinor,
         ValuationSource source = ValuationSource.Manual,
+        CancellationToken ct = default);
+
+    Task<Result<Unit>> DeleteValuationsAsync(
+        string vaultId,
+        string accountId,
         CancellationToken ct = default);
 
     long CalculateSavingsMaturityInterest(long principalMinor, decimal annualRatePercent, int termDays);

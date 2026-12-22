@@ -63,7 +63,11 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 $outputExe = Join-Path $installerOutDir "LedgerVault-Setup-$version-x64.exe"
 if (Test-Path $outputExe) {
     $sizeMb = [Math]::Round((Get-Item $outputExe).Length / 1MB, 2)
+    $sha256 = (Get-FileHash -Path $outputExe -Algorithm SHA256).Hash.ToLowerInvariant()
+    $sumsPath = Join-Path $installerOutDir "SHA256SUMS.txt"
+    "$sha256  $(Split-Path -Leaf $outputExe)" | Out-File -FilePath $sumsPath -Encoding ascii
     Write-Host "[OK] Installer built: $outputExe ($sizeMb MB)" -ForegroundColor Green
+    Write-Host "[OK] Checksum written: $sumsPath" -ForegroundColor Green
 } else {
     Write-Host "[FAIL] Expected installer output not found: $outputExe" -ForegroundColor Red
     exit 1

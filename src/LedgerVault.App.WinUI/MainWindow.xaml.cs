@@ -44,6 +44,7 @@ public sealed partial class MainWindow : Window
     private bool _isWindowActive = true;
     private bool _userPreferredPaneOpen = true;
     private bool _isApplyingResponsiveChrome;
+    private WindowBreakpoint? _lastAppliedBreakpoint;
 
     private static readonly (string Tag, string I18nKey, string FallbackTitle, string Glyph)[] CommandItems =
     [
@@ -100,7 +101,6 @@ public sealed partial class MainWindow : Window
         RestoreSafeWindowBounds();
         ApplyLocalizedLabels();
 
-        PrivacyMaskButton.IsChecked = _settingsService.Current.PrivacyMaskEnabled;
         _privacyMask.SetMasked(_settingsService.Current.PrivacyMaskEnabled);
 
         _loc.LanguageChanged += OnLanguageChanged;
@@ -117,10 +117,7 @@ public sealed partial class MainWindow : Window
         SyncNavHeaderVisibility(NavView.IsPaneOpen);
 
         _inactivityLockService.Start(DispatcherQueue);
-        _ = RefreshActiveVaultBadgeAsync();
-
-        NavigateTo("dashboard");
-        _ = EnforceStartupLockIfPinConfiguredAsync();
+        _ = InitializeStartupFlowAsync();
     }
 
     public void NavigateToTag(string tag)
@@ -136,21 +133,48 @@ public sealed partial class MainWindow : Window
         });
     }
 
-    private async Task EnforceStartupLockIfPinConfiguredAsync()
+    private async Task InitializeStartupFlowAsync()
     {
         try
         {
+            // 1. Resolve registry & restore LastVaultId BEFORE loading any page or checking PIN.
+            var vaultsRes = await _vaultService.ListVaultsAsync();
             var activeVaultId = string.IsNullOrWhiteSpace(_vaultService.ActiveVaultId) ? "default" : _vaultService.ActiveVaultId;
-            var state = await _appLockService.GetStateAsync(activeVaultId);
-            if (state.HasPinConfigured)
+            var activeName = vaultsRes.IsSuccess && vaultsRes.Value is not null
+                ? vaultsRes.Value.FirstOrDefault(v => string.Equals(v.Id, activeVaultId, StringComparison.OrdinalIgnoreCase))?.Name ?? activeVaultId
+                : activeVaultId;
+
+            var askOnStartup = _settingsService.Current.AskVaultOnStartup;
+            var lockState = await _appLockService.GetStateAsync(activeVaultId);
+            var shouldShowLockOrPicker = lockState.HasPinConfigured || askOnStartup;
+
+            if (lockState.HasPinConfigured)
             {
                 await _appLockService.LockAsync(activeVaultId);
-                DispatcherQueue.TryEnqueue(() => NavigateTo("lock"));
             }
+
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                ActiveVaultBadgeText.Text = activeName;
+                if (shouldShowLockOrPicker)
+                {
+                    UpdateLockChrome(isLocked: true);
+                    NavigateTo("lock", suppressTransition: true);
+                }
+                else
+                {
+                    UpdateLockChrome(isLocked: false);
+                    NavigateTo("dashboard", suppressTransition: true);
+                }
+            });
         }
         catch
         {
-            // Keep app responsive even if initial lock state check fails.
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                UpdateLockChrome(isLocked: false);
+                NavigateTo("dashboard", suppressTransition: true);
+            });
         }
     }
 
@@ -182,10 +206,10 @@ public sealed partial class MainWindow : Window
         CommandPaletteTrigger.IsEnabled = !isLocked;
         QuickAddTitleBarButton.IsEnabled = !isLocked;
         VaultBadgeButton.IsEnabled = !isLocked;
-        PrivacyMaskButton.IsEnabled = !isLocked;
         NavView.IsPaneToggleButtonVisible = !isLocked;
         if (isLocked)
         {
+            _lastAppliedBreakpoint = null;
             _isApplyingResponsiveChrome = true;
             try
             {
@@ -200,6 +224,7 @@ public sealed partial class MainWindow : Window
         }
         else
         {
+            _lastAppliedBreakpoint = null;
             ApplyResponsiveChrome(RootGrid.ActualWidth > 0 ? RootGrid.ActualWidth : 1200);
         }
     }
@@ -207,6 +232,20 @@ public sealed partial class MainWindow : Window
     private void OnActiveVaultChanged(object? sender, string vaultId)
     {
         _ = RefreshActiveVaultBadgeAsync();
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (!_appLockService.IsLocked && ContentFrame.Content is not AppLockPage)
+            {
+                if (ContentFrame.Content is IPageShortcutTarget target)
+                {
+                    target.OnRefreshShortcut();
+                }
+                else
+                {
+                    NavigateTo(_currentTag, suppressTransition: true);
+                }
+            }
+        });
     }
 
     private async Task RefreshActiveVaultBadgeAsync()
@@ -294,6 +333,11 @@ public sealed partial class MainWindow : Window
 
             var wasNarrowMode = NavView.PaneDisplayMode != NavigationViewPaneDisplayMode.Left;
             var bp = WindowBreakpointService.Resolve(logicalW);
+            if (_lastAppliedBreakpoint == bp && NavView.PaneDisplayMode != NavigationViewPaneDisplayMode.LeftMinimal)
+            {
+                return;
+            }
+            _lastAppliedBreakpoint = bp;
 
             switch (bp)
             {
@@ -507,6 +551,7 @@ public sealed partial class MainWindow : Window
                 Language = _loc.CurrentLanguage,
                 ThemeMode = _themeService.CurrentThemeMode,
                 PrivacyMaskEnabled = _privacyMask.IsMasked,
+                LastVaultId = string.IsNullOrWhiteSpace(_vaultService.ActiveVaultId) ? _settingsService.Current.LastVaultId : _vaultService.ActiveVaultId,
                 Window = new WindowSettings
                 {
                     X = pos.X,
@@ -530,7 +575,6 @@ public sealed partial class MainWindow : Window
         CommandPaletteTriggerText.Text = _loc.GetString("TitleBar.QuickSearch", "Tìm nhanh (Ctrl+K)");
         QuickAddTitleBarText.Text = _loc.GetString("QuickTx.ShortAdd", "Thêm");
         ToolTipService.SetToolTip(QuickAddTitleBarButton, _loc.GetString("QuickTx.Title", "Thêm giao dịch mới (Ctrl+N)"));
-        ToolTipService.SetToolTip(PrivacyMaskButton, _loc.GetString("TitleBar.PrivacyMaskTooltip", "Ẩn/Hiện số tiền (Ctrl+Shift+M)"));
         ToolTipService.SetToolTip(VaultBadgeButton, _loc.GetString("TitleBar.SwitchVaultTooltip", "Chuyển đổi hoặc quản lý Két"));
 
         NavHeaderDaily.Content = _loc.GetString("Nav.Group.Daily", "Hằng ngày");
@@ -630,12 +674,14 @@ public sealed partial class MainWindow : Window
         NavigateTo(tag);
     }
 
-    private void NavigateTo(string tag)
+    private void NavigateTo(string tag, bool suppressTransition = false)
     {
         _currentTag = tag;
         SyncNavSelection(tag);
 
-        var navTransition = new Microsoft.UI.Xaml.Media.Animation.EntranceNavigationTransitionInfo();
+        Microsoft.UI.Xaml.Media.Animation.NavigationTransitionInfo navTransition = suppressTransition
+            ? new Microsoft.UI.Xaml.Media.Animation.SuppressNavigationTransitionInfo()
+            : new Microsoft.UI.Xaml.Media.Animation.EntranceNavigationTransitionInfo();
         switch (tag)
         {
             case "dashboard":
@@ -722,7 +768,71 @@ public sealed partial class MainWindow : Window
 
     private async void OnVaultBadgeClick(object sender, RoutedEventArgs e)
     {
-        await TryNavigateToAsync("settings");
+        var flyout = new MenuFlyout();
+        var vaultsRes = await _vaultService.ListVaultsAsync();
+        var activeId = string.IsNullOrWhiteSpace(_vaultService.ActiveVaultId) ? "default" : _vaultService.ActiveVaultId;
+
+        if (vaultsRes.IsSuccess && vaultsRes.Value is not null)
+        {
+            foreach (var v in vaultsRes.Value)
+            {
+                var isCurrent = string.Equals(v.Id, activeId, StringComparison.OrdinalIgnoreCase);
+                var item = new ToggleMenuFlyoutItem
+                {
+                    Text = $"{v.Name} ({v.BaseCurrency})",
+                    IsChecked = isCurrent
+                };
+                item.Click += async (_, _) =>
+                {
+                    if (isCurrent)
+                    {
+                        return;
+                    }
+
+                    var allowed = await _dirtyStateService.CanLeaveCurrentPageAsync(RootGrid.XamlRoot);
+                    if (!allowed)
+                    {
+                        return;
+                    }
+
+                    var lockState = await _appLockService.GetStateAsync(v.Id);
+                    _ = await _vaultService.SwitchVaultAsync(v.Id);
+                    if (lockState.HasPinConfigured)
+                    {
+                        await _appLockService.LockAsync(v.Id);
+                        NavigateTo("lock", suppressTransition: true);
+                    }
+                    else
+                    {
+                        NavigateTo("dashboard", suppressTransition: true);
+                    }
+                };
+                flyout.Items.Add(item);
+            }
+        }
+
+        flyout.Items.Add(new MenuFlyoutSeparator());
+
+        var manageItem = new MenuFlyoutItem
+        {
+            Text = _loc.GetString("TitleBar.ManageVaults", "Quản lý Két..."),
+            Icon = new FontIcon { Glyph = "\uE713" }
+        };
+        manageItem.Click += async (_, _) =>
+        {
+            if (await _dirtyStateService.CanLeaveCurrentPageAsync(RootGrid.XamlRoot))
+            {
+                _currentTag = "settings";
+                SyncNavSelection("settings");
+                ContentFrame.Navigate(typeof(SettingsPage), "vaults");
+            }
+        };
+        flyout.Items.Add(manageItem);
+
+        if (sender is FrameworkElement target)
+        {
+            flyout.ShowAt(target);
+        }
     }
 
     private async void OnCommandPaletteClick(object sender, RoutedEventArgs e)
@@ -825,13 +935,7 @@ public sealed partial class MainWindow : Window
     private void OnPrivacyMaskShortcut(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
         args.Handled = true;
-        var isMasked = _privacyMask.Toggle();
-        PrivacyMaskButton.IsChecked = isMasked;
-    }
-
-    private void OnPrivacyMaskClick(object sender, RoutedEventArgs e)
-    {
-        _privacyMask.SetMasked(PrivacyMaskButton.IsChecked ?? false);
+        _ = _privacyMask.Toggle();
     }
 
     private async Task ShowCommandPaletteAsync()

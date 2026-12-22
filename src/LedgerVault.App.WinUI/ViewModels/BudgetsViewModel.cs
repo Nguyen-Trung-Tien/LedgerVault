@@ -9,6 +9,7 @@ using LedgerVault.Domain.Entities;
 namespace LedgerVault.App.WinUI.ViewModels;
 
 public sealed record BudgetEnvelopeDisplayItem(
+    string EnvelopeId,
     string CategoryId,
     string CategoryName,
     long AllocatedMinor,
@@ -91,6 +92,7 @@ public sealed partial class BudgetsViewModel : ObservableObject
             foreach (var env in ov.Envelopes)
             {
                 Envelopes.Add(new BudgetEnvelopeDisplayItem(
+                    env.EnvelopeId,
                     env.CategoryId,
                     env.CategoryName,
                     env.AllocatedMinor,
@@ -151,6 +153,23 @@ public sealed partial class BudgetsViewModel : ObservableObject
             StatusMessage = _loc.GetString("Budgets.Saved", "Budget envelope saved.");
             HasStatusMessage = true;
             await LoadAsync();
+        }
+    }
+
+    public async Task DeleteEnvelopeAsync(string envelopeId)
+    {
+        var res = await _budgetService.DeleteEnvelopeAsync(ActiveVaultId, envelopeId);
+        if (res.IsSuccess)
+        {
+            StatusMessage = _loc.GetString("Budgets.Deleted", "Đã xóa phong bì ngân sách.");
+            HasStatusMessage = true;
+            await LoadAsync();
+        }
+        else
+        {
+            ErrorCode = res.Error?.Code ?? "INTERNAL_UNEXPECTED";
+            ErrorMessage = res.Error is { } e ? _loc.GetErrorMessage(e) : "Failed to delete budget envelope.";
+            HasError = true;
         }
     }
 }

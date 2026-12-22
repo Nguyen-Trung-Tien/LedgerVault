@@ -39,6 +39,7 @@
             <SolidColorBrush x:Key="Brush.Accent.Brand.Hover" Color="#162D4A" />
             <SolidColorBrush x:Key="Brush.Accent.Brand.Pressed" Color="#0F2035" />
             <SolidColorBrush x:Key="Brush.Accent.Signature" Color="#9A6B2F" />
+            <SolidColorBrush x:Key="NavigationViewSelectionIndicatorForeground" Color="#9A6B2F" />
             <SolidColorBrush x:Key="Brush.Accent.Emerald" Color="#059669" />
 
             <!-- Subtle 3D Specular Bevel & Emerald Gradient Tokens -->
@@ -117,6 +118,7 @@
             <SolidColorBrush x:Key="Brush.Accent.Brand.Hover" Color="#2563EB" />
             <SolidColorBrush x:Key="Brush.Accent.Brand.Pressed" Color="#1D4ED8" />
             <SolidColorBrush x:Key="Brush.Accent.Signature" Color="#D4A55A" />
+            <SolidColorBrush x:Key="NavigationViewSelectionIndicatorForeground" Color="#D4A55A" />
             <SolidColorBrush x:Key="Brush.Accent.Emerald" Color="#10B981" />
 
             <!-- Subtle 3D Specular Bevel & Emerald Gradient Tokens -->

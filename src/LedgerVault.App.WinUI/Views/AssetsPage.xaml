@@ -75,6 +75,15 @@
                                                         <Button Style="{StaticResource LedgerButtonStyle}" MinHeight="30" Height="30" Padding="10,0" VerticalAlignment="Center" Tag="{x:Bind}" Click="OnUpdateValuationClick">
                                                             <TextBlock Text="Cập nhật giá" FontSize="12" />
                                                         </Button>
+                                                        <Button Style="{StaticResource LedgerDangerButtonStyle}"
+                                                                MinHeight="30" Height="30" MinWidth="32" Padding="0"
+                                                                VerticalAlignment="Center"
+                                                                IsEnabled="{x:Bind HasCustomValuation}"
+                                                                Tag="{x:Bind}"
+                                                                Click="OnDeleteValuationClick"
+                                                                ToolTipService.ToolTip="Xóa định giá thủ công (về giá trị sổ sách)">
+                                                            <FontIcon Glyph="&#xE74D;" FontSize="12" />
+                                                        </Button>
                                                     </StackPanel>
                                                 </shared:ActionListItemCard.TrailingContent>
                                             </shared:ActionListItemCard>

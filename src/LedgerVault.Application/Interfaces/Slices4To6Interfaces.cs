@@ -121,6 +121,11 @@ public interface IBudgetService
         string vaultId,
         string fromMonthKey,
         CancellationToken ct = default);
+
+    Task<Result<Unit>> DeleteEnvelopeAsync(
+        string vaultId,
+        string envelopeId,
+        CancellationToken ct = default);
 }
 
 // ── Slice 6: Recurring & Subscription Radar ───────────────────────────────────

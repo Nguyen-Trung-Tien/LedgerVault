@@ -102,9 +102,18 @@
                                                         <Grid.ColumnDefinitions>
                                                             <ColumnDefinition Width="*" />
                                                             <ColumnDefinition Width="Auto" />
+                                                            <ColumnDefinition Width="Auto" />
                                                         </Grid.ColumnDefinitions>
-                                                        <TextBlock Grid.Column="0" Text="{x:Bind CategoryName}" FontWeight="SemiBold" FontSize="13.5" />
-                                                        <TextBlock Grid.Column="1" Text="{x:Bind RemainingText}" Style="{StaticResource TabularValueTextStyle}" FontWeight="SemiBold" />
+                                                        <TextBlock Grid.Column="0" Text="{x:Bind CategoryName}" FontWeight="SemiBold" FontSize="13.5" VerticalAlignment="Center" />
+                                                        <TextBlock Grid.Column="1" Text="{x:Bind RemainingText}" Style="{StaticResource TabularValueTextStyle}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                        <Button Grid.Column="2"
+                                                                Style="{StaticResource LedgerDangerButtonStyle}"
+                                                                MinHeight="28" Height="28" MinWidth="30" Padding="0"
+                                                                Tag="{x:Bind}"
+                                                                Click="OnDeleteEnvelopeClick"
+                                                                ToolTipService.ToolTip="Xóa phong bì ngân sách">
+                                                            <FontIcon Glyph="&#xE74D;" FontSize="12" />
+                                                        </Button>
                                                     </Grid>
                                                     <ProgressBar Value="{x:Bind UsagePercent}" Maximum="100" />
                                                     <Grid ColumnSpacing="8">

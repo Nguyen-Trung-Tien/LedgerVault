@@ -64,6 +64,11 @@
                                       VerticalAlignment="Bottom"
                                       IsOn="{x:Bind ViewModel.DefaultPrivacyMask, Mode=TwoWay}"
                                       Toggled="OnPrivacyToggled" />
+
+                        <ToggleSwitch x:Name="AskVaultOnStartupToggle"
+                                      VerticalAlignment="Bottom"
+                                      IsOn="{x:Bind ViewModel.AskVaultOnStartup, Mode=TwoWay}"
+                                      Toggled="OnAskVaultOnStartupToggled" />
                     </layout:ResponsiveFormGrid>
                 </StackPanel>
             </Border>
@@ -107,13 +112,22 @@
                                         </StackPanel>
                                     </shared:ActionListItemCard.MainContent>
                                     <shared:ActionListItemCard.TrailingContent>
-                                        <Button Style="{StaticResource LedgerButtonStyle}"
-                                                MinHeight="28"
-                                                Padding="12,4"
-                                                Tag="{x:Bind Id}"
-                                                Click="OnSwitchVaultClick">
-                                            <TextBlock Text="Chuyển két" FontSize="12" />
-                                        </Button>
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <Button Style="{StaticResource LedgerButtonStyle}"
+                                                    MinHeight="28"
+                                                    Padding="12,4"
+                                                    Tag="{x:Bind Id}"
+                                                    Click="OnSwitchVaultClick">
+                                                <TextBlock Text="Chuyển két" FontSize="12" />
+                                            </Button>
+                                            <Button Style="{StaticResource LedgerDangerButtonStyle}"
+                                                    MinHeight="28" Height="28" MinWidth="30" Padding="0"
+                                                    Tag="{x:Bind}"
+                                                    Click="OnDeleteVaultClick"
+                                                    ToolTipService.ToolTip="Xóa két">
+                                                <FontIcon Glyph="&#xE74D;" FontSize="12" />
+                                            </Button>
+                                        </StackPanel>
                                     </shared:ActionListItemCard.TrailingContent>
                                 </shared:ActionListItemCard>
                             </DataTemplate>
@@ -252,10 +266,10 @@
             </StackPanel>
 
             <!-- Section 4: Logs & Diagnostics (Embedded) -->
-            <Frame x:Name="LogsFrame" Visibility="Collapsed" MinHeight="420" />
+            <Frame x:Name="LogsFrame" Visibility="Collapsed" />
 
             <!-- Section 5: About & Updates (Embedded) -->
-            <Frame x:Name="AboutFrame" Visibility="Collapsed" MinHeight="380" />
+            <Frame x:Name="AboutFrame" Visibility="Collapsed" />
         </StackPanel>
     </layout:AdaptivePageShell>
 </Page>

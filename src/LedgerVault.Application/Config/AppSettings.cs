@@ -20,6 +20,7 @@ public sealed record AppSettings
     public int AutoLockMinutes { get; init; } = 5;
     public WindowSettings Window { get; init; } = new();
     public bool PrivacyMaskEnabled { get; init; }
+    public bool AskVaultOnStartup { get; init; }
     public string? LastBackupReminderUtc { get; init; }
 
     public static AppSettings CreateDefault() => new();

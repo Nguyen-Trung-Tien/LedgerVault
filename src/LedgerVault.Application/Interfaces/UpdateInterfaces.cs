@@ -10,7 +10,13 @@ public sealed record UpdateCheckResult(
     string? Sha256ChecksumUrl,
     string? ReleaseNotesUrl,
     string? AssetFileName,
-    DateTimeOffset CheckedAtUtc);
+    DateTimeOffset CheckedAtUtc,
+    string? ExpectedSha256 = null)
+{
+    public bool HasChecksum =>
+        !string.IsNullOrWhiteSpace(Sha256ChecksumUrl) ||
+        !string.IsNullOrWhiteSpace(ExpectedSha256);
+}
 
 public interface IAppUpdateService
 {
@@ -22,6 +28,12 @@ public interface IAppUpdateService
         UpdateCheckResult update,
         IProgress<TaskProgress>? progress = null,
         CancellationToken ct = default);
+
+    Task<Result<string>> DownloadAndVerifyInstallerAsync(
+        UpdateCheckResult update,
+        bool allowUnverified,
+        IProgress<TaskProgress>? progress = null,
+        CancellationToken ct = default) => DownloadAndVerifyInstallerAsync(update, progress, ct);
 
     Task<Result<Unit>> PrepareAndLaunchSilentInstallerAsync(
         string verifiedInstallerPath,

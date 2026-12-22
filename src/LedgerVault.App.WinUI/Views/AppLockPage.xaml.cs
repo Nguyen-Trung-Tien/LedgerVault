@@ -27,6 +27,23 @@ public sealed partial class AppLockPage : Page
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
         ViewModel.VaultUnlocked += OnVaultUnlocked;
+        ViewModel.PropertyChanged += OnViewModelPropertyChanged;
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(AppLockViewModel.HasPinConfigured))
+        {
+            DispatcherQueue.TryEnqueue(UpdateUnlockButtonLabel);
+        }
+    }
+
+    private void UpdateUnlockButtonLabel()
+    {
+        UnlockButton.Text = ViewModel.HasPinConfigured
+            ? _loc.GetString("Lock.UnlockButton", "Mở khóa")
+            : _loc.GetString("Lock.OpenVaultButton", "Vào két");
+        PinBox.IsEnabled = ViewModel.HasPinConfigured && !ViewModel.IsLockedOut;
     }
 
     private void OnVaultUnlocked(object? sender, EventArgs e)
@@ -60,6 +77,7 @@ public sealed partial class AppLockPage : Page
     {
         base.OnNavigatedFrom(e);
         ViewModel.VaultUnlocked -= OnVaultUnlocked;
+        ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
         ViewModel.Dispose();
     }
 
@@ -69,7 +87,7 @@ public sealed partial class AppLockPage : Page
         SubtitleText.Text = _loc.GetString("Lock.Subtitle", "Local-first AES-256 encrypted workspace.");
         VaultLabel.Text = _loc.GetString("Lock.ActiveVault", "ACTIVE VAULT");
         PinLabel.Text = _loc.GetString("Lock.PinLabel", "6-DIGIT PIN");
-        UnlockButton.Text = _loc.GetString("Lock.UnlockButton", "Unlock");
+        UpdateUnlockButtonLabel();
         HelloLabel.Text = _loc.GetString("Lock.WindowsHello", "Windows Hello");
         SetPinLabel.Text = _loc.GetString("Lock.SetPin", "Set / Change PIN");
         RecoveryExpander.Header = _loc.GetString("Lock.RecoveryHeader", "Unlock with Recovery Key");

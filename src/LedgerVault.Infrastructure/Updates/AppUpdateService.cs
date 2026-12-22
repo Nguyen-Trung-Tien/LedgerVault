@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -11,25 +12,33 @@ using Microsoft.Extensions.Logging;
 namespace LedgerVault.Infrastructure.Updates;
 
 /// <summary>
-/// Checks GitHub Releases for newer LedgerVault builds, downloads the Inno Setup installer,
-/// verifies its SHA-256 checksum, safely checkpoints SQLite WAL, clears connection pools,
-/// releases the Single-Instance Mutex, and launches /VERYSILENT.
+/// Checks GitHub Releases for newer LedgerVault builds (with fallback from /releases/latest to /releases),
+/// downloads the Inno Setup installer, verifies SHA-256 via SHA256SUMS.txt or GitHub asset digest
+/// (with explicit opt-in fallback when a manual release lacks checksum metadata),
+/// safely checkpoints SQLite WAL, clears connection pools, releases the Single-Instance Mutex,
+/// and launches /VERYSILENT.
 /// </summary>
 public sealed class AppUpdateService(
     IAppPaths appPaths,
     ISqliteConnectionFactory connectionFactory,
     ILogger<AppUpdateService> logger,
-    string latestReleaseApiUrl = AppUpdateService.DefaultReleaseApiUrl) : IAppUpdateService, IDisposable
+    string latestReleaseApiUrl = AppUpdateService.DefaultReleaseApiUrl,
+    HttpClient? httpClient = null) : IAppUpdateService, IDisposable
 {
-    public const string DefaultReleaseApiUrl = "https://api.github.com/repos/ledgervault/ledgervault/releases/latest";
+    public const string DefaultRepositoryUrl = "https://github.com/Nguyen-Trung-Tien/LedgerVault";
+    public const string DefaultReleasesPageUrl = DefaultRepositoryUrl + "/releases";
+    public const string DefaultReleaseApiUrl = "https://api.github.com/repos/Nguyen-Trung-Tien/LedgerVault/releases/latest";
+    public const string DefaultReleasesListApiUrl = "https://api.github.com/repos/Nguyen-Trung-Tien/LedgerVault/releases?per_page=10";
 
-    private readonly HttpClient _httpClient = CreateHttpClient();
+    private readonly bool _ownsHttpClient = httpClient is null;
+    private readonly HttpClient _httpClient = httpClient ?? CreateHttpClient();
 
     private static HttpClient CreateHttpClient()
     {
         var client = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
         client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("LedgerVault", "1.0.0"));
         client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
+        client.DefaultRequestHeaders.Add("X-GitHub-Api-Version", "2022-11-28");
         return client;
     }
 
@@ -39,53 +48,42 @@ public sealed class AppUpdateService(
     {
         try
         {
-            using var response = await _httpClient.GetAsync(latestReleaseApiUrl, ct).ConfigureAwait(false);
-            if (!response.IsSuccessStatusCode)
+            var currentNormalized = NormalizeVersion(currentVersion);
+            using var doc = await FetchBestReleaseDocumentAsync(ct).ConfigureAwait(false);
+            if (doc is null)
             {
-                logger.LogWarning("Update check returned HTTP {StatusCode}.", (int)response.StatusCode);
                 return ErrorCatalog.Fail<UpdateCheckResult>(ErrorCodes.InternalUnexpected);
             }
 
-            await using var stream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
-            using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: ct).ConfigureAwait(false);
             var root = doc.RootElement;
-
-            var tagName = root.TryGetProperty("tag_name", out var tagEl) ? tagEl.GetString() ?? currentVersion : currentVersion;
-            var latestNormalized = NormalizeVersion(tagName);
-            var currentNormalized = NormalizeVersion(currentVersion);
-            var htmlUrl = root.TryGetProperty("html_url", out var htmlEl) ? htmlEl.GetString() : null;
-
-            string? installerUrl = null;
-            string? assetFileName = null;
-            string? checksumUrl = null;
-
-            if (root.TryGetProperty("assets", out var assetsEl) && assetsEl.ValueKind == JsonValueKind.Array)
+            var releaseElement = SelectReleaseElement(root);
+            if (releaseElement is null)
             {
-                foreach (var asset in assetsEl.EnumerateArray())
-                {
-                    var name = asset.TryGetProperty("name", out var nEl) ? nEl.GetString() ?? string.Empty : string.Empty;
-                    var url = asset.TryGetProperty("browser_download_url", out var uEl) ? uEl.GetString() : null;
-                    if (string.IsNullOrWhiteSpace(url))
-                    {
-                        continue;
-                    }
-
-                    if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) &&
-                        name.Contains("LedgerVault-Setup", StringComparison.OrdinalIgnoreCase))
-                    {
-                        installerUrl = url;
-                        assetFileName = name;
-                    }
-                    else if (string.Equals(name, "SHA256SUMS.txt", StringComparison.OrdinalIgnoreCase))
-                    {
-                        checksumUrl = url;
-                    }
-                }
+                return Result<UpdateCheckResult>.Ok(new UpdateCheckResult(
+                    IsUpdateAvailable: false,
+                    CurrentVersion: currentNormalized,
+                    LatestVersion: currentNormalized,
+                    InstallerDownloadUrl: null,
+                    Sha256ChecksumUrl: null,
+                    ReleaseNotesUrl: DefaultReleasesPageUrl,
+                    AssetFileName: null,
+                    CheckedAtUtc: DateTimeOffset.UtcNow,
+                    ExpectedSha256: null));
             }
 
-            var isAvailable = CompareVersions(latestNormalized, currentNormalized) > 0 &&
-                              !string.IsNullOrWhiteSpace(installerUrl) &&
-                              !string.IsNullOrWhiteSpace(checksumUrl);
+            var release = releaseElement.Value;
+            var tagName = release.TryGetProperty("tag_name", out var tagEl)
+                ? tagEl.GetString() ?? currentVersion
+                : currentVersion;
+            var latestNormalized = NormalizeVersion(tagName);
+            var htmlUrl = release.TryGetProperty("html_url", out var htmlEl)
+                ? htmlEl.GetString()
+                : DefaultReleasesPageUrl;
+
+            var (installerUrl, assetFileName, expectedSha256, checksumUrl) = ExtractReleaseAssets(release);
+
+            var isNewer = CompareVersions(latestNormalized, currentNormalized) > 0;
+            var isAvailable = isNewer && !string.IsNullOrWhiteSpace(installerUrl);
 
             return Result<UpdateCheckResult>.Ok(new UpdateCheckResult(
                 IsUpdateAvailable: isAvailable,
@@ -93,9 +91,10 @@ public sealed class AppUpdateService(
                 LatestVersion: latestNormalized,
                 InstallerDownloadUrl: installerUrl,
                 Sha256ChecksumUrl: checksumUrl,
-                ReleaseNotesUrl: htmlUrl,
+                ReleaseNotesUrl: htmlUrl ?? DefaultReleasesPageUrl,
                 AssetFileName: assetFileName,
-                CheckedAtUtc: DateTimeOffset.UtcNow));
+                CheckedAtUtc: DateTimeOffset.UtcNow,
+                ExpectedSha256: expectedSha256));
         }
         catch (OperationCanceledException)
         {
@@ -108,25 +107,178 @@ public sealed class AppUpdateService(
         }
     }
 
+    private async Task<JsonDocument?> FetchBestReleaseDocumentAsync(CancellationToken ct)
+    {
+        using (var response = await _httpClient.GetAsync(latestReleaseApiUrl, ct).ConfigureAwait(false))
+        {
+            if (response.IsSuccessStatusCode)
+            {
+                await using var stream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+                return await JsonDocument.ParseAsync(stream, cancellationToken: ct).ConfigureAwait(false);
+            }
+
+            if (response.StatusCode != HttpStatusCode.NotFound)
+            {
+                logger.LogWarning("Update check returned HTTP {StatusCode} from {Url}.", (int)response.StatusCode, latestReleaseApiUrl);
+                return null;
+            }
+
+            logger.LogInformation("No release returned by /releases/latest (404); falling back to releases list.");
+        }
+
+        // Fallback to releases list endpoint (handles prereleases or releases without the 'latest' flag).
+        var fallbackUrl = DeriveReleasesListUrl(latestReleaseApiUrl);
+        using var fallbackResponse = await _httpClient.GetAsync(fallbackUrl, ct).ConfigureAwait(false);
+        if (!fallbackResponse.IsSuccessStatusCode)
+        {
+            logger.LogWarning("Fallback update check returned HTTP {StatusCode} from {Url}.", (int)fallbackResponse.StatusCode, fallbackUrl);
+            return null;
+        }
+
+        await using var fallbackStream = await fallbackResponse.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+        return await JsonDocument.ParseAsync(fallbackStream, cancellationToken: ct).ConfigureAwait(false);
+    }
+
+    private static string DeriveReleasesListUrl(string apiUrl)
+    {
+        const string latestSuffix = "/releases/latest";
+        if (apiUrl.EndsWith(latestSuffix, StringComparison.OrdinalIgnoreCase))
+        {
+            return apiUrl[..^latestSuffix.Length] + "/releases?per_page=10";
+        }
+
+        return DefaultReleasesListApiUrl;
+    }
+
+    private static JsonElement? SelectReleaseElement(JsonElement root)
+    {
+        if (root.ValueKind == JsonValueKind.Object)
+        {
+            return root;
+        }
+
+        if (root.ValueKind == JsonValueKind.Array)
+        {
+            JsonElement? bestStable = null;
+            JsonElement? bestAny = null;
+
+            foreach (var item in root.EnumerateArray())
+            {
+                var isDraft = item.TryGetProperty("draft", out var dEl) && dEl.ValueKind == JsonValueKind.True;
+                if (isDraft)
+                {
+                    continue;
+                }
+
+                var isPre = item.TryGetProperty("prerelease", out var pEl) && pEl.ValueKind == JsonValueKind.True;
+                bestAny ??= item;
+                if (!isPre)
+                {
+                    bestStable ??= item;
+                }
+            }
+
+            return bestStable ?? bestAny;
+        }
+
+        return null;
+    }
+
+    private static (string? InstallerUrl, string? AssetFileName, string? ExpectedSha256, string? ChecksumUrl) ExtractReleaseAssets(JsonElement release)
+    {
+        string? preferredInstallerUrl = null;
+        string? preferredAssetName = null;
+        string? preferredDigest = null;
+
+        string? fallbackInstallerUrl = null;
+        string? fallbackAssetName = null;
+        string? fallbackDigest = null;
+
+        string? checksumUrl = null;
+
+        if (!release.TryGetProperty("assets", out var assetsEl) || assetsEl.ValueKind != JsonValueKind.Array)
+        {
+            return (null, null, null, null);
+        }
+
+        foreach (var asset in assetsEl.EnumerateArray())
+        {
+            var name = asset.TryGetProperty("name", out var nEl) ? nEl.GetString() ?? string.Empty : string.Empty;
+            var url = asset.TryGetProperty("browser_download_url", out var uEl) ? uEl.GetString() : null;
+            if (string.IsNullOrWhiteSpace(url))
+            {
+                continue;
+            }
+
+            var digest = asset.TryGetProperty("digest", out var digEl)
+                ? ParseGitHubAssetDigest(digEl.GetString())
+                : null;
+
+            if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+            {
+                if (name.Contains("LedgerVault-Setup", StringComparison.OrdinalIgnoreCase))
+                {
+                    preferredInstallerUrl = url;
+                    preferredAssetName = name;
+                    preferredDigest = digest;
+                }
+                else if (name.Contains("setup", StringComparison.OrdinalIgnoreCase) ||
+                         name.Contains("installer", StringComparison.OrdinalIgnoreCase))
+                {
+                    fallbackInstallerUrl ??= url;
+                    fallbackAssetName ??= name;
+                    fallbackDigest ??= digest;
+                }
+            }
+            else if (string.Equals(name, "SHA256SUMS.txt", StringComparison.OrdinalIgnoreCase))
+            {
+                checksumUrl = url;
+            }
+        }
+
+        return preferredInstallerUrl is not null
+            ? (preferredInstallerUrl, preferredAssetName, preferredDigest, checksumUrl)
+            : (fallbackInstallerUrl, fallbackAssetName, fallbackDigest, checksumUrl);
+    }
+
+    public Task<Result<string>> DownloadAndVerifyInstallerAsync(
+        UpdateCheckResult update,
+        IProgress<TaskProgress>? progress = null,
+        CancellationToken ct = default) =>
+        DownloadAndVerifyInstallerAsync(update, allowUnverified: false, progress, ct);
+
     public async Task<Result<string>> DownloadAndVerifyInstallerAsync(
         UpdateCheckResult update,
+        bool allowUnverified,
         IProgress<TaskProgress>? progress = null,
         CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(update.InstallerDownloadUrl) ||
-            string.IsNullOrWhiteSpace(update.Sha256ChecksumUrl) ||
             string.IsNullOrWhiteSpace(update.AssetFileName))
+        {
+            return ErrorCatalog.Fail<string>(ErrorCodes.ValidationRequired);
+        }
+
+        if (!update.HasChecksum && !allowUnverified)
         {
             return ErrorCatalog.Fail<string>(ErrorCodes.ValidationRequired);
         }
 
         // Enforce HTTPS only for update payloads.
         if (!Uri.TryCreate(update.InstallerDownloadUrl, UriKind.Absolute, out var installerUri) ||
-            !string.Equals(installerUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) ||
-            !Uri.TryCreate(update.Sha256ChecksumUrl, UriKind.Absolute, out var checksumUri) ||
-            !string.Equals(checksumUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+            !string.Equals(installerUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
         {
             return ErrorCatalog.Fail<string>(ErrorCodes.IoPathTraversal);
+        }
+
+        Uri? checksumUri = null;
+        if (!string.IsNullOrWhiteSpace(update.Sha256ChecksumUrl))
+        {
+            if (!Uri.TryCreate(update.Sha256ChecksumUrl, UriKind.Absolute, out checksumUri) ||
+                !string.Equals(checksumUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+            {
+                return ErrorCatalog.Fail<string>(ErrorCodes.IoPathTraversal);
+            }
         }
 
         var safeFileName = Path.GetFileName(update.AssetFileName);
@@ -142,12 +294,26 @@ public sealed class AppUpdateService(
 
         try
         {
-            // 1. Download SHA256SUMS.txt and extract expected digest for the installer asset.
-            var sumsText = await _httpClient.GetStringAsync(checksumUri, ct).ConfigureAwait(false);
-            var expectedHash = ParseExpectedSha256(sumsText, safeFileName);
-            if (string.IsNullOrWhiteSpace(expectedHash))
+            // 1. Resolve expected SHA-256: prefer SHA256SUMS.txt, fallback to GitHub asset digest.
+            string? expectedHash = null;
+            if (checksumUri is not null)
             {
-                logger.LogError("SHA256SUMS.txt did not contain an entry for {FileName}.", safeFileName);
+                try
+                {
+                    var sumsText = await _httpClient.GetStringAsync(checksumUri, ct).ConfigureAwait(false);
+                    expectedHash = ParseExpectedSha256(sumsText, safeFileName);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    logger.LogWarning(ex, "Could not fetch SHA256SUMS.txt; falling back to asset digest if available.");
+                }
+            }
+
+            expectedHash ??= update.ExpectedSha256;
+
+            if (string.IsNullOrWhiteSpace(expectedHash) && !allowUnverified)
+            {
+                logger.LogError("No SHA-256 checksum available for {FileName}.", safeFileName);
                 return ErrorCatalog.Fail<string>(ErrorCodes.CryptoDecryptFailed);
             }
 
@@ -175,16 +341,23 @@ public sealed class AppUpdateService(
                 }
             }
 
-            // 3. Strictly verify SHA-256 before moving to executable path.
-            if (!VerifySha256(tempPath, expectedHash))
+            // 3. Strictly verify SHA-256 whenever a checksum is available.
+            if (!string.IsNullOrWhiteSpace(expectedHash))
             {
-                TryDelete(tempPath);
-                logger.LogError("SHA-256 mismatch for downloaded installer {FileName}. File deleted.", safeFileName);
-                return ErrorCatalog.Fail<string>(ErrorCodes.CryptoDecryptFailed);
+                if (!VerifySha256(tempPath, expectedHash))
+                {
+                    TryDelete(tempPath);
+                    logger.LogError("SHA-256 mismatch for downloaded installer {FileName}. File deleted.", safeFileName);
+                    return ErrorCatalog.Fail<string>(ErrorCodes.CryptoDecryptFailed);
+                }
+            }
+            else
+            {
+                logger.LogWarning("Installer {FileName} downloaded with explicit user opt-in without published SHA-256 checksum.", safeFileName);
             }
 
             File.Move(tempPath, destinationPath, overwrite: true);
-            logger.LogInformation("Downloaded and SHA-256 verified update installer: {FileName}.", safeFileName);
+            logger.LogInformation("Downloaded update installer ready: {FileName}.", safeFileName);
             return Result<string>.Ok(destinationPath);
         }
         catch (OperationCanceledException)
@@ -289,6 +462,24 @@ public sealed class AppUpdateService(
         return null;
     }
 
+    public static string? ParseGitHubAssetDigest(string? digest)
+    {
+        if (string.IsNullOrWhiteSpace(digest))
+        {
+            return null;
+        }
+
+        var trimmed = digest.Trim();
+        const string prefix = "sha256:";
+        if (trimmed.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+        {
+            var hex = trimmed[prefix.Length..].Trim();
+            return hex.Length == 64 && TryConvertHex(hex).Length == 32 ? hex : null;
+        }
+
+        return trimmed.Length == 64 && TryConvertHex(trimmed).Length == 32 ? trimmed : null;
+    }
+
     private static string NormalizeVersion(string version)
     {
         var trimmed = version.Trim();
@@ -296,6 +487,13 @@ public sealed class AppUpdateService(
         {
             trimmed = trimmed[1..];
         }
+
+        var dashIndex = trimmed.IndexOf('-');
+        if (dashIndex > 0)
+        {
+            trimmed = trimmed[..dashIndex];
+        }
+
         return trimmed;
     }
 
@@ -336,5 +534,11 @@ public sealed class AppUpdateService(
         }
     }
 
-    public void Dispose() => _httpClient.Dispose();
+    public void Dispose()
+    {
+        if (_ownsHttpClient)
+        {
+            _httpClient.Dispose();
+        }
+    }
 }

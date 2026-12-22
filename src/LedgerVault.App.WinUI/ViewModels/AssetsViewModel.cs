@@ -14,7 +14,8 @@ public sealed record AssetHoldingDisplayItem(
     string BookValueText,
     string ValuationText,
     string PnlText,
-    string LastValuationDate);
+    string LastValuationDate,
+    bool HasCustomValuation);
 
 public sealed partial class AssetsViewModel : ObservableObject
 {
@@ -86,7 +87,8 @@ public sealed partial class AssetsViewModel : ObservableObject
                     Fmt(h.BookValueMinor, h.Currency),
                     Fmt(h.LatestValuationMinor, h.Currency),
                     (h.UnrealizedPnlMinor >= 0 ? "+" : "") + Fmt(h.UnrealizedPnlMinor, h.Currency),
-                    h.LastValuationDate));
+                    h.LastValuationDate,
+                    h.LastValuationDate != "—"));
             }
 
             IsEmpty = Holdings.Count == 0;
@@ -104,6 +106,21 @@ public sealed partial class AssetsViewModel : ObservableObject
         if (res.IsSuccess)
         {
             await LoadAsync();
+        }
+    }
+
+    public async Task DeleteValuationsAsync(string accountId)
+    {
+        var res = await _assetService.DeleteValuationsAsync(ActiveVaultId, accountId);
+        if (res.IsSuccess)
+        {
+            await LoadAsync();
+        }
+        else
+        {
+            ErrorCode = res.Error?.Code ?? "INTERNAL_UNEXPECTED";
+            ErrorMessage = res.Error is { } e ? _loc.GetErrorMessage(e) : "Failed to reset asset valuation.";
+            HasError = true;
         }
     }
 }

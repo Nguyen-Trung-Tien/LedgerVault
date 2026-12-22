@@ -14,7 +14,7 @@
 #define MyAppName "LedgerVault"
 #define MyAppPublisher "LedgerVault"
 #define MyAppExeName "LedgerVault.App.WinUI.exe"
-#define MyAppURL "https://ledgervault.local"
+#define MyAppURL "https://github.com/Nguyen-Trung-Tien/LedgerVault"
 #define MyAppDescription "Personal Wealth & Cashflow OS (Local-First, AES-256)"
 
 [Setup]

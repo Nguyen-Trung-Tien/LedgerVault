@@ -4,6 +4,7 @@ using LedgerVault.Domain.Entities;
 using LedgerVault.Domain.Enums;
 using LedgerVault.Infrastructure.Database;
 using LedgerVault.Infrastructure.Import;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
@@ -74,5 +75,74 @@ public sealed class Slices4To10Tests
         // 100,000,000 VND @ 6% for 365 days = 6,000,000 VND exactly
         var interest = svc.CalculateSavingsMaturityInterest(100_000_000, 6m, 365);
         Assert.Equal(6_000_000, interest);
+    }
+
+    [Fact]
+    public async Task DeleteEnvelopeDebtProfileAndValuations_RemoveOnlyTargetRows()
+    {
+        var dbPath = Path.Combine(Path.GetTempPath(), $"lv-del-test-{Guid.NewGuid():N}.db");
+        try
+        {
+            await using (var init = new SqliteConnection($"Data Source={dbPath}"))
+            {
+                await init.OpenAsync();
+                await using var cmd = init.CreateCommand();
+                cmd.CommandText = """
+                    CREATE TABLE budget_envelopes (id TEXT PRIMARY KEY, month_key TEXT, category_id TEXT, allocated_minor INTEGER, rollover_enabled INTEGER, rollover_carry_minor INTEGER, version INTEGER);
+                    INSERT INTO budget_envelopes VALUES ('bud_1', '2026-12', 'cat_1', 1000, 0, 0, 1);
+                    INSERT INTO budget_envelopes VALUES ('bud_2', '2026-12', 'cat_2', 2000, 0, 0, 1);
+                    CREATE TABLE debt_profiles (account_id TEXT PRIMARY KEY, credit_limit_minor INTEGER, statement_day INTEGER, due_day INTEGER, annual_interest_rate_text TEXT, minimum_payment_minor INTEGER, total_installments INTEGER, paid_installments INTEGER, maturity_date TEXT);
+                    INSERT INTO debt_profiles VALUES ('acc_1', 10000, 20, 5, '18', 500, 0, 0, NULL);
+                    INSERT INTO debt_profiles VALUES ('acc_2', 20000, 20, 5, '20', 1000, 0, 0, NULL);
+                    CREATE TABLE asset_valuations (id TEXT PRIMARY KEY, account_id TEXT, valuation_date TEXT, quantity_text TEXT, unit_price_minor INTEGER, total_value_minor INTEGER, source TEXT);
+                    INSERT INTO asset_valuations VALUES ('val_1', 'asset_1', '2026-12-01', '1', 1000, 1000, 'MANUAL');
+                    INSERT INTO asset_valuations VALUES ('val_2', 'asset_2', '2026-12-01', '1', 2000, 2000, 'MANUAL');
+                    """;
+                await cmd.ExecuteNonQueryAsync();
+            }
+
+            var factory = new TestConnectionFactory(dbPath);
+            var budgetSvc = new BudgetService(factory, null!, NullLogger<BudgetService>.Instance);
+            var debtSvc = new DebtService(factory, null!, NullLogger<DebtService>.Instance);
+            var assetSvc = new AssetService(factory, null!, NullLogger<AssetService>.Instance);
+
+            Assert.True((await budgetSvc.DeleteEnvelopeAsync("default", "bud_1")).IsSuccess);
+            Assert.False((await budgetSvc.DeleteEnvelopeAsync("default", "missing")).IsSuccess);
+            Assert.True((await debtSvc.DeleteDebtProfileAsync("default", "acc_1")).IsSuccess);
+            Assert.True((await assetSvc.DeleteValuationsAsync("default", "asset_1")).IsSuccess);
+
+            await using var verify = new SqliteConnection($"Data Source={dbPath}");
+            await verify.OpenAsync();
+            Assert.Equal(1L, await CountAsync(verify, "budget_envelopes"));
+            Assert.Equal(1L, await CountAsync(verify, "debt_profiles"));
+            Assert.Equal(1L, await CountAsync(verify, "asset_valuations"));
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            if (File.Exists(dbPath))
+            {
+                File.Delete(dbPath);
+            }
+        }
+    }
+
+    private static async Task<long> CountAsync(SqliteConnection conn, string table)
+    {
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = $"SELECT COUNT(*) FROM {table};";
+        return (long)(await cmd.ExecuteScalarAsync() ?? 0L);
+    }
+
+    private sealed class TestConnectionFactory(string dbPath) : ISqliteConnectionFactory
+    {
+        public SemaphoreSlim WriteGate { get; } = new(1, 1);
+
+        public async Task<Result<SqliteConnection>> OpenVaultConnectionAsync(string vaultId, CancellationToken ct = default)
+        {
+            var conn = new SqliteConnection($"Data Source={dbPath}");
+            await conn.OpenAsync(ct);
+            return Result<SqliteConnection>.Ok(conn);
+        }
     }
 }
