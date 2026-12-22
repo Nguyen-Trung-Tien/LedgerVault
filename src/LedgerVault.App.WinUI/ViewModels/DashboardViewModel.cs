@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using LedgerVault.App.WinUI.Controls.Charts;
@@ -21,7 +20,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
     private CancellationTokenSource? _cts;
     private bool _disposed;
 
-    public ObservableCollection<ActionRailItem> ActionItems { get; } = [];
+    [ObservableProperty] public partial IReadOnlyList<ActionRailItem> ActionItems { get; set; } = [];
 
     [ObservableProperty] public partial bool IsLoading { get; set; }
     [ObservableProperty] public partial bool HasError { get; set; }
@@ -171,12 +170,9 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
                 Expense: m.ExpenseMinor / divisor,
                 TooltipText: $"{m.MonthKey} — +{(masked ? "•••" : Fmt(m.IncomeMinor))} / -{(masked ? "•••" : Fmt(m.ExpenseMinor))}")).ToList();
 
-            ActionItems.Clear();
-            foreach (var item in h.ActionItems)
-            {
-                ActionItems.Add(item);
-            }
-            HasActionItems = ActionItems.Count > 0;
+            var nextActionItems = h.ActionItems.ToList();
+            ActionItems = nextActionItems;
+            HasActionItems = nextActionItems.Count > 0;
         }
         catch (OperationCanceledException)
         {

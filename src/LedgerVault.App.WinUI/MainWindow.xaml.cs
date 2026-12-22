@@ -101,6 +101,7 @@ public sealed partial class MainWindow : Window
         _themeService.ThemeApplied += OnThemeApplied;
         RootGrid.ActualThemeChanged += OnRootActualThemeChanged;
         _vaultService.ActiveVaultChanged += OnActiveVaultChanged;
+        _appLockService.LockStateChanged += OnLockStateChanged;
         _inactivityLockService.LockRequested += OnInactivityLockRequested;
         Activated += OnWindowActivated;
         Closed += OnWindowClosed;
@@ -164,6 +165,28 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private void OnLockStateChanged(object? sender, AppLockState state)
+    {
+        DispatcherQueue.TryEnqueue(() => UpdateLockChrome(state.IsLocked));
+    }
+
+    private void UpdateLockChrome(bool isLocked)
+    {
+        CommandPaletteTrigger.IsEnabled = !isLocked;
+        VaultBadgeButton.IsEnabled = !isLocked;
+        PrivacyMaskButton.IsEnabled = !isLocked;
+        NavView.IsPaneToggleButtonVisible = !isLocked;
+        if (isLocked)
+        {
+            NavView.IsPaneOpen = false;
+            NavView.PaneDisplayMode = NavigationViewPaneDisplayMode.LeftMinimal;
+        }
+        else
+        {
+            ApplyResponsiveChrome(RootGrid.ActualWidth > 0 ? RootGrid.ActualWidth : 1200);
+        }
+    }
+
     private void OnActiveVaultChanged(object? sender, string vaultId)
     {
         _ = RefreshActiveVaultBadgeAsync();
@@ -207,6 +230,13 @@ public sealed partial class MainWindow : Window
 
     private void ApplyResponsiveChrome(double logicalW)
     {
+        if (_appLockService.IsLocked)
+        {
+            NavView.IsPaneOpen = false;
+            NavView.PaneDisplayMode = NavigationViewPaneDisplayMode.LeftMinimal;
+            return;
+        }
+
         var bp = WindowBreakpointService.Resolve(logicalW);
 
         switch (bp)
@@ -341,6 +371,7 @@ public sealed partial class MainWindow : Window
         _themeService.ThemeApplied -= OnThemeApplied;
         RootGrid.ActualThemeChanged -= OnRootActualThemeChanged;
         _vaultService.ActiveVaultChanged -= OnActiveVaultChanged;
+        _appLockService.LockStateChanged -= OnLockStateChanged;
         _inactivityLockService.LockRequested -= OnInactivityLockRequested;
         _inactivityLockService.Stop();
         Activated -= OnWindowActivated;
@@ -467,6 +498,12 @@ public sealed partial class MainWindow : Window
             return;
         }
 
+        if (_appLockService.IsLocked && !string.Equals(targetTag, "lock", StringComparison.Ordinal))
+        {
+            SyncNavSelection("lock");
+            return;
+        }
+
         var allowed = await _dirtyStateService.CanLeaveCurrentPageAsync(RootGrid.XamlRoot);
         if (!allowed)
         {
@@ -474,11 +511,27 @@ public sealed partial class MainWindow : Window
             return;
         }
 
+        if (string.Equals(targetTag, "lock", StringComparison.Ordinal))
+        {
+            var activeVaultId = string.IsNullOrWhiteSpace(_vaultService.ActiveVaultId) ? "default" : _vaultService.ActiveVaultId;
+            var state = await _appLockService.GetStateAsync(activeVaultId);
+            if (state.HasPinConfigured)
+            {
+                await _appLockService.LockAsync(activeVaultId);
+            }
+        }
+
         NavigateTo(targetTag);
     }
 
     private async Task TryNavigateToAsync(string tag)
     {
+        if (_appLockService.IsLocked && !string.Equals(tag, "lock", StringComparison.Ordinal))
+        {
+            SyncNavSelection("lock");
+            return;
+        }
+
         if (!string.Equals(tag, _currentTag, StringComparison.Ordinal))
         {
             var allowed = await _dirtyStateService.CanLeaveCurrentPageAsync(RootGrid.XamlRoot);
@@ -589,12 +642,24 @@ public sealed partial class MainWindow : Window
 
     private async void OnCommandPaletteShortcut(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
+        if (_appLockService.IsLocked)
+        {
+            args.Handled = true;
+            return;
+        }
+
         args.Handled = true;
         await ShowCommandPaletteAsync();
     }
 
     private async void OnQuickNewTransactionShortcut(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
+        if (_appLockService.IsLocked)
+        {
+            args.Handled = true;
+            return;
+        }
+
         args.Handled = true;
         if (ContentFrame.Content is IPageShortcutTarget target)
         {

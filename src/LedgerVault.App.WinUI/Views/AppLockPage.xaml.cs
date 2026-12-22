@@ -33,7 +33,14 @@ public sealed partial class AppLockPage : Page
     {
         DispatcherQueue.TryEnqueue(() =>
         {
-            Frame?.Navigate(typeof(DashboardPage));
+            if (MainWindow.CurrentInstance is { } main)
+            {
+                main.NavigateToTag("dashboard");
+            }
+            else
+            {
+                Frame?.Navigate(typeof(DashboardPage));
+            }
         });
     }
 

@@ -245,7 +245,7 @@
                                            TextWrapping="Wrap"
                                            Visibility="{x:Bind ViewModel.HasActionItems, Mode=OneWay, Converter={StaticResource InverseBoolToVisibilityConverter}}" />
 
-                                <ItemsRepeater ItemsSource="{x:Bind ViewModel.ActionItems}">
+                                <ItemsRepeater ItemsSource="{x:Bind ViewModel.ActionItems, Mode=OneWay}">
                                     <ItemsRepeater.Layout>
                                         <StackLayout Spacing="8" />
                                     </ItemsRepeater.Layout>

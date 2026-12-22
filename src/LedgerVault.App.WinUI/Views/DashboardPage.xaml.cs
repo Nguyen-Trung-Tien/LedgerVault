@@ -41,6 +41,7 @@ public sealed partial class DashboardPage : Page, IPageShortcutTarget
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
         _loc.LanguageChanged -= OnLanguageChanged;
+        ViewModel.Dispose();
     }
 
     private void ApplyLocalizedText()

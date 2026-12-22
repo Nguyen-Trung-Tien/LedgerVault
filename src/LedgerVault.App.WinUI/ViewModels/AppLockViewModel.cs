@@ -146,6 +146,7 @@ public sealed partial class AppLockViewModel : ObservableObject, IDisposable
             if (!HasPinConfigured)
             {
                 // No PIN configured yet for this vault — allow entering directly.
+                await SwitchToSelectedVaultIfNeededAsync();
                 VaultUnlocked?.Invoke(this, EventArgs.Empty);
                 return;
             }
@@ -160,6 +161,7 @@ public sealed partial class AppLockViewModel : ObservableObject, IDisposable
             }
 
             PinInput = string.Empty;
+            await SwitchToSelectedVaultIfNeededAsync();
             VaultUnlocked?.Invoke(this, EventArgs.Empty);
         }
         finally
@@ -187,6 +189,7 @@ public sealed partial class AppLockViewModel : ObservableObject, IDisposable
                 return;
             }
 
+            await SwitchToSelectedVaultIfNeededAsync();
             VaultUnlocked?.Invoke(this, EventArgs.Empty);
         }
         finally
@@ -217,6 +220,7 @@ public sealed partial class AppLockViewModel : ObservableObject, IDisposable
             RecoveryKeyInput = string.Empty;
             IsLockedOut = false;
             RemainingLockoutSeconds = 0;
+            await SwitchToSelectedVaultIfNeededAsync();
             VaultUnlocked?.Invoke(this, EventArgs.Empty);
         }
         finally
@@ -283,6 +287,19 @@ public sealed partial class AppLockViewModel : ObservableObject, IDisposable
 
         await LoadAsync();
         return res;
+    }
+
+    private async Task SwitchToSelectedVaultIfNeededAsync()
+    {
+        if (SelectedVault is null)
+        {
+            return;
+        }
+
+        if (!string.Equals(_vaultService.ActiveVaultId, SelectedVault.Id, StringComparison.Ordinal))
+        {
+            _ = await _vaultService.SwitchVaultAsync(SelectedVault.Id);
+        }
     }
 
     private void StartLockoutCountdown()

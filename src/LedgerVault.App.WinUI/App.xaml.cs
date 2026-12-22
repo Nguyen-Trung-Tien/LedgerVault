@@ -98,8 +98,8 @@ public partial class App : Microsoft.UI.Xaml.Application
         serviceCollection.AddTransient<AssetsViewModel>();
         serviceCollection.AddTransient<ForecastViewModel>();
         serviceCollection.AddTransient<ReceiptVaultViewModel>();
-        serviceCollection.AddSingleton<DashboardViewModel>();
-        serviceCollection.AddSingleton<LogsDiagnosticsViewModel>();
+        serviceCollection.AddTransient<DashboardViewModel>();
+        serviceCollection.AddTransient<LogsDiagnosticsViewModel>();
 
         Services = serviceCollection.BuildServiceProvider();
         _logger = Services.GetRequiredService<ILogger<App>>();
