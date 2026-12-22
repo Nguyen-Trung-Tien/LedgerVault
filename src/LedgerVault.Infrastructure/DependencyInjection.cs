@@ -42,6 +42,8 @@ public static class DependencyInjection
         services.AddSingleton<ISeedRunner, SeedRunner>();
         services.AddSingleton<IAuditLogService, AuditLogService>();
         services.AddSingleton<IVaultCryptoService, VaultCryptoService>();
+        services.AddSingleton<IAppLockService, AppLockService>();
+        services.AddSingleton<IVaultService, VaultService>();
         services.AddSingleton<ILedgerService, LedgerService>();
         services.AddSingleton<IBackgroundTaskRunner, BackgroundTaskRunner>();
         services.AddSingleton<IDatabaseBootstrapper, DatabaseBootstrapper>();

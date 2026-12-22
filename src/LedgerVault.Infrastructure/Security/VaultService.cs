@@ -1,0 +1,419 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+using LedgerVault.Application.Common;
+using LedgerVault.Application.Interfaces;
+using LedgerVault.Application.Validation;
+using LedgerVault.Domain.Primitives;
+using LedgerVault.Infrastructure.Database;
+using Microsoft.Extensions.Logging;
+
+namespace LedgerVault.Infrastructure.Security;
+
+/// <summary>
+/// Manages isolated Multi-Vault instances (each with its own SQLCipher DB, VMK, base currency,
+/// Recovery Key envelope, and PIN state).
+/// </summary>
+public sealed class VaultService(
+    IAppPaths appPaths,
+    ISettingsService settingsService,
+    IKeyStore keyStore,
+    ISecretStorePort secretStore,
+    IDatabaseBootstrapper bootstrapper,
+    ISqliteConnectionFactory connectionFactory,
+    IVaultCryptoService vaultCrypto,
+    IAppLockService appLockService,
+    IAuditLogService auditLogService,
+    ILogger<VaultService> logger) : IVaultService
+{
+    private const string DefaultVaultId = "default";
+    private readonly SemaphoreSlim _registryGate = new(1, 1);
+    private string _activeVaultId = DefaultVaultId;
+
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        WriteIndented = true,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+    };
+
+    public event EventHandler<string>? ActiveVaultChanged;
+
+    public string ActiveVaultId => Volatile.Read(ref _activeVaultId);
+
+    public async Task<Result<IReadOnlyList<VaultSummary>>> ListVaultsAsync(CancellationToken ct = default)
+    {
+        await _registryGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var entries = await LoadRegistryAsync(ct).ConfigureAwait(false);
+            var summaries = new List<VaultSummary>(entries.Count);
+
+            foreach (var entry in entries)
+            {
+                var envelopePath = Path.Combine(
+                    appPaths.GetVaultDirectory(entry.Id),
+                    VaultCryptoService.RecoveryEnvelopeFileName);
+                var hasPin = await secretStore.ExistsAsync($"applock::{entry.Id}", "pin.v1", ct).ConfigureAwait(false);
+
+                summaries.Add(new VaultSummary(
+                    entry.Id,
+                    entry.Name,
+                    entry.BaseCurrency,
+                    entry.BaseCurrencyExponent,
+                    HasRecoveryEnvelope: File.Exists(envelopePath),
+                    HasPinConfigured: hasPin,
+                    entry.CreatedAtUtc,
+                    entry.UpdatedAtUtc));
+            }
+
+            if (!string.IsNullOrWhiteSpace(settingsService.Current.LastVaultId) &&
+                entries.Any(e => string.Equals(e.Id, settingsService.Current.LastVaultId, StringComparison.Ordinal)))
+            {
+                Volatile.Write(ref _activeVaultId, settingsService.Current.LastVaultId!);
+            }
+
+            return Result<IReadOnlyList<VaultSummary>>.Ok(summaries);
+        }
+        finally
+        {
+            _registryGate.Release();
+        }
+    }
+
+    public async Task<Result<CreateVaultResult>> CreateVaultAsync(
+        CreateVaultRequest request,
+        CancellationToken ct = default)
+    {
+        if (Guards.Required(request.Name, "vaultName") is { } nameErr)
+        {
+            return Result<CreateVaultResult>.Fail(nameErr);
+        }
+
+        var normalizedCurrency = string.IsNullOrWhiteSpace(request.BaseCurrency)
+            ? "VND"
+            : request.BaseCurrency.Trim().ToUpperInvariant();
+        if (normalizedCurrency is not ("VND" or "USD"))
+        {
+            return ErrorCatalog.Fail<CreateVaultResult>(ErrorCodes.ValidationCurrencyMismatch);
+        }
+
+        if (!string.IsNullOrEmpty(request.InitialPin) && Guards.Pin(request.InitialPin) is { } pinErr)
+        {
+            return Result<CreateVaultResult>.Fail(pinErr);
+        }
+
+        var trimmedName = request.Name.Trim();
+        var exponent = normalizedCurrency == "USD" ? 2 : 0;
+
+        await _registryGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var entries = await LoadRegistryAsync(ct).ConfigureAwait(false);
+            if (entries.Any(e => string.Equals(e.Name, trimmedName, StringComparison.OrdinalIgnoreCase)))
+            {
+                return ErrorCatalog.Fail<CreateVaultResult>(ErrorCodes.ConflictDuplicateName);
+            }
+
+            var vaultId = $"v-{EntityId.New()[..12]}";
+            var now = DateTimeOffset.UtcNow.ToString("O");
+
+            // 1. Bootstrap SQLCipher DB + migrations + seed
+            var boot = await bootstrapper.BootstrapAsync(vaultId, ct).ConfigureAwait(false);
+            if (!boot.IsSuccess)
+            {
+                return Result<CreateVaultResult>.Fail(boot.Error ?? ErrorCatalog.Create(ErrorCodes.InternalUnexpected));
+            }
+
+            // 2. Update vault_metadata inside DB with selected name & base currency
+            await UpdateVaultMetadataAsync(vaultId, trimmedName, normalizedCurrency, exponent, now, ct)
+                .ConfigureAwait(false);
+
+            // 3. Create independent Recovery Key envelope
+            var keyResult = await keyStore.GetOrCreateVaultKeyAsync(vaultId, ct).ConfigureAwait(false);
+            if (!keyResult.IsSuccess || keyResult.Value is null)
+            {
+                return Result<CreateVaultResult>.Fail(keyResult.Error ?? ErrorCatalog.Create(ErrorCodes.CryptoKeyUnavailable));
+            }
+
+            string recoveryKeyFormatted;
+            try
+            {
+                var envResult = await vaultCrypto.CreateRecoveryEnvelopeAsync(vaultId, keyResult.Value, ct)
+                    .ConfigureAwait(false);
+                if (!envResult.IsSuccess || envResult.Value is null)
+                {
+                    return Result<CreateVaultResult>.Fail(envResult.Error ?? ErrorCatalog.Create(ErrorCodes.InternalUnexpected));
+                }
+
+                recoveryKeyFormatted = envResult.Value.RecoveryKeyFormatted;
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(keyResult.Value);
+            }
+
+            // 4. Optional initial PIN
+            var hasPin = false;
+            if (!string.IsNullOrEmpty(request.InitialPin))
+            {
+                var pinSet = await appLockService.SetPinAsync(vaultId, request.InitialPin, currentPin: null, ct)
+                    .ConfigureAwait(false);
+                if (!pinSet.IsSuccess)
+                {
+                    return Result<CreateVaultResult>.Fail(pinSet.Error ?? ErrorCatalog.Create(ErrorCodes.CryptoInvalidPin));
+                }
+
+                hasPin = true;
+            }
+
+            // 5. Save registry + audit
+            var entry = new VaultRegistryEntry(vaultId, trimmedName, normalizedCurrency, exponent, now, now);
+            entries.Add(entry);
+            await SaveRegistryAsync(entries, ct).ConfigureAwait(false);
+
+            _ = await auditLogService.AppendAsync(
+                vaultId,
+                AuditEventCodes.VaultCreated,
+                "vault",
+                vaultId,
+                $"{{\"baseCurrency\":\"{normalizedCurrency}\"}}",
+                ct).ConfigureAwait(false);
+
+            var summary = new VaultSummary(
+                vaultId,
+                trimmedName,
+                normalizedCurrency,
+                exponent,
+                HasRecoveryEnvelope: true,
+                HasPinConfigured: hasPin,
+                now,
+                now);
+
+            logger.LogInformation("Created new isolated vault {VaultId} ({Currency}).", vaultId, normalizedCurrency);
+            return Result<CreateVaultResult>.Ok(new CreateVaultResult(summary, recoveryKeyFormatted));
+        }
+        finally
+        {
+            _registryGate.Release();
+        }
+    }
+
+    public async Task<Result<VaultSummary>> RenameVaultAsync(
+        string vaultId,
+        string newName,
+        CancellationToken ct = default)
+    {
+        if (Guards.Required(vaultId, "vaultId") is { } vErr)
+        {
+            return Result<VaultSummary>.Fail(vErr);
+        }
+
+        if (Guards.Required(newName, "vaultName") is { } nErr)
+        {
+            return Result<VaultSummary>.Fail(nErr);
+        }
+
+        var trimmed = newName.Trim();
+        await _registryGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var entries = await LoadRegistryAsync(ct).ConfigureAwait(false);
+            var index = entries.FindIndex(e => string.Equals(e.Id, vaultId, StringComparison.Ordinal));
+            if (index < 0)
+            {
+                return ErrorCatalog.Fail<VaultSummary>(ErrorCodes.IoFileNotFound);
+            }
+
+            if (entries.Any(e => !string.Equals(e.Id, vaultId, StringComparison.Ordinal)
+                && string.Equals(e.Name, trimmed, StringComparison.OrdinalIgnoreCase)))
+            {
+                return ErrorCatalog.Fail<VaultSummary>(ErrorCodes.ConflictDuplicateName);
+            }
+
+            var now = DateTimeOffset.UtcNow.ToString("O");
+            var updated = entries[index] with { Name = trimmed, UpdatedAtUtc = now };
+            entries[index] = updated;
+            await SaveRegistryAsync(entries, ct).ConfigureAwait(false);
+
+            if (File.Exists(appPaths.GetVaultDatabasePath(vaultId)))
+            {
+                await UpdateVaultMetadataAsync(
+                    vaultId,
+                    trimmed,
+                    updated.BaseCurrency,
+                    updated.BaseCurrencyExponent,
+                    now,
+                    ct).ConfigureAwait(false);
+            }
+
+            var envelopePath = Path.Combine(appPaths.GetVaultDirectory(vaultId), VaultCryptoService.RecoveryEnvelopeFileName);
+            var hasPin = await secretStore.ExistsAsync($"applock::{vaultId}", "pin.v1", ct).ConfigureAwait(false);
+
+            return Result<VaultSummary>.Ok(new VaultSummary(
+                updated.Id,
+                updated.Name,
+                updated.BaseCurrency,
+                updated.BaseCurrencyExponent,
+                File.Exists(envelopePath),
+                hasPin,
+                updated.CreatedAtUtc,
+                updated.UpdatedAtUtc));
+        }
+        finally
+        {
+            _registryGate.Release();
+        }
+    }
+
+    public async Task<Result<VaultSummary>> SwitchVaultAsync(string vaultId, CancellationToken ct = default)
+    {
+        if (Guards.Required(vaultId, "vaultId") is { } vErr)
+        {
+            return Result<VaultSummary>.Fail(vErr);
+        }
+
+        var listRes = await ListVaultsAsync(ct).ConfigureAwait(false);
+        if (!listRes.IsSuccess || listRes.Value is null)
+        {
+            return Result<VaultSummary>.Fail(listRes.Error ?? ErrorCatalog.Create(ErrorCodes.InternalUnexpected));
+        }
+
+        var target = listRes.Value.FirstOrDefault(v => string.Equals(v.Id, vaultId, StringComparison.Ordinal));
+        if (target is null)
+        {
+            return ErrorCatalog.Fail<VaultSummary>(ErrorCodes.IoFileNotFound);
+        }
+
+        Volatile.Write(ref _activeVaultId, vaultId);
+        var updatedSettings = settingsService.Current with { LastVaultId = vaultId };
+        _ = await settingsService.SaveAsync(updatedSettings, ct).ConfigureAwait(false);
+
+        ActiveVaultChanged?.Invoke(this, vaultId);
+        return Result<VaultSummary>.Ok(target);
+    }
+
+    public async Task<Result<Unit>> DeleteVaultAsync(string vaultId, CancellationToken ct = default)
+    {
+        if (Guards.Required(vaultId, "vaultId") is { } vErr)
+        {
+            return Result<Unit>.Fail(vErr);
+        }
+
+        await _registryGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var entries = await LoadRegistryAsync(ct).ConfigureAwait(false);
+            var target = entries.FirstOrDefault(e => string.Equals(e.Id, vaultId, StringComparison.Ordinal));
+            if (target is null)
+            {
+                return ErrorCatalog.Fail<Unit>(ErrorCodes.IoFileNotFound);
+            }
+
+            entries.Remove(target);
+            await SaveRegistryAsync(entries, ct).ConfigureAwait(false);
+
+            _ = await secretStore.DeleteSecretAsync($"applock::{vaultId}", "pin.v1", ct).ConfigureAwait(false);
+
+            var vaultDir = appPaths.GetVaultDirectory(vaultId);
+            if (Directory.Exists(vaultDir))
+            {
+                Directory.Delete(vaultDir, recursive: true);
+            }
+
+            if (string.Equals(ActiveVaultId, vaultId, StringComparison.Ordinal) && entries.Count > 0)
+            {
+                Volatile.Write(ref _activeVaultId, entries[0].Id);
+                ActiveVaultChanged?.Invoke(this, entries[0].Id);
+            }
+
+            return Result<Unit>.Ok(Unit.Value);
+        }
+        catch (IOException ex)
+        {
+            logger.LogError(ex, "IO failure deleting vault {VaultId}.", vaultId);
+            return ErrorCatalog.Fail<Unit>(ErrorCodes.IoFileLocked, isRetryable: true);
+        }
+        finally
+        {
+            _registryGate.Release();
+        }
+    }
+
+    private async Task UpdateVaultMetadataAsync(
+        string vaultId,
+        string name,
+        string baseCurrency,
+        int exponent,
+        string updatedAt,
+        CancellationToken ct)
+    {
+        await connectionFactory.WriteGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var connRes = await connectionFactory.OpenVaultConnectionAsync(vaultId, ct).ConfigureAwait(false);
+            if (!connRes.IsSuccess || connRes.Value is null)
+            {
+                return;
+            }
+
+            await using var conn = connRes.Value;
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = """
+                UPDATE vault_metadata
+                SET name = @name,
+                    base_currency = @currency,
+                    base_currency_exponent = @exponent,
+                    updated_at = @updated_at;
+                """;
+            cmd.Parameters.AddWithValue("@name", name);
+            cmd.Parameters.AddWithValue("@currency", baseCurrency);
+            cmd.Parameters.AddWithValue("@exponent", exponent);
+            cmd.Parameters.AddWithValue("@updated_at", updatedAt);
+            await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            connectionFactory.WriteGate.Release();
+        }
+    }
+
+    private string RegistryPath => Path.Combine(appPaths.ConfigDirectory, "vaults.json");
+
+    private async Task<List<VaultRegistryEntry>> LoadRegistryAsync(CancellationToken ct)
+    {
+        if (File.Exists(RegistryPath))
+        {
+            var json = await File.ReadAllTextAsync(RegistryPath, ct).ConfigureAwait(false);
+            var parsed = JsonSerializer.Deserialize<List<VaultRegistryEntry>>(json, JsonOptions);
+            if (parsed is { Count: > 0 })
+            {
+                return parsed;
+            }
+        }
+
+        // Seed default vault entry if none exists yet.
+        var now = DateTimeOffset.UtcNow.ToString("O");
+        var initial = new List<VaultRegistryEntry>
+        {
+            new(DefaultVaultId, "Default Vault", "VND", 0, now, now)
+        };
+        await SaveRegistryAsync(initial, ct).ConfigureAwait(false);
+        return initial;
+    }
+
+    private async Task SaveRegistryAsync(List<VaultRegistryEntry> entries, CancellationToken ct)
+    {
+        Directory.CreateDirectory(appPaths.ConfigDirectory);
+        var temp = RegistryPath + ".tmp";
+        var json = JsonSerializer.Serialize(entries, JsonOptions);
+        await File.WriteAllTextAsync(temp, json, ct).ConfigureAwait(false);
+        File.Move(temp, RegistryPath, overwrite: true);
+    }
+
+    private sealed record VaultRegistryEntry(
+        string Id,
+        string Name,
+        string BaseCurrency,
+        int BaseCurrencyExponent,
+        string CreatedAtUtc,
+        string UpdatedAtUtc);
+}

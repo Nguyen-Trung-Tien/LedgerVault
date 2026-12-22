@@ -29,6 +29,7 @@
   <data name="Nav.Assets" xml:space="preserve"><value>Tài sản &amp; Net Worth</value></data>
   <data name="Nav.Import" xml:space="preserve"><value>Nhập sao kê</value></data>
   <data name="Nav.Receipts" xml:space="preserve"><value>Kho hóa đơn</value></data>
+  <data name="Nav.Lock" xml:space="preserve"><value>Khóa Vault</value></data>
   <data name="Nav.Logs" xml:space="preserve"><value>Nhật ký &amp; Chẩn đoán</value></data>
   <data name="Nav.About" xml:space="preserve"><value>Giới thiệu &amp; Cập nhật</value></data>
   <data name="Nav.Settings" xml:space="preserve"><value>Cài đặt</value></data>
@@ -55,6 +56,32 @@
   <data name="Dialog.DirtyMessage" xml:space="preserve"><value>Bạn đang có thay đổi chưa lưu. Bạn có muốn bỏ qua thay đổi và tiếp tục?</value></data>
   <data name="Dialog.Discard" xml:space="preserve"><value>Bỏ thay đổi</value></data>
   <data name="Dialog.KeepEditing" xml:space="preserve"><value>Tiếp tục sửa</value></data>
+
+  <data name="Lock.Title" xml:space="preserve"><value>Mở khóa Vault</value></data>
+  <data name="Lock.Subtitle" xml:space="preserve"><value>Không gian tài chính cục bộ mã hóa AES-256.</value></data>
+  <data name="Lock.ActiveVault" xml:space="preserve"><value>VAULT ĐANG CHỌN</value></data>
+  <data name="Lock.PinLabel" xml:space="preserve"><value>MÃ PIN 6 SỐ</value></data>
+  <data name="Lock.UnlockButton" xml:space="preserve"><value>Mở khóa</value></data>
+  <data name="Lock.WindowsHello" xml:space="preserve"><value>Windows Hello</value></data>
+  <data name="Lock.SetPin" xml:space="preserve"><value>Đặt / Đổi PIN</value></data>
+  <data name="Lock.CurrentPin" xml:space="preserve"><value>Mã PIN hiện tại</value></data>
+  <data name="Lock.NewPin" xml:space="preserve"><value>Mã PIN mới (6 số)</value></data>
+  <data name="Lock.PinSaved" xml:space="preserve"><value>Đã cập nhật mã PIN thành công.</value></data>
+  <data name="Lock.RecoveryHeader" xml:space="preserve"><value>Mở bằng Recovery Key</value></data>
+  <data name="Lock.RecoveryPlaceholder" xml:space="preserve"><value>XXXXXXX-XXXXXXX-...</value></data>
+  <data name="Lock.RecoverySubmit" xml:space="preserve"><value>Xác minh &amp; Mở khóa</value></data>
+
+  <data name="Vault.CreateTitle" xml:space="preserve"><value>Tạo Vault mới</value></data>
+  <data name="Vault.NameHeader" xml:space="preserve"><value>Tên Vault</value></data>
+  <data name="Vault.NamePlaceholder" xml:space="preserve"><value>Cá nhân, Gia đình, Kinh doanh...</value></data>
+  <data name="Vault.CurrencyHeader" xml:space="preserve"><value>Tiền tệ gốc</value></data>
+  <data name="Vault.InitialPinHeader" xml:space="preserve"><value>Mã PIN 6 số (tùy chọn)</value></data>
+  <data name="Vault.RecoveryModalTitle" xml:space="preserve"><value>Lưu Recovery Key của bạn</value></data>
+  <data name="Vault.RecoveryOnceNotice" xml:space="preserve"><value>Recovery Key chỉ hiển thị một lần duy nhất. Bạn cần khóa này để khôi phục Vault khi cài lại Windows hoặc đổi máy.</value></data>
+  <data name="Vault.CopyRecoveryKey" xml:space="preserve"><value>Sao chép Recovery Key</value></data>
+  <data name="Vault.SavedRecoveryConfirm" xml:space="preserve"><value>Tôi đã lưu Recovery Key ở nơi an toàn ngoài máy tính này.</value></data>
+  <data name="Vault.DeleteTitle" xml:space="preserve"><value>Xóa Vault</value></data>
+  <data name="Vault.DeleteMessage" xml:space="preserve"><value>Xóa vĩnh viễn Vault này và toàn bộ dữ liệu mã hóa cục bộ?</value></data>
 
   <data name="Error.IO.FileNotFound" xml:space="preserve"><value>Không tìm thấy tệp được yêu cầu.</value></data>
   <data name="Error.IO.FileLocked" xml:space="preserve"><value>Tệp đang được ứng dụng khác mở. Vui lòng đóng tệp và thử lại.</value></data>

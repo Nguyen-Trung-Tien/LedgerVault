@@ -38,6 +38,7 @@ public sealed partial class MainWindow : Window
         ("assets", "Nav.Assets", "Assets & Net Worth", "\uE825"),
         ("import", "Nav.Import", "Statement Import", "\uE8B5"),
         ("receipts", "Nav.Receipts", "Receipt Vault", "\uE7C3"),
+        ("lock", "Nav.Lock", "Vault Lock", "\uE72E"),
         ("logs", "Nav.Logs", "Logs & Diagnostics", "\uE9F9"),
         ("about", "Nav.About", "About & Updates", "\uE946"),
         ("settings", "Nav.Settings", "Settings", "\uE713")
@@ -229,6 +230,9 @@ public sealed partial class MainWindow : Window
             case "dashboard":
                 ContentFrame.Navigate(typeof(DashboardPage));
                 break;
+            case "lock":
+                ContentFrame.Navigate(typeof(AppLockPage));
+                break;
             case "logs":
                 ContentFrame.Navigate(typeof(LogsDiagnosticsPage));
                 break;
@@ -252,6 +256,15 @@ public sealed partial class MainWindow : Window
     {
         args.Handled = true;
         await ShowCommandPaletteAsync();
+    }
+
+    private async void OnLockShortcut(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        var vaultService = App.Services.GetRequiredService<IVaultService>();
+        var lockService = App.Services.GetRequiredService<IAppLockService>();
+        await lockService.LockAsync(vaultService.ActiveVaultId);
+        NavigateTo("lock");
     }
 
     private void OnPrivacyMaskShortcut(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)

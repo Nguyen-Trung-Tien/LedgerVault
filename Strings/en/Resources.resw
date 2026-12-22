@@ -29,6 +29,7 @@
   <data name="Nav.Assets" xml:space="preserve"><value>Assets &amp; Net Worth</value></data>
   <data name="Nav.Import" xml:space="preserve"><value>Statement Import</value></data>
   <data name="Nav.Receipts" xml:space="preserve"><value>Receipt Vault</value></data>
+  <data name="Nav.Lock" xml:space="preserve"><value>Vault Lock</value></data>
   <data name="Nav.Logs" xml:space="preserve"><value>Logs &amp; Diagnostics</value></data>
   <data name="Nav.About" xml:space="preserve"><value>About &amp; Updates</value></data>
   <data name="Nav.Settings" xml:space="preserve"><value>Settings</value></data>
@@ -55,6 +56,32 @@
   <data name="Dialog.DirtyMessage" xml:space="preserve"><value>You have unsaved changes. Discard them and continue?</value></data>
   <data name="Dialog.Discard" xml:space="preserve"><value>Discard</value></data>
   <data name="Dialog.KeepEditing" xml:space="preserve"><value>Keep Editing</value></data>
+
+  <data name="Lock.Title" xml:space="preserve"><value>Unlock Vault</value></data>
+  <data name="Lock.Subtitle" xml:space="preserve"><value>Local-first AES-256 encrypted workspace.</value></data>
+  <data name="Lock.ActiveVault" xml:space="preserve"><value>ACTIVE VAULT</value></data>
+  <data name="Lock.PinLabel" xml:space="preserve"><value>6-DIGIT PIN</value></data>
+  <data name="Lock.UnlockButton" xml:space="preserve"><value>Unlock</value></data>
+  <data name="Lock.WindowsHello" xml:space="preserve"><value>Windows Hello</value></data>
+  <data name="Lock.SetPin" xml:space="preserve"><value>Set / Change PIN</value></data>
+  <data name="Lock.CurrentPin" xml:space="preserve"><value>Current PIN</value></data>
+  <data name="Lock.NewPin" xml:space="preserve"><value>New 6-digit PIN</value></data>
+  <data name="Lock.PinSaved" xml:space="preserve"><value>PIN updated successfully.</value></data>
+  <data name="Lock.RecoveryHeader" xml:space="preserve"><value>Unlock with Recovery Key</value></data>
+  <data name="Lock.RecoveryPlaceholder" xml:space="preserve"><value>XXXXXXX-XXXXXXX-...</value></data>
+  <data name="Lock.RecoverySubmit" xml:space="preserve"><value>Verify &amp; Unlock</value></data>
+
+  <data name="Vault.CreateTitle" xml:space="preserve"><value>Create New Vault</value></data>
+  <data name="Vault.NameHeader" xml:space="preserve"><value>Vault Name</value></data>
+  <data name="Vault.NamePlaceholder" xml:space="preserve"><value>Personal, Family, Business...</value></data>
+  <data name="Vault.CurrencyHeader" xml:space="preserve"><value>Base Currency</value></data>
+  <data name="Vault.InitialPinHeader" xml:space="preserve"><value>Optional 6-digit PIN</value></data>
+  <data name="Vault.RecoveryModalTitle" xml:space="preserve"><value>Save Your Recovery Key</value></data>
+  <data name="Vault.RecoveryOnceNotice" xml:space="preserve"><value>This Recovery Key is displayed only once. You will need it to recover your Vault if Windows is reinstalled or you switch PCs.</value></data>
+  <data name="Vault.CopyRecoveryKey" xml:space="preserve"><value>Copy Recovery Key</value></data>
+  <data name="Vault.SavedRecoveryConfirm" xml:space="preserve"><value>I have saved this Recovery Key in a safe place outside this computer.</value></data>
+  <data name="Vault.DeleteTitle" xml:space="preserve"><value>Delete Vault</value></data>
+  <data name="Vault.DeleteMessage" xml:space="preserve"><value>Permanently delete this vault and all local encrypted data?</value></data>
 
   <data name="Error.IO.FileNotFound" xml:space="preserve"><value>The requested file could not be found.</value></data>
   <data name="Error.IO.FileLocked" xml:space="preserve"><value>The file is locked by another application. Close it and retry.</value></data>

@@ -1,0 +1,326 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using LedgerVault.App.WinUI.Services;
+using LedgerVault.Application.Common;
+using LedgerVault.Application.Interfaces;
+
+namespace LedgerVault.App.WinUI.ViewModels;
+
+public sealed partial class AppLockViewModel : ObservableObject, IDisposable
+{
+    private readonly IVaultService _vaultService;
+    private readonly IAppLockService _appLockService;
+    private readonly LocalizationService _loc;
+    private readonly ICorrelationContext _correlation;
+    private CancellationTokenSource? _cts;
+    private PeriodicTimer? _lockoutTimer;
+
+    public ObservableCollection<VaultSummary> Vaults { get; } = [];
+
+    [ObservableProperty] public partial VaultSummary? SelectedVault { get; set; }
+    [ObservableProperty] public partial string PinInput { get; set; } = string.Empty;
+    [ObservableProperty] public partial string RecoveryKeyInput { get; set; } = string.Empty;
+    [ObservableProperty] public partial bool IsLoading { get; set; }
+    [ObservableProperty] public partial bool IsBusy { get; set; }
+    [ObservableProperty] public partial bool HasPinConfigured { get; set; }
+    [ObservableProperty] public partial bool IsLockedOut { get; set; }
+    [ObservableProperty] public partial int RemainingLockoutSeconds { get; set; }
+    [ObservableProperty] public partial bool HasError { get; set; }
+    [ObservableProperty] public partial string ErrorMessage { get; set; } = string.Empty;
+    [ObservableProperty] public partial string ErrorCode { get; set; } = string.Empty;
+    [ObservableProperty] public partial string CorrelationId { get; set; } = string.Empty;
+    [ObservableProperty] public partial string StatusMessage { get; set; } = string.Empty;
+    [ObservableProperty] public partial bool HasStatusMessage { get; set; }
+
+    public event EventHandler? VaultUnlocked;
+
+    public AppLockViewModel(
+        IVaultService vaultService,
+        IAppLockService appLockService,
+        LocalizationService loc,
+        ICorrelationContext correlation)
+    {
+        _vaultService = vaultService;
+        _appLockService = appLockService;
+        _loc = loc;
+        _correlation = correlation;
+    }
+
+    [RelayCommand]
+    public async Task LoadAsync()
+    {
+        CancelPending();
+        _cts = new CancellationTokenSource();
+        var ct = _cts.Token;
+
+        IsLoading = true;
+        ClearError();
+        try
+        {
+            var listRes = await _vaultService.ListVaultsAsync(ct);
+            if (!listRes.IsSuccess || listRes.Value is null)
+            {
+                ShowError(listRes.Error ?? ErrorCatalog.Create(ErrorCodes.InternalUnexpected));
+                return;
+            }
+
+            Vaults.Clear();
+            foreach (var v in listRes.Value)
+            {
+                Vaults.Add(v);
+            }
+
+            SelectedVault = Vaults.FirstOrDefault(v => string.Equals(v.Id, _vaultService.ActiveVaultId, StringComparison.Ordinal))
+                ?? Vaults.FirstOrDefault();
+
+            if (SelectedVault is not null)
+            {
+                await RefreshLockStateAsync(SelectedVault.Id, ct);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Cancelled cleanly on navigation away.
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    partial void OnSelectedVaultChanged(VaultSummary? value)
+    {
+        if (value is not null)
+        {
+            _ = RefreshLockStateAsync(value.Id, CancellationToken.None);
+        }
+    }
+
+    public async Task RefreshLockStateAsync(string vaultId, CancellationToken ct)
+    {
+        var state = await _appLockService.GetStateAsync(vaultId, ct);
+        HasPinConfigured = state.HasPinConfigured;
+        RemainingLockoutSeconds = state.RemainingLockoutSeconds;
+        IsLockedOut = state.RemainingLockoutSeconds > 0;
+        if (IsLockedOut)
+        {
+            StartLockoutCountdown();
+        }
+    }
+
+    [RelayCommand]
+    public async Task UnlockWithPinAsync()
+    {
+        if (SelectedVault is null || IsBusy || IsLockedOut)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        ClearError();
+        try
+        {
+            if (!HasPinConfigured)
+            {
+                // No PIN configured yet for this vault — allow entering directly.
+                VaultUnlocked?.Invoke(this, EventArgs.Empty);
+                return;
+            }
+
+            var res = await _appLockService.VerifyPinAndUnlockAsync(SelectedVault.Id, PinInput);
+            if (!res.IsSuccess)
+            {
+                PinInput = string.Empty;
+                ShowError(res.Error ?? ErrorCatalog.Create(ErrorCodes.CryptoInvalidPin));
+                await RefreshLockStateAsync(SelectedVault.Id, CancellationToken.None);
+                return;
+            }
+
+            PinInput = string.Empty;
+            VaultUnlocked?.Invoke(this, EventArgs.Empty);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    public async Task UnlockWithWindowsHelloAsync()
+    {
+        if (SelectedVault is null || IsBusy)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        ClearError();
+        try
+        {
+            var res = await _appLockService.TryUnlockWithWindowsHelloAsync(SelectedVault.Id);
+            if (!res.IsSuccess)
+            {
+                ShowError(res.Error ?? ErrorCatalog.Create(ErrorCodes.OsPermHelloUnavailable));
+                return;
+            }
+
+            VaultUnlocked?.Invoke(this, EventArgs.Empty);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    public async Task UnlockWithRecoveryKeyAsync()
+    {
+        if (SelectedVault is null || IsBusy)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        ClearError();
+        try
+        {
+            var res = await _appLockService.UnlockWithRecoveryKeyAsync(SelectedVault.Id, RecoveryKeyInput);
+            if (!res.IsSuccess)
+            {
+                ShowError(res.Error ?? ErrorCatalog.Create(ErrorCodes.CryptoInvalidRecoveryKey));
+                return;
+            }
+
+            RecoveryKeyInput = string.Empty;
+            IsLockedOut = false;
+            RemainingLockoutSeconds = 0;
+            VaultUnlocked?.Invoke(this, EventArgs.Empty);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    public async Task<Result<CreateVaultResult>> CreateVaultAsync(string name, string currency, string? initialPin)
+    {
+        ClearError();
+        var res = await _vaultService.CreateVaultAsync(new CreateVaultRequest(name, currency, initialPin));
+        if (!res.IsSuccess)
+        {
+            ShowError(res.Error ?? ErrorCatalog.Create(ErrorCodes.InternalUnexpected));
+            return res;
+        }
+
+        await LoadAsync();
+        if (res.Value is not null)
+        {
+            SelectedVault = Vaults.FirstOrDefault(v => v.Id == res.Value.Vault.Id);
+            _ = await _vaultService.SwitchVaultAsync(res.Value.Vault.Id);
+        }
+
+        return res;
+    }
+
+    public async Task<Result<Unit>> SetOrChangePinAsync(string newPin, string? currentPin)
+    {
+        if (SelectedVault is null)
+        {
+            return ErrorCatalog.Fail<Unit>(ErrorCodes.ValidationRequired);
+        }
+
+        ClearError();
+        var res = await _appLockService.SetPinAsync(SelectedVault.Id, newPin, currentPin);
+        if (!res.IsSuccess)
+        {
+            ShowError(res.Error ?? ErrorCatalog.Create(ErrorCodes.CryptoInvalidPin));
+            return res;
+        }
+
+        HasPinConfigured = true;
+        StatusMessage = _loc.GetString("Lock.PinSaved", "PIN updated successfully.");
+        HasStatusMessage = true;
+        return res;
+    }
+
+    public async Task<Result<Unit>> DeleteSelectedVaultAsync()
+    {
+        if (SelectedVault is null)
+        {
+            return ErrorCatalog.Fail<Unit>(ErrorCodes.ValidationRequired);
+        }
+
+        ClearError();
+        var res = await _vaultService.DeleteVaultAsync(SelectedVault.Id);
+        if (!res.IsSuccess)
+        {
+            ShowError(res.Error ?? ErrorCatalog.Create(ErrorCodes.InternalUnexpected));
+            return res;
+        }
+
+        await LoadAsync();
+        return res;
+    }
+
+    private void StartLockoutCountdown()
+    {
+        _lockoutTimer?.Dispose();
+        _lockoutTimer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+        _ = RunCountdownAsync(_lockoutTimer);
+    }
+
+    private async Task RunCountdownAsync(PeriodicTimer timer)
+    {
+        try
+        {
+            while (await timer.WaitForNextTickAsync())
+            {
+                if (RemainingLockoutSeconds <= 1)
+                {
+                    RemainingLockoutSeconds = 0;
+                    IsLockedOut = false;
+                    ClearError();
+                    break;
+                }
+
+                RemainingLockoutSeconds--;
+            }
+        }
+        catch (ObjectDisposedException)
+        {
+            // Disposed cleanly on teardown.
+        }
+    }
+
+    private void ShowError(AppError error)
+    {
+        ErrorCode = error.Code;
+        ErrorMessage = _loc.GetErrorMessage(error);
+        CorrelationId = _correlation.CorrelationId;
+        HasError = true;
+    }
+
+    private void ClearError()
+    {
+        HasError = false;
+        ErrorCode = string.Empty;
+        ErrorMessage = string.Empty;
+        HasStatusMessage = false;
+        StatusMessage = string.Empty;
+    }
+
+    private void CancelPending()
+    {
+        _cts?.Cancel();
+        _cts?.Dispose();
+        _cts = null;
+    }
+
+    public void Dispose()
+    {
+        CancelPending();
+        _lockoutTimer?.Dispose();
+        _lockoutTimer = null;
+    }
+}

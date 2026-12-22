@@ -1,0 +1,143 @@
+<Page
+    x:Class="LedgerVault.App.WinUI.Views.AppLockPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ui="using:LedgerVault.App.WinUI.Controls.UI"
+    Background="{ThemeResource Brush.Canvas}">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <Grid Padding="24" MinHeight="560">
+            <Border Style="{StaticResource ObsidianCardStyle}"
+                    MaxWidth="460"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Padding="28">
+                <StackPanel Spacing="16">
+                    <!-- Shield Header -->
+                    <StackPanel Spacing="8" HorizontalAlignment="Center">
+                        <Border Width="52"
+                                Height="52"
+                                CornerRadius="{StaticResource Radius.MD}"
+                                Background="{ThemeResource Brush.Badge.BrassBg}"
+                                HorizontalAlignment="Center">
+                            <FontIcon Glyph="&#xE72E;"
+                                      FontSize="24"
+                                      Foreground="{ThemeResource Brush.Accent.Signature}"
+                                      HorizontalAlignment="Center"
+                                      VerticalAlignment="Center" />
+                        </Border>
+                        <TextBlock x:Name="TitleText"
+                                   Style="{StaticResource PageTitleTextStyle}"
+                                   TextAlignment="Center" />
+                        <TextBlock x:Name="SubtitleText"
+                                   FontSize="12.5"
+                                   Foreground="{ThemeResource Brush.Text.Secondary}"
+                                   TextAlignment="Center"
+                                   TextWrapping="Wrap" />
+                    </StackPanel>
+
+                    <!-- Vault Selector + Manage Actions -->
+                    <StackPanel Spacing="6">
+                        <TextBlock x:Name="VaultLabel" Style="{StaticResource MicroLabelTextStyle}" />
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <ComboBox Grid.Column="0"
+                                      HorizontalAlignment="Stretch"
+                                      ItemsSource="{x:Bind ViewModel.Vaults}"
+                                      SelectedItem="{x:Bind ViewModel.SelectedVault, Mode=TwoWay}"
+                                      DisplayMemberPath="Name" />
+                            <Button Grid.Column="1"
+                                    Style="{StaticResource LedgerButtonStyle}"
+                                    AutomationProperties.Name="Create Vault"
+                                    Click="OnCreateVaultClick">
+                                <FontIcon Glyph="&#xE710;" FontSize="13" />
+                            </Button>
+                            <Button Grid.Column="2"
+                                    Style="{StaticResource LedgerButtonStyle}"
+                                    AutomationProperties.Name="Delete Vault"
+                                    Click="OnDeleteVaultClick">
+                                <FontIcon Glyph="&#xE74D;" FontSize="13" />
+                            </Button>
+                        </Grid>
+                    </StackPanel>
+
+                    <!-- Error / Lockout InfoBar -->
+                    <InfoBar IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
+                             Severity="Error"
+                             IsClosable="False"
+                             Title="{x:Bind ViewModel.ErrorCode, Mode=OneWay}"
+                             Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" />
+
+                    <!-- Success Status InfoBar -->
+                    <InfoBar IsOpen="{x:Bind ViewModel.HasStatusMessage, Mode=OneWay}"
+                             Severity="Success"
+                             IsClosable="True"
+                             Message="{x:Bind ViewModel.StatusMessage, Mode=OneWay}" />
+
+                    <!-- PIN Unlock Input -->
+                    <StackPanel Spacing="6">
+                        <TextBlock x:Name="PinLabel" Style="{StaticResource MicroLabelTextStyle}" />
+                        <PasswordBox x:Name="PinBox"
+                                     MaxLength="6"
+                                     IsEnabled="{x:Bind ViewModel.IsLockedOut, Mode=OneWay, Converter={StaticResource InverseBoolConverter}}"
+                                     PasswordChanged="OnPinChanged"
+                                     KeyDown="OnPinKeyDown" />
+                    </StackPanel>
+
+                    <!-- Primary Unlock Button (Anti-layout-shift) -->
+                    <ui:LoadingButton x:Name="UnlockButton"
+                                      Variant="Primary"
+                                      Glyph="&#xE785;"
+                                      IsLoading="{x:Bind ViewModel.IsBusy, Mode=OneWay}"
+                                      Click="OnUnlockPinClick" />
+
+                    <!-- Windows Hello + Configure PIN + Recovery Key -->
+                    <Grid ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Button x:Name="HelloButton"
+                                Grid.Column="0"
+                                Style="{StaticResource LedgerButtonStyle}"
+                                HorizontalAlignment="Stretch"
+                                Click="OnWindowsHelloClick">
+                            <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
+                                <FontIcon Glyph="&#xE928;" FontSize="13" />
+                                <TextBlock x:Name="HelloLabel" />
+                            </StackPanel>
+                        </Button>
+                        <Button x:Name="SetPinButton"
+                                Grid.Column="1"
+                                Style="{StaticResource LedgerButtonStyle}"
+                                HorizontalAlignment="Stretch"
+                                Click="OnSetPinClick">
+                            <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
+                                <FontIcon Glyph="&#xE8D7;" FontSize="13" />
+                                <TextBlock x:Name="SetPinLabel" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+
+                    <!-- Recovery Key Unlock Expander -->
+                    <Expander x:Name="RecoveryExpander" HorizontalAlignment="Stretch">
+                        <StackPanel Spacing="8" Padding="0,8,0,0">
+                            <TextBox x:Name="RecoveryKeyBox"
+                                     Style="{StaticResource LedgerTextBoxStyle}"
+                                     FontFamily="{StaticResource Font.Mono}"
+                                     Text="{x:Bind ViewModel.RecoveryKeyInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            <ui:LoadingButton x:Name="RecoveryUnlockButton"
+                                              Glyph="&#xE72E;"
+                                              IsLoading="{x:Bind ViewModel.IsBusy, Mode=OneWay}"
+                                              Click="OnRecoveryUnlockClick" />
+                        </StackPanel>
+                    </Expander>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </ScrollViewer>
+</Page>

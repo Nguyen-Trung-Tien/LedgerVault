@@ -7,6 +7,7 @@
     <Grid x:Name="RootGrid" Background="{ThemeResource Brush.Canvas}">
         <Grid.KeyboardAccelerators>
             <KeyboardAccelerator Key="K" Modifiers="Control" Invoked="OnCommandPaletteShortcut" />
+            <KeyboardAccelerator Key="L" Modifiers="Control" Invoked="OnLockShortcut" />
             <KeyboardAccelerator Key="M" Modifiers="Control,Shift" Invoked="OnPrivacyMaskShortcut" />
         </Grid.KeyboardAccelerators>
 
@@ -111,6 +112,9 @@
             </NavigationView.MenuItems>
 
             <NavigationView.FooterMenuItems>
+                <NavigationViewItem Content="Vault Lock" Tag="lock">
+                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE72E;" /></NavigationViewItem.Icon>
+                </NavigationViewItem>
                 <NavigationViewItem Content="Logs &amp; Diagnostics" Tag="logs">
                     <NavigationViewItem.Icon><FontIcon Glyph="&#xE9F9;" /></NavigationViewItem.Icon>
                 </NavigationViewItem>

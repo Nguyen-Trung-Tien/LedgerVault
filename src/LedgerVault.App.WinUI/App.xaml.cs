@@ -58,6 +58,7 @@ public partial class App : Microsoft.UI.Xaml.Application
         serviceCollection.AddSingleton<ThemeService>();
         serviceCollection.AddSingleton<MotionPreferences>();
         serviceCollection.AddSingleton<DialogService>();
+        serviceCollection.AddTransient<AppLockViewModel>();
         serviceCollection.AddSingleton<DashboardViewModel>();
         serviceCollection.AddSingleton<LogsDiagnosticsViewModel>();
 
