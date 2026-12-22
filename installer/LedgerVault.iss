@@ -43,10 +43,10 @@ CloseApplications=yes
 RestartApplications=yes
 CloseApplicationsFilter=LedgerVault.App.WinUI.exe
 
-; Modern Branded Wizard
+; Modern Branded Wizard (Multi-DPI assets prevent blur/distortion at 100%, 150%, 200% scaling)
 WizardStyle=modern
-WizardImageFile=assets\wizard-sidebar.bmp
-WizardSmallImageFile=assets\wizard-small.bmp
+WizardImageFile=assets\wizard-sidebar.bmp,assets\wizard-sidebar-150.bmp,assets\wizard-sidebar-200.bmp
+WizardSmallImageFile=assets\wizard-small.bmp,assets\wizard-small-150.bmp,assets\wizard-small-200.bmp
 WizardImageStretch=yes
 WizardSizePercent=100,100
 

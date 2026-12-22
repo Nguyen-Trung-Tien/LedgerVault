@@ -102,26 +102,126 @@ function Get-CroppedCleanLogo {
     return $out
 }
 
+function Resize-BitmapMipmap {
+    param(
+        [System.Drawing.Bitmap]$Source,
+        [int]$TargetWidth,
+        [int]$TargetHeight,
+        [switch]$SharpenSmall
+    )
+    $current = New-Object System.Drawing.Bitmap($Source)
+    $owned = $true
+    try {
+        # Progressive 2x halving avoids ringing/aliasing and dark edge halo when shrinking from 1669px to 16-64px
+        while (($current.Width / 2) -ge $TargetWidth -and ($current.Height / 2) -ge $TargetHeight) {
+            $nextW = [Math]::Max($TargetWidth, [int][Math]::Round($current.Width / 2.0))
+            $nextH = [Math]::Max($TargetHeight, [int][Math]::Round($current.Height / 2.0))
+            $step = New-Object System.Drawing.Bitmap($nextW, $nextH, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+            $gs = [System.Drawing.Graphics]::FromImage($step)
+            try {
+                $gs.Clear([System.Drawing.Color]::Transparent)
+                $gs.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
+                $gs.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+                $gs.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
+                $gs.CompositingQuality = [System.Drawing.Drawing2D.CompositingQuality]::HighQuality
+
+                $ia = New-Object System.Drawing.Imaging.ImageAttributes
+                $ia.SetWrapMode([System.Drawing.Drawing2D.WrapMode]::TileFlipXY)
+                $dst = New-Object System.Drawing.Rectangle(0, 0, $nextW, $nextH)
+                $gs.DrawImage($current, $dst, 0, 0, $current.Width, $current.Height, [System.Drawing.GraphicsUnit]::Pixel, $ia)
+                $ia.Dispose()
+            } finally {
+                $gs.Dispose()
+            }
+            if ($owned) { $current.Dispose() }
+            $current = $step
+            $owned = $true
+        }
+
+        $final = New-Object System.Drawing.Bitmap($TargetWidth, $TargetHeight, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+        $gf = [System.Drawing.Graphics]::FromImage($final)
+        try {
+            $gf.Clear([System.Drawing.Color]::Transparent)
+            $gf.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
+            $gf.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+            $gf.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
+            $gf.CompositingQuality = [System.Drawing.Drawing2D.CompositingQuality]::HighQuality
+
+            $ia = New-Object System.Drawing.Imaging.ImageAttributes
+            $ia.SetWrapMode([System.Drawing.Drawing2D.WrapMode]::TileFlipXY)
+            $dst = New-Object System.Drawing.Rectangle(0, 0, $TargetWidth, $TargetHeight)
+            $gf.DrawImage($current, $dst, 0, 0, $current.Width, $current.Height, [System.Drawing.GraphicsUnit]::Pixel, $ia)
+            $ia.Dispose()
+        } finally {
+            $gf.Dispose()
+        }
+
+        if ($SharpenSmall -and $TargetWidth -le 64) {
+            # Gentle 3x3 unsharp kernel (amount ~0.22) keeps metallic LV bevels crisp at 16-64px
+            $strength = if ($TargetWidth -le 24) { 0.28 } elseif ($TargetWidth -le 32) { 0.24 } else { 0.16 }
+            $sharpened = New-Object System.Drawing.Bitmap($TargetWidth, $TargetHeight, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+            for ($y = 0; $y -lt $TargetHeight; $y++) {
+                for ($x = 0; $x -lt $TargetWidth; $x++) {
+                    $c = $final.GetPixel($x, $y)
+                    if ($c.A -lt 8) {
+                        $sharpened.SetPixel($x, $y, $c)
+                        continue
+                    }
+                    $nR = 0.0; $nG = 0.0; $nB = 0.0; $cnt = 0
+                    foreach ($dy in -1, 0, 1) {
+                        foreach ($dx in -1, 0, 1) {
+                            if ($dx -eq 0 -and $dy -eq 0) { continue }
+                            $nx = $x + $dx; $ny = $y + $dy
+                            if ($nx -ge 0 -and $nx -lt $TargetWidth -and $ny -ge 0 -and $ny -lt $TargetHeight) {
+                                $nc = $final.GetPixel($nx, $ny)
+                                if ($nc.A -gt 32) {
+                                    $nR += $nc.R; $nG += $nc.G; $nB += $nc.B; $cnt++
+                                }
+                            }
+                        }
+                    }
+                    if ($cnt -gt 0) {
+                        $avgR = $nR / $cnt; $avgG = $nG / $cnt; $avgB = $nB / $cnt
+                        $r = [Math]::Max(0, [Math]::Min(255, [int][Math]::Round($c.R + ($c.R - $avgR) * $strength)))
+                        $g = [Math]::Max(0, [Math]::Min(255, [int][Math]::Round($c.G + ($c.G - $avgG) * $strength)))
+                        $b = [Math]::Max(0, [Math]::Min(255, [int][Math]::Round($c.B + ($c.B - $avgB) * $strength)))
+                        $sharpened.SetPixel($x, $y, [System.Drawing.Color]::FromArgb($c.A, $r, $g, $b))
+                    } else {
+                        $sharpened.SetPixel($x, $y, $c)
+                    }
+                }
+            }
+            $final.Dispose()
+            $final = $sharpened
+        }
+
+        return $final
+    } finally {
+        if ($owned -and $current) { $current.Dispose() }
+    }
+}
+
 function Resize-PngBitmap {
     param(
         [System.Drawing.Bitmap]$Logo,
         [int]$Size,
         [float]$PaddingRatio = 0.04
     )
+    $pad = [int][Math]::Round($Size * $PaddingRatio)
+    $drawSize = [Math]::Max(1, $Size - ($pad * 2))
+    $scaled = Resize-BitmapMipmap -Source $Logo -TargetWidth $drawSize -TargetHeight $drawSize -SharpenSmall
+
     $bmp = New-Object System.Drawing.Bitmap($Size, $Size, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
     $g = [System.Drawing.Graphics]::FromImage($bmp)
     try {
         $g.Clear([System.Drawing.Color]::Transparent)
-        $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::HighQuality
-        $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
-        $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
-        $g.CompositingQuality = [System.Drawing.Drawing2D.CompositingQuality]::HighQuality
-
-        $pad = [int][Math]::Round($Size * $PaddingRatio)
-        $drawSize = [Math]::Max(1, $Size - ($pad * 2))
-        $g.DrawImage($Logo, $pad, $pad, $drawSize, $drawSize)
+        $g.CompositingMode = [System.Drawing.Drawing2D.CompositingMode]::SourceOver
+        $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::NearestNeighbor
+        $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::Half
+        $g.DrawImage($scaled, $pad, $pad, $drawSize, $drawSize)
     } finally {
         $g.Dispose()
+        $scaled.Dispose()
     }
     return $bmp
 }
@@ -221,11 +321,16 @@ function Save-WizardSidebarBmp {
         $g.DrawLine($edgePen, $Width - 1, 0, $Width - 1, $Height)
         $edgePen.Dispose()
 
-        # Crisp centered logo in upper section
+        # Crisp centered logo in upper section (progressive mipmap downsampling)
         $logoSize = [int][Math]::Round($Width * 0.56)
         $logoX = [int](($Width - $logoSize) / 2)
         $logoY = [int][Math]::Round($Height * 0.21)
-        $g.DrawImage($Logo, $logoX, $logoY, $logoSize, $logoSize)
+        $logoScaled = Resize-BitmapMipmap -Source $Logo -TargetWidth $logoSize -TargetHeight $logoSize
+        try {
+            $g.DrawImage($logoScaled, $logoX, $logoY, $logoSize, $logoSize)
+        } finally {
+            $logoScaled.Dispose()
+        }
 
         # Minimalist brand title
         $scale = [float]($Width / 164.0)
@@ -292,7 +397,12 @@ function Save-WizardSmallBmp {
         $logoSize = [int][Math]::Round([Math]::Min($Width, $Height) * 0.80)
         $x = [int](($Width - $logoSize) / 2)
         $y = [int](($Height - $logoSize) / 2)
-        $g.DrawImage($Logo, $x, $y, $logoSize, $logoSize)
+        $logoScaled = Resize-BitmapMipmap -Source $Logo -TargetWidth $logoSize -TargetHeight $logoSize -SharpenSmall
+        try {
+            $g.DrawImage($logoScaled, $x, $y, $logoSize, $logoSize)
+        } finally {
+            $logoScaled.Dispose()
+        }
 
         $bmp.Save($OutputPath, [System.Drawing.Imaging.ImageFormat]::Bmp)
     } finally {
@@ -316,14 +426,17 @@ try {
     Save-MultiResIco -Logo $cleanLogo -Sizes @(16, 24, 32, 48, 64, 128, 256) -OutputPath $icoPath
     Copy-Item -Force -Path $icoPath -Destination (Join-Path $installerAssetsDir "setup-icon.ico")
 
-    Write-Host "[3/4] Generating WinUI 3 PNG assets..." -ForegroundColor Cyan
+    Write-Host "[3/4] Generating WinUI 3 PNG assets (HiDPI crisp mipmaps)..." -ForegroundColor Cyan
     $pngSpecs = @(
         @{ Name = "Square44x44Logo.png"; Size = 44; Pad = 0.04 },
         @{ Name = "Square150x150Logo.png"; Size = 150; Pad = 0.06 },
         @{ Name = "StoreLogo.png"; Size = 50; Pad = 0.04 },
         @{ Name = "LockScreenLogo.png"; Size = 24; Pad = 0.02 },
-        @{ Name = "logo-mark-64.png"; Size = 64; Pad = 0.02 },
-        @{ Name = "logo-mark-256.png"; Size = 256; Pad = 0.02 }
+        @{ Name = "logo-mark-40.png"; Size = 40; Pad = 0.0 },
+        @{ Name = "logo-mark-64.png"; Size = 64; Pad = 0.0 },
+        @{ Name = "logo-mark-128.png"; Size = 128; Pad = 0.0 },
+        @{ Name = "logo-mark-256.png"; Size = 256; Pad = 0.0 },
+        @{ Name = "logo-mark-512.png"; Size = 512; Pad = 0.0 }
     )
     foreach ($spec in $pngSpecs) {
         $bmp = Resize-PngBitmap -Logo $cleanLogo -Size $spec.Size -PaddingRatio $spec.Pad
@@ -334,11 +447,13 @@ try {
         }
     }
 
-    Write-Host "[4/4] Generating Inno Setup 24-bit BMP images..." -ForegroundColor Cyan
+    Write-Host "[4/4] Generating Inno Setup 24-bit BMP images (100%, 150%, 200%)..." -ForegroundColor Cyan
     Save-WizardSidebarBmp -Logo $cleanLogo -Width 164 -Height 314 -OutputPath (Join-Path $installerAssetsDir "wizard-sidebar.bmp")
     Save-WizardSidebarBmp -Logo $cleanLogo -Width 246 -Height 471 -OutputPath (Join-Path $installerAssetsDir "wizard-sidebar-150.bmp")
+    Save-WizardSidebarBmp -Logo $cleanLogo -Width 328 -Height 628 -OutputPath (Join-Path $installerAssetsDir "wizard-sidebar-200.bmp")
     Save-WizardSmallBmp -Logo $cleanLogo -Width 55 -Height 58 -OutputPath (Join-Path $installerAssetsDir "wizard-small.bmp")
     Save-WizardSmallBmp -Logo $cleanLogo -Width 83 -Height 88 -OutputPath (Join-Path $installerAssetsDir "wizard-small-150.bmp")
+    Save-WizardSmallBmp -Logo $cleanLogo -Width 110 -Height 116 -OutputPath (Join-Path $installerAssetsDir "wizard-small-200.bmp")
 
     Write-Host "[OK] Brand assets generated successfully." -ForegroundColor Green
 } finally {

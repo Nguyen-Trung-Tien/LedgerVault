@@ -28,11 +28,18 @@
                                 BorderBrush="{ThemeResource Brush.Border.Specular}"
                                 BorderThickness="1"
                                 Padding="2">
-                            <Image Source="ms-appx:///Assets/logo-mark-256.png"
-                                   Width="64"
+                            <Image Width="64"
                                    Height="64"
                                    Stretch="Uniform"
-                                   AutomationProperties.Name="LedgerVault Logo" />
+                                   UseLayoutRounding="True"
+                                   AutomationProperties.Name="LedgerVault Logo">
+                                <Image.Source>
+                                    <BitmapImage UriSource="ms-appx:///Assets/logo-mark-512.png"
+                                                 DecodePixelType="Logical"
+                                                 DecodePixelWidth="64"
+                                                 DecodePixelHeight="64" />
+                                </Image.Source>
+                            </Image>
                         </Border>
                     </Grid>
 

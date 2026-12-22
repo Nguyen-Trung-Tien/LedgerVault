@@ -30,12 +30,19 @@
             </Grid.ColumnDefinitions>
 
             <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                <Image Source="ms-appx:///Assets/logo-mark-64.png"
-                       Width="20"
+                <Image Width="20"
                        Height="20"
                        Stretch="Uniform"
+                       UseLayoutRounding="True"
                        VerticalAlignment="Center"
-                       AutomationProperties.Name="LedgerVault Logo" />
+                       AutomationProperties.Name="LedgerVault Logo">
+                    <Image.Source>
+                        <BitmapImage UriSource="ms-appx:///Assets/logo-mark-512.png"
+                                     DecodePixelType="Logical"
+                                     DecodePixelWidth="20"
+                                     DecodePixelHeight="20" />
+                    </Image.Source>
+                </Image>
                 <TextBlock Text="LedgerVault"
                            FontSize="13"
                            FontWeight="SemiBold"

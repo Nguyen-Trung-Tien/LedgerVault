@@ -31,11 +31,18 @@
                                     BorderBrush="{ThemeResource Brush.Border.Specular}"
                                     BorderThickness="1"
                                     Padding="2">
-                                <Image Source="ms-appx:///Assets/logo-mark-256.png"
-                                       Width="72"
+                                <Image Width="72"
                                        Height="72"
                                        Stretch="Uniform"
-                                       AutomationProperties.Name="LedgerVault" />
+                                       UseLayoutRounding="True"
+                                       AutomationProperties.Name="LedgerVault">
+                                    <Image.Source>
+                                        <BitmapImage UriSource="ms-appx:///Assets/logo-mark-512.png"
+                                                     DecodePixelType="Logical"
+                                                     DecodePixelWidth="72"
+                                                     DecodePixelHeight="72" />
+                                    </Image.Source>
+                                </Image>
                             </Border>
                         </Grid>
                         <TextBlock x:Name="TitleText"
