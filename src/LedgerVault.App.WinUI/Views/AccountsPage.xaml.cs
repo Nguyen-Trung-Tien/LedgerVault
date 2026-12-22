@@ -1,10 +1,14 @@
+using System.Globalization;
 using LedgerVault.App.WinUI.Controls.Shared;
 using LedgerVault.App.WinUI.Services;
 using LedgerVault.App.WinUI.ViewModels;
+using LedgerVault.Application.Common;
+using LedgerVault.Application.Interfaces;
 using LedgerVault.Domain.Enums;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Navigation;
 
 namespace LedgerVault.App.WinUI.Views;
@@ -13,15 +17,21 @@ public sealed partial class AccountsPage : Page
 {
     public AccountsViewModel ViewModel { get; }
     private readonly LocalizationService _loc;
+    private readonly DialogService _dialogService;
+    private readonly ICorrelationContext _correlationContext;
 
     public AccountsPage()
     {
         ViewModel = App.Services.GetRequiredService<AccountsViewModel>();
         _loc = App.Services.GetRequiredService<LocalizationService>();
+        _dialogService = App.Services.GetRequiredService<DialogService>();
+        _correlationContext = App.Services.GetRequiredService<ICorrelationContext>();
         InitializeComponent();
 
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
+        _loc.LanguageChanged += OnLanguageChanged;
+        ViewModel.ErrorOccurred += OnViewModelErrorOccurred;
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
@@ -34,6 +44,8 @@ public sealed partial class AccountsPage : Page
     {
         Loaded -= OnLoaded;
         Unloaded -= OnUnloaded;
+        _loc.LanguageChanged -= OnLanguageChanged;
+        ViewModel.ErrorOccurred -= OnViewModelErrorOccurred;
     }
 
     protected override void OnNavigatedFrom(NavigationEventArgs e)
@@ -42,41 +54,94 @@ public sealed partial class AccountsPage : Page
         ViewModel.Dispose();
     }
 
+    private void OnLanguageChanged(object? sender, string language)
+    {
+        DispatcherQueue.TryEnqueue(ApplyLocalizedText);
+    }
+
+    private void OnViewModelErrorOccurred(object? sender, AppError error)
+    {
+        DispatcherQueue.TryEnqueue(() =>
+            ErrorStateView.SetError(error, _correlationContext.CorrelationId));
+    }
+
     private void ApplyLocalizedText()
     {
         PageTitleText.Text = _loc.GetString("Accounts.Title", "Accounts & Wallets");
         PageSubtitleText.Text = _loc.GetString("Accounts.Subtitle", "Manage cash, bank accounts, savings, cards, and opening balances.");
-        AddAccountText.Text = _loc.GetString("Accounts.AddButton", "Add Account");
+        AddAccountText.Text = _loc.GetString("Accounts.AddButton", "Add Wallet");
         RefreshText.Text = _loc.GetString("Accounts.Refresh", "Refresh");
         TotalAssetsLabel.Text = _loc.GetString("Accounts.TotalAssets", "TOTAL ASSETS (VND)");
         TotalLiabilitiesLabel.Text = _loc.GetString("Accounts.TotalLiabilities", "TOTAL LIABILITIES (VND)");
         CountLabel.Text = _loc.GetString("Accounts.CountLabel", "ACCOUNTS LOADED");
-        EmptyText.Text = _loc.GetString("Accounts.Empty", "No accounts yet. Click 'Add Account' to create your first wallet or bank account.");
         ShowArchivedToggle.OffContent = _loc.GetString("Accounts.ActiveOnly", "Active only");
         ShowArchivedToggle.OnContent = _loc.GetString("Accounts.ShowArchived", "Show archived");
+        EmptyStateView.Title = _loc.GetString("Accounts.EmptyTitle", "No accounts or wallets yet");
+        EmptyStateView.Description = _loc.GetString("Accounts.Empty", "Create your first cash wallet, bank account, credit card, or savings account to start tracking real balances.");
+        EmptyStateView.ActionText = _loc.GetString("Accounts.AddButton", "Add Wallet");
+    }
+
+    private async void OnCreateAccountShortcut(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        await ShowCreateAccountDialogAsync();
+    }
+
+    private async void OnRefreshShortcut(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        await ViewModel.LoadAsync();
     }
 
     private async void OnCreateAccountClick(object sender, RoutedEventArgs e)
     {
+        await ShowCreateAccountDialogAsync();
+    }
+
+    private async Task ShowCreateAccountDialogAsync()
+    {
+        var typeOptions = new List<AccountOption<AccountType>>
+        {
+            new(AccountType.Asset, ViewModel.GetTypeLabel(AccountType.Asset)),
+            new(AccountType.Liability, ViewModel.GetTypeLabel(AccountType.Liability))
+        };
+
+        var subTypeOptions = new List<AccountOption<AccountSubType>>
+        {
+            new(AccountSubType.Cash, ViewModel.GetSubTypeLabel(AccountSubType.Cash)),
+            new(AccountSubType.Bank, ViewModel.GetSubTypeLabel(AccountSubType.Bank)),
+            new(AccountSubType.CreditCard, ViewModel.GetSubTypeLabel(AccountSubType.CreditCard)),
+            new(AccountSubType.Savings, ViewModel.GetSubTypeLabel(AccountSubType.Savings)),
+            new(AccountSubType.Investment, ViewModel.GetSubTypeLabel(AccountSubType.Investment)),
+            new(AccountSubType.Gold, ViewModel.GetSubTypeLabel(AccountSubType.Gold)),
+            new(AccountSubType.Loan, ViewModel.GetSubTypeLabel(AccountSubType.Loan))
+        };
+
         var nameBox = new TextBox
         {
-            Header = _loc.GetString("Accounts.NameHeader", "Account Name"),
+            Header = _loc.GetString("Accounts.NameHeader", "Account / Wallet Name"),
             PlaceholderText = _loc.GetString("Accounts.NamePlaceholder", "Cash Wallet, Vietcombank, Visa...")
         };
-        var typeCombo = new ComboBox
-        {
-            Header = _loc.GetString("Accounts.TypeHeader", "Account Type"),
-            ItemsSource = new[] { AccountType.Asset, AccountType.Liability },
-            SelectedIndex = 0,
-            HorizontalAlignment = HorizontalAlignment.Stretch
-        };
+        ApplyStyleIfExists(nameBox, "LedgerTextBoxStyle");
+
         var subTypeCombo = new ComboBox
         {
             Header = _loc.GetString("Accounts.SubTypeHeader", "Sub-Type"),
-            ItemsSource = Enum.GetValues<AccountSubType>(),
-            SelectedItem = AccountSubType.Cash,
+            ItemsSource = subTypeOptions,
+            SelectedIndex = 0,
             HorizontalAlignment = HorizontalAlignment.Stretch
         };
+        ApplyStyleIfExists(subTypeCombo, "LedgerComboBoxStyle");
+
+        var typeCombo = new ComboBox
+        {
+            Header = _loc.GetString("Accounts.TypeHeader", "Account Type"),
+            ItemsSource = typeOptions,
+            SelectedIndex = 0,
+            HorizontalAlignment = HorizontalAlignment.Stretch
+        };
+        ApplyStyleIfExists(typeCombo, "LedgerComboBoxStyle");
+
         var currencyCombo = new ComboBox
         {
             Header = _loc.GetString("Accounts.CurrencyHeader", "Currency"),
@@ -84,53 +149,118 @@ public sealed partial class AccountsPage : Page
             SelectedIndex = 0,
             HorizontalAlignment = HorizontalAlignment.Stretch
         };
+        ApplyStyleIfExists(currencyCombo, "LedgerComboBoxStyle");
+
         var openingBox = new TextBox
         {
-            Header = _loc.GetString("Accounts.OpeningBalanceHeader", "Opening Balance (optional, minor units)"),
-            PlaceholderText = "0"
+            Header = _loc.GetString("Accounts.OpeningBalanceHeaderVnd", "Opening Balance (VND, whole units)"),
+            PlaceholderText = "0",
+            InputScope = new InputScope
+            {
+                Names = { new InputScopeName(InputScopeNameValue.Number) }
+            }
         };
+        ApplyStyleIfExists(openingBox, "LedgerTextBoxStyle");
+
         var liquidCheck = new CheckBox
         {
             Content = _loc.GetString("Accounts.IsLiquid", "Liquid (immediately spendable)"),
             IsChecked = true
         };
 
-        var panel = new StackPanel { Spacing = 10, MinWidth = 380 };
+        var inlineError = new InfoBar
+        {
+            Severity = InfoBarSeverity.Error,
+            IsClosable = false,
+            IsOpen = false
+        };
+
+        subTypeCombo.SelectionChanged += (_, _) =>
+        {
+            if (subTypeCombo.SelectedItem is AccountOption<AccountSubType> opt)
+            {
+                var isLiability = opt.Value is AccountSubType.CreditCard or AccountSubType.Loan;
+                typeCombo.SelectedIndex = isLiability ? 1 : 0;
+                liquidCheck.IsChecked = opt.Value is AccountSubType.Cash or AccountSubType.Bank;
+            }
+        };
+
+        currencyCombo.SelectionChanged += (_, _) =>
+        {
+            var isUsd = string.Equals(currencyCombo.SelectedItem as string, "USD", StringComparison.OrdinalIgnoreCase);
+            openingBox.Header = isUsd
+                ? _loc.GetString("Accounts.OpeningBalanceHeaderUsd", "Opening Balance (USD, e.g. 125.50)")
+                : _loc.GetString("Accounts.OpeningBalanceHeaderVnd", "Opening Balance (VND, whole units)");
+        };
+
+        var panel = new StackPanel { Spacing = 10, MinWidth = 400 };
+        panel.Children.Add(inlineError);
         panel.Children.Add(nameBox);
-        panel.Children.Add(typeCombo);
         panel.Children.Add(subTypeCombo);
+        panel.Children.Add(typeCombo);
         panel.Children.Add(currencyCombo);
         panel.Children.Add(openingBox);
         panel.Children.Add(liquidCheck);
 
         var dialog = new ContentDialog
         {
-            Title = _loc.GetString("Accounts.CreateTitle", "Create Account"),
+            Title = _loc.GetString("Accounts.CreateTitle", "Add New Wallet / Account"),
             Content = panel,
-            PrimaryButtonText = _loc.GetString("Common.Confirm", "Confirm"),
+            PrimaryButtonText = _loc.GetString("Accounts.SaveButton", "Save Account"),
             CloseButtonText = _loc.GetString("Common.Cancel", "Cancel"),
             DefaultButton = ContentDialogButton.Primary,
             XamlRoot = XamlRoot
         };
         DialogService.ApplyObsidianDialogStyle(dialog);
 
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+        dialog.PrimaryButtonClick += async (_, args) =>
         {
-            return;
-        }
+            inlineError.IsOpen = false;
+            var trimmedName = nameBox.Text?.Trim() ?? string.Empty;
+            if (string.IsNullOrEmpty(trimmedName))
+            {
+                args.Cancel = true;
+                inlineError.Message = _loc.GetString("Accounts.ValidationNameRequired", "Please enter an account or wallet name.");
+                inlineError.IsOpen = true;
+                return;
+            }
 
-        var currency = currencyCombo.SelectedItem as string ?? "VND";
-        var openingMinor = ParseOpeningBalanceMinor(openingBox.Text, currency);
-        var type = typeCombo.SelectedItem is AccountType t ? t : AccountType.Asset;
-        var subType = subTypeCombo.SelectedItem is AccountSubType s ? s : AccountSubType.Cash;
+            var currency = currencyCombo.SelectedItem as string ?? "VND";
+            if (!AccountsViewModel.TryParseOpeningBalanceMinor(openingBox.Text, currency, out var openingMinor))
+            {
+                args.Cancel = true;
+                inlineError.Message = _loc.GetString("Accounts.ValidationOpeningInvalid", "Invalid opening balance.");
+                inlineError.IsOpen = true;
+                return;
+            }
 
-        await ViewModel.CreateAccountAsync(
-            nameBox.Text,
-            type,
-            subType,
-            currency,
-            liquidCheck.IsChecked ?? false,
-            openingMinor);
+            var type = typeCombo.SelectedItem is AccountOption<AccountType> t ? t.Value : AccountType.Asset;
+            var subType = subTypeCombo.SelectedItem is AccountOption<AccountSubType> s ? s.Value : AccountSubType.Cash;
+            var deferral = args.GetDeferral();
+            try
+            {
+                var result = await ViewModel.CreateAccountAsync(
+                    trimmedName,
+                    type,
+                    subType,
+                    currency,
+                    liquidCheck.IsChecked ?? false,
+                    openingMinor);
+
+                if (!result.IsSuccess && result.Error is { } err)
+                {
+                    args.Cancel = true;
+                    inlineError.Message = _loc.GetErrorMessage(err);
+                    inlineError.IsOpen = true;
+                }
+            }
+            finally
+            {
+                deferral.Complete();
+            }
+        };
+
+        await dialog.ShowAsync();
     }
 
     private async void OnEditAccountClick(object sender, RoutedEventArgs e)
@@ -140,25 +270,48 @@ public sealed partial class AccountsPage : Page
             return;
         }
 
+        var subTypeOptions = new List<AccountOption<AccountSubType>>
+        {
+            new(AccountSubType.Cash, ViewModel.GetSubTypeLabel(AccountSubType.Cash)),
+            new(AccountSubType.Bank, ViewModel.GetSubTypeLabel(AccountSubType.Bank)),
+            new(AccountSubType.CreditCard, ViewModel.GetSubTypeLabel(AccountSubType.CreditCard)),
+            new(AccountSubType.Savings, ViewModel.GetSubTypeLabel(AccountSubType.Savings)),
+            new(AccountSubType.Investment, ViewModel.GetSubTypeLabel(AccountSubType.Investment)),
+            new(AccountSubType.Gold, ViewModel.GetSubTypeLabel(AccountSubType.Gold)),
+            new(AccountSubType.Loan, ViewModel.GetSubTypeLabel(AccountSubType.Loan))
+        };
+
         var nameBox = new TextBox
         {
-            Header = _loc.GetString("Accounts.NameHeader", "Account Name"),
+            Header = _loc.GetString("Accounts.NameHeader", "Account / Wallet Name"),
             Text = item.Name
         };
+        ApplyStyleIfExists(nameBox, "LedgerTextBoxStyle");
+
         var subTypeCombo = new ComboBox
         {
             Header = _loc.GetString("Accounts.SubTypeHeader", "Sub-Type"),
-            ItemsSource = Enum.GetValues<AccountSubType>(),
-            SelectedItem = item.SubType,
+            ItemsSource = subTypeOptions,
+            SelectedItem = subTypeOptions.FirstOrDefault(o => o.Value == item.SubType) ?? subTypeOptions[0],
             HorizontalAlignment = HorizontalAlignment.Stretch
         };
+        ApplyStyleIfExists(subTypeCombo, "LedgerComboBoxStyle");
+
         var liquidCheck = new CheckBox
         {
             Content = _loc.GetString("Accounts.IsLiquid", "Liquid (immediately spendable)"),
             IsChecked = item.IsLiquid
         };
 
-        var panel = new StackPanel { Spacing = 10, MinWidth = 360 };
+        var inlineError = new InfoBar
+        {
+            Severity = InfoBarSeverity.Error,
+            IsClosable = false,
+            IsOpen = false
+        };
+
+        var panel = new StackPanel { Spacing = 10, MinWidth = 380 };
+        panel.Children.Add(inlineError);
         panel.Children.Add(nameBox);
         panel.Children.Add(subTypeCombo);
         panel.Children.Add(liquidCheck);
@@ -167,20 +320,49 @@ public sealed partial class AccountsPage : Page
         {
             Title = _loc.GetString("Accounts.EditTitle", "Edit Account"),
             Content = panel,
-            PrimaryButtonText = _loc.GetString("Common.Confirm", "Confirm"),
+            PrimaryButtonText = _loc.GetString("Accounts.SaveButton", "Save Account"),
             CloseButtonText = _loc.GetString("Common.Cancel", "Cancel"),
             DefaultButton = ContentDialogButton.Primary,
             XamlRoot = XamlRoot
         };
         DialogService.ApplyObsidianDialogStyle(dialog);
 
-        if (await dialog.ShowAsync() != ContentDialogResult.Primary)
+        dialog.PrimaryButtonClick += async (_, args) =>
         {
-            return;
-        }
+            inlineError.IsOpen = false;
+            var trimmedName = nameBox.Text?.Trim() ?? string.Empty;
+            if (string.IsNullOrEmpty(trimmedName))
+            {
+                args.Cancel = true;
+                inlineError.Message = _loc.GetString("Accounts.ValidationNameRequired", "Please enter an account or wallet name.");
+                inlineError.IsOpen = true;
+                return;
+            }
 
-        var subType = subTypeCombo.SelectedItem is AccountSubType s ? s : item.SubType;
-        await ViewModel.UpdateAccountAsync(item, nameBox.Text, subType, liquidCheck.IsChecked ?? false);
+            var subType = subTypeCombo.SelectedItem is AccountOption<AccountSubType> s ? s.Value : item.SubType;
+            var deferral = args.GetDeferral();
+            try
+            {
+                var result = await ViewModel.UpdateAccountAsync(
+                    item,
+                    trimmedName,
+                    subType,
+                    liquidCheck.IsChecked ?? false);
+
+                if (!result.IsSuccess && result.Error is { } err)
+                {
+                    args.Cancel = true;
+                    inlineError.Message = _loc.GetErrorMessage(err);
+                    inlineError.IsOpen = true;
+                }
+            }
+            finally
+            {
+                deferral.Complete();
+            }
+        };
+
+        await dialog.ShowAsync();
     }
 
     private async void OnToggleArchiveClick(object sender, RoutedEventArgs e)
@@ -190,22 +372,38 @@ public sealed partial class AccountsPage : Page
             return;
         }
 
+        var isArchiving = !item.IsArchived;
+        var title = isArchiving
+            ? _loc.GetString("Accounts.ArchiveConfirmTitle", "Archive this account?")
+            : _loc.GetString("Accounts.RestoreConfirmTitle", "Restore this account?");
+        var messageFormat = isArchiving
+            ? _loc.GetString("Accounts.ArchiveConfirmMessage", "Account \"{0}\" will be hidden from the active list while keeping its ledger history intact.")
+            : _loc.GetString("Accounts.RestoreConfirmMessage", "Restore account \"{0}\" to the active list?");
+        var confirmText = isArchiving
+            ? _loc.GetString("Accounts.Archive", "Archive")
+            : _loc.GetString("Accounts.Unarchive", "Restore");
+
+        var confirmed = await _dialogService.ConfirmAsync(
+            XamlRoot,
+            title,
+            string.Format(CultureInfo.CurrentCulture, messageFormat, item.Name),
+            isArchiving ? DialogVariant.Danger : DialogVariant.Standard,
+            confirmText);
+
+        if (!confirmed)
+        {
+            return;
+        }
+
         await ViewModel.ToggleArchiveAsync(item);
     }
 
-    private static long ParseOpeningBalanceMinor(string? input, string currency)
+    private static void ApplyStyleIfExists(FrameworkElement element, string styleKey)
     {
-        if (string.IsNullOrWhiteSpace(input))
+        if (global::Microsoft.UI.Xaml.Application.Current.Resources.TryGetValue(styleKey, out var obj)
+            && obj is Style style)
         {
-            return 0;
+            element.Style = style;
         }
-
-        var digits = new string(input.Where(char.IsDigit).ToArray());
-        if (string.IsNullOrEmpty(digits))
-        {
-            return 0;
-        }
-
-        return long.TryParse(digits, out var value) ? Math.Max(0, value) : 0;
     }
 }

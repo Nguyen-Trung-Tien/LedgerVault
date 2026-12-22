@@ -125,23 +125,54 @@
 
   <data name="Accounts.Title" xml:space="preserve"><value>Accounts &amp; Wallets</value></data>
   <data name="Accounts.Subtitle" xml:space="preserve"><value>Manage cash, bank accounts, savings, cards, and opening balances.</value></data>
-  <data name="Accounts.AddButton" xml:space="preserve"><value>Add Account</value></data>
+  <data name="Accounts.AddButton" xml:space="preserve"><value>Add Wallet</value></data>
   <data name="Accounts.Refresh" xml:space="preserve"><value>Refresh</value></data>
   <data name="Accounts.TotalAssets" xml:space="preserve"><value>TOTAL ASSETS (VND)</value></data>
   <data name="Accounts.TotalLiabilities" xml:space="preserve"><value>TOTAL LIABILITIES (VND)</value></data>
   <data name="Accounts.CountLabel" xml:space="preserve"><value>ACCOUNTS LOADED</value></data>
-  <data name="Accounts.Empty" xml:space="preserve"><value>No accounts yet. Click 'Add Account' to create your first wallet or bank account.</value></data>
+  <data name="Accounts.UsdSummaryPrefix" xml:space="preserve"><value>USD</value></data>
+  <data name="Accounts.PartialUsdNotice" xml:space="preserve"><value>USD accounts detected — summary totals above only sum VND accounts (no FX conversion applied).</value></data>
+  <data name="Accounts.PartialArchivedNotice" xml:space="preserve"><value>Showing archived accounts alongside active wallets.</value></data>
+  <data name="Accounts.EmptyTitle" xml:space="preserve"><value>No accounts or wallets yet</value></data>
+  <data name="Accounts.Empty" xml:space="preserve"><value>Create your first cash wallet, bank account, credit card, or savings account to start tracking real balances.</value></data>
   <data name="Accounts.ActiveOnly" xml:space="preserve"><value>Active only</value></data>
   <data name="Accounts.ShowArchived" xml:space="preserve"><value>Show archived</value></data>
   <data name="Accounts.Archive" xml:space="preserve"><value>Archive</value></data>
   <data name="Accounts.Unarchive" xml:space="preserve"><value>Restore</value></data>
-  <data name="Accounts.CreateTitle" xml:space="preserve"><value>Create Account</value></data>
+  <data name="Accounts.Edit" xml:space="preserve"><value>Edit</value></data>
+  <data name="Accounts.BadgeLiquid" xml:space="preserve"><value>LIQUID</value></data>
+  <data name="Accounts.BadgeArchived" xml:space="preserve"><value>ARCHIVED</value></data>
+  <data name="Accounts.CreateTitle" xml:space="preserve"><value>Add New Wallet / Account</value></data>
   <data name="Accounts.EditTitle" xml:space="preserve"><value>Edit Account</value></data>
-  <data name="Accounts.NameHeader" xml:space="preserve"><value>Account Name</value></data>
+  <data name="Accounts.SaveButton" xml:space="preserve"><value>Save Account</value></data>
+  <data name="Accounts.NameHeader" xml:space="preserve"><value>Account / Wallet Name</value></data>
   <data name="Accounts.NamePlaceholder" xml:space="preserve"><value>Cash Wallet, Vietcombank, Visa...</value></data>
   <data name="Accounts.TypeHeader" xml:space="preserve"><value>Account Type</value></data>
   <data name="Accounts.SubTypeHeader" xml:space="preserve"><value>Sub-Type</value></data>
   <data name="Accounts.CurrencyHeader" xml:space="preserve"><value>Currency</value></data>
-  <data name="Accounts.OpeningBalanceHeader" xml:space="preserve"><value>Opening Balance (optional, minor units)</value></data>
+  <data name="Accounts.OpeningBalanceHeaderVnd" xml:space="preserve"><value>Opening Balance (VND, whole units)</value></data>
+  <data name="Accounts.OpeningBalanceHeaderUsd" xml:space="preserve"><value>Opening Balance (USD, e.g. 125.50)</value></data>
   <data name="Accounts.IsLiquid" xml:space="preserve"><value>Liquid (immediately spendable)</value></data>
+  <data name="Accounts.ValidationNameRequired" xml:space="preserve"><value>Please enter an account or wallet name.</value></data>
+  <data name="Accounts.ValidationOpeningInvalid" xml:space="preserve"><value>Invalid opening balance (use a non-negative number).</value></data>
+  <data name="Accounts.ArchiveConfirmTitle" xml:space="preserve"><value>Archive this account?</value></data>
+  <data name="Accounts.ArchiveConfirmMessage" xml:space="preserve"><value>Account "{0}" will be hidden from the active list while keeping its ledger history intact. You can restore it anytime.</value></data>
+  <data name="Accounts.RestoreConfirmTitle" xml:space="preserve"><value>Restore this account?</value></data>
+  <data name="Accounts.RestoreConfirmMessage" xml:space="preserve"><value>Restore account "{0}" to the active list?</value></data>
+  <data name="Accounts.Type.Asset" xml:space="preserve"><value>Asset</value></data>
+  <data name="Accounts.Type.Liability" xml:space="preserve"><value>Liability</value></data>
+  <data name="Accounts.Type.Equity" xml:space="preserve"><value>Equity</value></data>
+  <data name="Accounts.Type.Income" xml:space="preserve"><value>Income</value></data>
+  <data name="Accounts.Type.Expense" xml:space="preserve"><value>Expense</value></data>
+  <data name="Accounts.SubType.Cash" xml:space="preserve"><value>Cash</value></data>
+  <data name="Accounts.SubType.Bank" xml:space="preserve"><value>Bank</value></data>
+  <data name="Accounts.SubType.CreditCard" xml:space="preserve"><value>Credit Card</value></data>
+  <data name="Accounts.SubType.Savings" xml:space="preserve"><value>Savings</value></data>
+  <data name="Accounts.SubType.Investment" xml:space="preserve"><value>Investment</value></data>
+  <data name="Accounts.SubType.Gold" xml:space="preserve"><value>Gold</value></data>
+  <data name="Accounts.SubType.Loan" xml:space="preserve"><value>Loan</value></data>
+  <data name="Accounts.CreatedSuccess" xml:space="preserve"><value>Account "{0}" created.</value></data>
+  <data name="Accounts.UpdatedSuccess" xml:space="preserve"><value>Account "{0}" updated.</value></data>
+  <data name="Accounts.ArchivedSuccess" xml:space="preserve"><value>Account "{0}" archived.</value></data>
+  <data name="Accounts.RestoredSuccess" xml:space="preserve"><value>Account "{0}" restored.</value></data>
 </root>

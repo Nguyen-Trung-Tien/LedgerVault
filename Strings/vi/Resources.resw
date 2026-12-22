@@ -125,23 +125,54 @@
 
   <data name="Accounts.Title" xml:space="preserve"><value>Tài khoản &amp; Ví</value></data>
   <data name="Accounts.Subtitle" xml:space="preserve"><value>Quản lý tiền mặt, ngân hàng, tiết kiệm, thẻ tín dụng và số dư đầu kỳ.</value></data>
-  <data name="Accounts.AddButton" xml:space="preserve"><value>Thêm tài khoản</value></data>
+  <data name="Accounts.AddButton" xml:space="preserve"><value>Thêm ví mới</value></data>
   <data name="Accounts.Refresh" xml:space="preserve"><value>Làm mới</value></data>
   <data name="Accounts.TotalAssets" xml:space="preserve"><value>TỔNG TÀI SẢN (VND)</value></data>
   <data name="Accounts.TotalLiabilities" xml:space="preserve"><value>TỔNG NỢ (VND)</value></data>
   <data name="Accounts.CountLabel" xml:space="preserve"><value>SỐ TÀI KHOẢN</value></data>
-  <data name="Accounts.Empty" xml:space="preserve"><value>Chưa có tài khoản nào. Nhấn "Thêm tài khoản" để tạo ví đầu tiên.</value></data>
+  <data name="Accounts.UsdSummaryPrefix" xml:space="preserve"><value>USD</value></data>
+  <data name="Accounts.PartialUsdNotice" xml:space="preserve"><value>Đang có tài khoản ngoại tệ USD — tổng tài sản và nợ phía trên chỉ cộng các ví VND (chưa quy đổi tỷ giá).</value></data>
+  <data name="Accounts.PartialArchivedNotice" xml:space="preserve"><value>Đang hiển thị cả tài khoản đã lưu trữ.</value></data>
+  <data name="Accounts.EmptyTitle" xml:space="preserve"><value>Chưa có tài khoản hoặc ví nào</value></data>
+  <data name="Accounts.Empty" xml:space="preserve"><value>Tạo ví tiền mặt, tài khoản ngân hàng, thẻ tín dụng hoặc sổ tiết kiệm đầu tiên để bắt đầu theo dõi số dư thực tế.</value></data>
   <data name="Accounts.ActiveOnly" xml:space="preserve"><value>Đang hoạt động</value></data>
   <data name="Accounts.ShowArchived" xml:space="preserve"><value>Hiện đã lưu trữ</value></data>
   <data name="Accounts.Archive" xml:space="preserve"><value>Lưu trữ</value></data>
   <data name="Accounts.Unarchive" xml:space="preserve"><value>Khôi phục</value></data>
-  <data name="Accounts.CreateTitle" xml:space="preserve"><value>Tạo tài khoản mới</value></data>
-  <data name="Accounts.EditTitle" xml:space="preserve"><value>Sửa tài khoản</value></data>
-  <data name="Accounts.NameHeader" xml:space="preserve"><value>Tên tài khoản</value></data>
+  <data name="Accounts.Edit" xml:space="preserve"><value>Chỉnh sửa</value></data>
+  <data name="Accounts.BadgeLiquid" xml:space="preserve"><value>THANH KHOẢN</value></data>
+  <data name="Accounts.BadgeArchived" xml:space="preserve"><value>ĐÃ LƯU TRỮ</value></data>
+  <data name="Accounts.CreateTitle" xml:space="preserve"><value>Thêm ví / tài khoản mới</value></data>
+  <data name="Accounts.EditTitle" xml:space="preserve"><value>Chỉnh sửa tài khoản</value></data>
+  <data name="Accounts.SaveButton" xml:space="preserve"><value>Lưu tài khoản</value></data>
+  <data name="Accounts.NameHeader" xml:space="preserve"><value>Tên tài khoản / ví</value></data>
   <data name="Accounts.NamePlaceholder" xml:space="preserve"><value>Ví tiền mặt, Vietcombank, Visa...</value></data>
   <data name="Accounts.TypeHeader" xml:space="preserve"><value>Loại tài khoản</value></data>
   <data name="Accounts.SubTypeHeader" xml:space="preserve"><value>Phân loại chi tiết</value></data>
-  <data name="Accounts.CurrencyHeader" xml:space="preserve"><value>Tiền tệ</value></data>
-  <data name="Accounts.OpeningBalanceHeader" xml:space="preserve"><value>Số dư đầu kỳ (tùy chọn, đơn vị nhỏ nhất)</value></data>
+  <data name="Accounts.CurrencyHeader" xml:space="preserve"><value>Đơn vị tiền tệ</value></data>
+  <data name="Accounts.OpeningBalanceHeaderVnd" xml:space="preserve"><value>Số dư đầu kỳ (VND, số nguyên)</value></data>
+  <data name="Accounts.OpeningBalanceHeaderUsd" xml:space="preserve"><value>Số dư đầu kỳ (USD, ví dụ 125.50)</value></data>
   <data name="Accounts.IsLiquid" xml:space="preserve"><value>Thanh khoản cao (chi tiêu ngay)</value></data>
+  <data name="Accounts.ValidationNameRequired" xml:space="preserve"><value>Vui lòng nhập tên tài khoản hoặc ví.</value></data>
+  <data name="Accounts.ValidationOpeningInvalid" xml:space="preserve"><value>Số dư đầu kỳ không hợp lệ (không nhập số âm hoặc ký tự chữ).</value></data>
+  <data name="Accounts.ArchiveConfirmTitle" xml:space="preserve"><value>Ẩn / lưu trữ tài khoản?</value></data>
+  <data name="Accounts.ArchiveConfirmMessage" xml:space="preserve"><value>Tài khoản "{0}" sẽ bị ẩn khỏi danh sách đang hoạt động nhưng lịch sử sổ cái vẫn được giữ nguyên. Bạn có thể khôi phục bất kỳ lúc nào.</value></data>
+  <data name="Accounts.RestoreConfirmTitle" xml:space="preserve"><value>Khôi phục tài khoản?</value></data>
+  <data name="Accounts.RestoreConfirmMessage" xml:space="preserve"><value>Khôi phục tài khoản "{0}" về danh sách đang hoạt động?</value></data>
+  <data name="Accounts.Type.Asset" xml:space="preserve"><value>Tài sản</value></data>
+  <data name="Accounts.Type.Liability" xml:space="preserve"><value>Nợ phải trả</value></data>
+  <data name="Accounts.Type.Equity" xml:space="preserve"><value>Vốn chủ sở hữu</value></data>
+  <data name="Accounts.Type.Income" xml:space="preserve"><value>Thu nhập</value></data>
+  <data name="Accounts.Type.Expense" xml:space="preserve"><value>Chi phí</value></data>
+  <data name="Accounts.SubType.Cash" xml:space="preserve"><value>Tiền mặt</value></data>
+  <data name="Accounts.SubType.Bank" xml:space="preserve"><value>Ngân hàng</value></data>
+  <data name="Accounts.SubType.CreditCard" xml:space="preserve"><value>Thẻ tín dụng</value></data>
+  <data name="Accounts.SubType.Savings" xml:space="preserve"><value>Tiết kiệm</value></data>
+  <data name="Accounts.SubType.Investment" xml:space="preserve"><value>Đầu tư</value></data>
+  <data name="Accounts.SubType.Gold" xml:space="preserve"><value>Vàng</value></data>
+  <data name="Accounts.SubType.Loan" xml:space="preserve"><value>Khoản vay</value></data>
+  <data name="Accounts.CreatedSuccess" xml:space="preserve"><value>Đã tạo tài khoản "{0}" thành công.</value></data>
+  <data name="Accounts.UpdatedSuccess" xml:space="preserve"><value>Đã cập nhật tài khoản "{0}".</value></data>
+  <data name="Accounts.ArchivedSuccess" xml:space="preserve"><value>Đã lưu trữ tài khoản "{0}".</value></data>
+  <data name="Accounts.RestoredSuccess" xml:space="preserve"><value>Đã khôi phục tài khoản "{0}".</value></data>
 </root>
