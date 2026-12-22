@@ -13,7 +13,8 @@ public sealed class LocalizationService
 {
     private readonly ResourceManager _resourceManager = new();
     private readonly ResourceContext _resourceContext;
-    private readonly ConcurrentDictionary<string, string> _cache = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, ConcurrentDictionary<string, string>> _cacheByLang = new(StringComparer.Ordinal);
+    private ConcurrentDictionary<string, string> _activeCache = new(StringComparer.Ordinal);
     private string _currentLanguage = "vi";
 
     public event EventHandler<string>? LanguageChanged;
@@ -49,19 +50,20 @@ public sealed class LocalizationService
             return fallback ?? string.Empty;
         }
 
-        var cacheKey = $"{_currentLanguage}|{resourceKey}";
-        if (_cache.TryGetValue(cacheKey, out var cached))
+        if (_activeCache.TryGetValue(resourceKey, out var cached))
         {
-            return cached;
+            return cached.Length > 0 ? cached : (fallback ?? resourceKey);
         }
 
         var resolved = ResolveFromPri(resourceKey);
         if (!string.IsNullOrEmpty(resolved))
         {
-            _cache[cacheKey] = resolved;
+            _activeCache[resourceKey] = resolved;
             return resolved;
         }
 
+        // Cache negative lookup as empty string so missing keys don't repeatedly hit WinRT PRI.
+        _activeCache[resourceKey] = string.Empty;
         return fallback ?? resourceKey;
     }
 
@@ -117,7 +119,7 @@ public sealed class LocalizationService
     {
         _currentLanguage = normalized;
         _resourceContext.QualifierValues["Language"] = normalized;
-        _cache.Clear();
+        _activeCache = _cacheByLang.GetOrAdd(normalized, _ => new ConcurrentDictionary<string, string>(StringComparer.Ordinal));
         if (notify)
         {
             LanguageChanged?.Invoke(this, normalized);

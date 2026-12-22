@@ -54,8 +54,9 @@
 
                         <NumberBox x:Name="AutoLockBox"
                                    Style="{StaticResource LedgerNumberBoxStyle}"
+                                   HorizontalAlignment="Stretch"
                                    Minimum="0" Maximum="120"
-                                   SpinButtonPlacementMode="Compact"
+                                   SpinButtonPlacementMode="Inline"
                                    Value="{x:Bind ViewModel.AutoLockMinutes, Mode=TwoWay}"
                                    ValueChanged="OnAutoLockChanged" />
 
@@ -123,6 +124,64 @@
 
             <!-- Section 3: Security, Backup & Audit Log -->
             <StackPanel x:Name="BackupSectionPanel" Spacing="14" Visibility="Collapsed">
+                <Border Style="{StaticResource ObsidianCardStyle}">
+                    <StackPanel Spacing="12">
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="PinLockHeading"
+                                       Grid.Column="0"
+                                       Style="{StaticResource SectionTitleTextStyle}"
+                                       VerticalAlignment="Center" />
+                            <Border x:Name="PinStatusBadge"
+                                    Grid.Column="1"
+                                    CornerRadius="{StaticResource Radius.XS}"
+                                    Padding="8,3"
+                                    Background="{ThemeResource Brush.Skeleton.Base}"
+                                    VerticalAlignment="Center">
+                                <TextBlock x:Name="PinStatusText"
+                                           FontSize="11.5"
+                                           FontWeight="SemiBold"
+                                           Foreground="{ThemeResource Brush.Text.Secondary}" />
+                            </Border>
+                        </Grid>
+
+                        <TextBlock x:Name="PinLockDescription"
+                                   FontSize="12.5"
+                                   TextWrapping="Wrap"
+                                   Foreground="{ThemeResource Brush.Text.Secondary}" />
+
+                        <layout:ResponsiveWrapPanel HorizontalSpacing="8" VerticalSpacing="8">
+                            <Button Style="{StaticResource LedgerPrimaryButtonStyle}" Click="OnSetOrChangePinClick">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <FontIcon Glyph="&#xE8D7;" FontSize="12" />
+                                    <TextBlock x:Name="SetPinButtonText" />
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="LockNowButton"
+                                    Style="{StaticResource LedgerButtonStyle}"
+                                    Visibility="Collapsed"
+                                    Click="OnLockNowClick">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <FontIcon Glyph="&#xE72E;" FontSize="12" />
+                                    <TextBlock x:Name="LockNowButtonText" />
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="RemovePinButton"
+                                    Style="{StaticResource LedgerDangerButtonStyle}"
+                                    Visibility="Collapsed"
+                                    Click="OnRemovePinClick">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <FontIcon Glyph="&#xE74D;" FontSize="12" />
+                                    <TextBlock x:Name="RemovePinButtonText" />
+                                </StackPanel>
+                            </Button>
+                        </layout:ResponsiveWrapPanel>
+                    </StackPanel>
+                </Border>
+
                 <Border Style="{StaticResource ObsidianCardStyle}">
                     <StackPanel Spacing="12">
                         <TextBlock x:Name="BackupHeading" Style="{StaticResource SectionTitleTextStyle}" />

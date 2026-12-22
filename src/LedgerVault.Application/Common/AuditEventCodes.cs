@@ -6,6 +6,7 @@ public static class AuditEventCodes
     public const string VaultOpened = "VAULT_OPENED";
     public const string VaultLocked = "VAULT_LOCKED";
     public const string PinChanged = "PIN_CHANGED";
+    public const string PinRemoved = "PIN_REMOVED";
     public const string RecoveryKeyGenerated = "RECOVERY_KEY_GENERATED";
     public const string RecoveryKeyRotated = "RECOVERY_KEY_ROTATED";
     public const string BackupCreated = "BACKUP_CREATED";

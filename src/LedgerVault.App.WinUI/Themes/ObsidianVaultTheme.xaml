@@ -287,12 +287,11 @@
         <Setter Property="FontFamily" Value="{StaticResource Font.UI}" />
     </Style>
 
-    <!-- Standard NumberBox (1px border, Radius.SM, tabular-nums) -->
+    <!-- Standard NumberBox (delegate chrome to inner TextBox to avoid double border / clipped focus line) -->
     <Style x:Key="LedgerNumberBoxStyle" TargetType="NumberBox">
         <Setter Property="MinHeight" Value="32" />
-        <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="BorderBrush" Value="{ThemeResource Brush.Border.Hairline}" />
-        <Setter Property="Background" Value="{ThemeResource Brush.Surface.L2}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Background" Value="Transparent" />
         <Setter Property="Foreground" Value="{ThemeResource Brush.Text.Primary}" />
         <Setter Property="CornerRadius" Value="{StaticResource Radius.SM}" />
         <Setter Property="FontSize" Value="13" />

@@ -813,7 +813,12 @@ public sealed partial class MainWindow : Window
     private async void OnLockShortcut(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
         args.Handled = true;
-        await _appLockService.LockAsync(_vaultService.ActiveVaultId);
+        var activeVaultId = string.IsNullOrWhiteSpace(_vaultService.ActiveVaultId) ? "default" : _vaultService.ActiveVaultId;
+        var state = await _appLockService.GetStateAsync(activeVaultId);
+        if (state.HasPinConfigured)
+        {
+            await _appLockService.LockAsync(activeVaultId);
+        }
         NavigateTo("lock");
     }
 

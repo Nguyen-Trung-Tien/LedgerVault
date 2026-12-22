@@ -219,36 +219,85 @@ public sealed partial class AppLockPage : Page
             return;
         }
 
+        var hasPin = ViewModel.HasPinConfigured;
         var currentPinBox = new PasswordBox
         {
-            Header = _loc.GetString("Lock.CurrentPin", "Current PIN"),
+            Style = (Style)Microsoft.UI.Xaml.Application.Current.Resources["LedgerPasswordBoxStyle"],
+            Header = _loc.GetString("Lock.CurrentPin", "Mã PIN hiện tại"),
             MaxLength = 6,
-            Visibility = ViewModel.HasPinConfigured ? Visibility.Visible : Visibility.Collapsed
+            Visibility = hasPin ? Visibility.Visible : Visibility.Collapsed
         };
         var newPinBox = new PasswordBox
         {
-            Header = _loc.GetString("Lock.NewPin", "New 6-digit PIN"),
+            Style = (Style)Microsoft.UI.Xaml.Application.Current.Resources["LedgerPasswordBoxStyle"],
+            Header = _loc.GetString("Lock.NewPin", "Mã PIN mới (6 chữ số)"),
             MaxLength = 6
         };
+        var confirmPinBox = new PasswordBox
+        {
+            Style = (Style)Microsoft.UI.Xaml.Application.Current.Resources["LedgerPasswordBoxStyle"],
+            Header = _loc.GetString("Lock.ConfirmPin", "Nhập lại mã PIN mới"),
+            MaxLength = 6
+        };
+        var validationText = new TextBlock
+        {
+            FontSize = 12,
+            TextWrapping = TextWrapping.Wrap,
+            Visibility = Visibility.Collapsed
+        };
+        if (ThemeService.ResolveBrush("Brush.Status.Expense", ActualTheme) is Microsoft.UI.Xaml.Media.Brush errBrush)
+        {
+            validationText.Foreground = errBrush;
+        }
 
-        var panel = new StackPanel { Spacing = 12, MinWidth = 320 };
+        var panel = new StackPanel { Spacing = 12, MinWidth = 340 };
         panel.Children.Add(currentPinBox);
         panel.Children.Add(newPinBox);
+        panel.Children.Add(confirmPinBox);
+        panel.Children.Add(validationText);
 
         var dialog = new ContentDialog
         {
-            Title = _loc.GetString("Lock.SetPin", "Set / Change PIN"),
+            Title = _loc.GetString("Lock.SetPin", "Đặt / Đổi mã PIN"),
             Content = panel,
-            PrimaryButtonText = _loc.GetString("Common.Confirm", "Confirm"),
-            CloseButtonText = _loc.GetString("Common.Cancel", "Cancel"),
+            PrimaryButtonText = _loc.GetString("Common.Confirm", "Xác nhận"),
+            CloseButtonText = _loc.GetString("Common.Cancel", "Hủy"),
             DefaultButton = ContentDialogButton.Primary,
             XamlRoot = XamlRoot
         };
         DialogService.ApplyObsidianDialogStyle(dialog);
 
+        dialog.PrimaryButtonClick += (_, args) =>
+        {
+            var newPin = newPinBox.Password;
+            var confirmPin = confirmPinBox.Password;
+            if (hasPin && string.IsNullOrWhiteSpace(currentPinBox.Password))
+            {
+                validationText.Text = _loc.GetString("Lock.CurrentPinRequired", "Vui lòng nhập mã PIN hiện tại.");
+                validationText.Visibility = Visibility.Visible;
+                args.Cancel = true;
+                return;
+            }
+            if (newPin.Length != 6 || !newPin.All(char.IsDigit))
+            {
+                validationText.Text = _loc.GetString("Lock.PinMustBe6Digits", "Mã PIN phải gồm đúng 6 chữ số (0-9).");
+                validationText.Visibility = Visibility.Visible;
+                args.Cancel = true;
+                return;
+            }
+            if (!string.Equals(newPin, confirmPin, StringComparison.Ordinal))
+            {
+                validationText.Text = _loc.GetString("Lock.PinMismatch", "Mã PIN xác nhận không khớp.");
+                validationText.Visibility = Visibility.Visible;
+                args.Cancel = true;
+                return;
+            }
+            validationText.Visibility = Visibility.Collapsed;
+        };
+
         if (await dialog.ShowAsync() == ContentDialogResult.Primary)
         {
-            await ViewModel.SetOrChangePinAsync(newPinBox.Password, currentPinBox.Password);
+            await ViewModel.SetOrChangePinAsync(newPinBox.Password, hasPin ? currentPinBox.Password : null);
         }
     }
 

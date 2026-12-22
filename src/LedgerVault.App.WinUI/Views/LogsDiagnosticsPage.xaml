@@ -29,6 +29,24 @@
                         <TextBlock x:Name="IntegrityButtonText" />
                     </StackPanel>
                 </Button>
+                <Button Style="{StaticResource LedgerButtonStyle}" Click="OnCopyAllLogsClick">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon Glyph="&#xE8C8;" FontSize="13" />
+                        <TextBlock x:Name="CopyLogsText" />
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource LedgerButtonStyle}" Click="OnExportLogsClick">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon Glyph="&#xEDE1;" FontSize="13" />
+                        <TextBlock x:Name="ExportLogsText" />
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource LedgerDangerButtonStyle}" Click="OnClearLogsClick">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon Glyph="&#xE74D;" FontSize="13" />
+                        <TextBlock x:Name="ClearLogsText" />
+                    </StackPanel>
+                </Button>
                 <Button Style="{StaticResource LedgerButtonStyle}" Command="{x:Bind ViewModel.RefreshCommand}">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <FontIcon Glyph="&#xE72C;" FontSize="13" />
@@ -44,27 +62,57 @@
                                     CollapseWidth="960"
                                     CompactMode="StackVertically">
             <layout:AsymmetricSplitView.PrimaryContent>
-                <Border Style="{StaticResource ObsidianCardStyle}" Padding="12">
-                    <Grid>
-                        <shared:EmptyState x:Name="EmptyStateView"
-                                           Glyph="&#xE9F9;"
-                                           Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay}" />
-                        <ListView ItemsSource="{x:Bind ViewModel.RecentLogLines}"
-                                  SelectionMode="Single"
-                                  Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay, Converter={StaticResource InverseBoolToVisibilityConverter}}">
-                            <ListView.ItemTemplate>
-                                <DataTemplate x:DataType="x:String">
-                                    <TextBlock Text="{x:Bind}"
-                                               FontFamily="Consolas"
-                                               FontSize="11.5"
-                                               TextWrapping="Wrap"
-                                               Foreground="{ThemeResource Brush.Text.Primary}"
-                                               Margin="0,2" />
-                                </DataTemplate>
-                            </ListView.ItemTemplate>
-                        </ListView>
-                    </Grid>
-                </Border>
+                <StackPanel Spacing="10">
+                    <Border Style="{StaticResource ObsidianCardStyle}" Padding="12">
+                        <Grid>
+                            <shared:EmptyState x:Name="EmptyStateView"
+                                               Glyph="&#xE9F9;"
+                                               Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay}" />
+                            <ListView ItemsSource="{x:Bind ViewModel.RecentLogLines}"
+                                      SelectedItem="{x:Bind ViewModel.SelectedLogLine, Mode=TwoWay}"
+                                      SelectionMode="Single"
+                                      Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay, Converter={StaticResource InverseBoolToVisibilityConverter}}">
+                                <ListView.ItemTemplate>
+                                    <DataTemplate x:DataType="x:String">
+                                        <Grid ColumnSpacing="8" Padding="0,2">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0"
+                                                       Text="{x:Bind}"
+                                                       FontFamily="Consolas"
+                                                       FontSize="11.5"
+                                                       TextWrapping="Wrap"
+                                                       IsTextSelectionEnabled="True"
+                                                       Foreground="{ThemeResource Brush.Text.Primary}"
+                                                       VerticalAlignment="Center" />
+                                            <Button Grid.Column="1"
+                                                    Style="{StaticResource LedgerButtonStyle}"
+                                                    MinHeight="26"
+                                                    Padding="6,2"
+                                                    VerticalAlignment="Top"
+                                                    Tag="{x:Bind}"
+                                                    ToolTipService.ToolTip="Copy dòng log"
+                                                    AutomationProperties.Name="Copy log line"
+                                                    Click="OnCopySingleLogClick">
+                                                <FontIcon Glyph="&#xE8C8;" FontSize="11" />
+                                            </Button>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListView.ItemTemplate>
+                            </ListView>
+                        </Grid>
+                    </Border>
+
+                    <shared:PaginationBar x:Name="LogPaginationBar"
+                                          CurrentPage="{x:Bind ViewModel.CurrentPage, Mode=OneWay}"
+                                          PageSize="{x:Bind ViewModel.PageSize, Mode=OneWay}"
+                                          TotalItems="{x:Bind ViewModel.TotalFilteredCount, Mode=OneWay}"
+                                          UnitLabel="dòng log"
+                                          PageChanged="OnPageChanged"
+                                          PageSizeChanged="OnPageSizeChanged" />
+                </StackPanel>
             </layout:AsymmetricSplitView.PrimaryContent>
 
             <layout:AsymmetricSplitView.SecondaryContent>

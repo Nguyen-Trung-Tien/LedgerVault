@@ -69,6 +69,11 @@ public interface IAppLockService
         string? currentPin = null,
         CancellationToken ct = default);
 
+    Task<Result<Unit>> RemovePinAsync(
+        string vaultId,
+        string currentPin,
+        CancellationToken ct = default);
+
     Task<Result<Unit>> VerifyPinAndUnlockAsync(
         string vaultId,
         string pin,

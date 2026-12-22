@@ -128,6 +128,48 @@ public sealed class AppLockService(
         }
     }
 
+    public async Task<Result<Unit>> RemovePinAsync(
+        string vaultId,
+        string currentPin,
+        CancellationToken ct = default)
+    {
+        if (Guards.Required(vaultId, "vaultId") is { } vaultErr)
+        {
+            return Result<Unit>.Fail(vaultErr);
+        }
+
+        var scope = BuildScope(vaultId);
+        var hasExistingPin = await secretStore.ExistsAsync(scope, PinSecretName, ct).ConfigureAwait(false);
+        if (!hasExistingPin)
+        {
+            return Result<Unit>.Ok(Unit.Value);
+        }
+
+        if (string.IsNullOrWhiteSpace(currentPin))
+        {
+            return ErrorCatalog.Fail<Unit>(ErrorCodes.CryptoInvalidPin);
+        }
+
+        var verifyResult = await VerifyPinInternalAsync(vaultId, currentPin, unlockOnSuccess: false, ct)
+            .ConfigureAwait(false);
+        if (!verifyResult.IsSuccess)
+        {
+            return verifyResult;
+        }
+
+        var deleteRes = await secretStore.DeleteSecretAsync(scope, PinSecretName, ct).ConfigureAwait(false);
+        if (!deleteRes.IsSuccess)
+        {
+            return deleteRes;
+        }
+
+        ClearLockout(vaultId);
+        SetVaultLocked(vaultId, false);
+        await TryAuditAsync(vaultId, AuditEventCodes.PinRemoved, ct).ConfigureAwait(false);
+        NotifyStateChanged(vaultId, hasPin: false);
+        return Result<Unit>.Ok(Unit.Value);
+    }
+
     public async Task<Result<Unit>> VerifyPinAndUnlockAsync(
         string vaultId,
         string pin,

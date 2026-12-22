@@ -1,0 +1,90 @@
+[
+  {
+    "version": "1.0.0",
+    "date": "2026-12-22",
+    "tag": {
+      "vi": "Phát hành chính thức",
+      "en": "GA Release"
+    },
+    "title": {
+      "vi": "Ra mắt nền tảng tài chính cá nhân cục bộ & mã hóa",
+      "en": "Local-First Encrypted Wealth Foundation"
+    },
+    "summary": {
+      "vi": "Phiên bản chính thức đầu tiên của LedgerVault: dữ liệu lưu hoàn toàn trên máy tính, mã hóa AES-256, giao diện Obsidian Vault tối giản và đầy đủ công cụ bảo vệ tài chính cá nhân.",
+      "en": "First general availability release of LedgerVault: 100% local-first storage, AES-256 encryption, refined Obsidian Vault UI, and essential personal finance safeguards."
+    },
+    "sections": [
+      {
+        "heading": {
+          "vi": "Bảo mật & Khóa ứng dụng",
+          "en": "Security & App Lock"
+        },
+        "items": {
+          "vi": [
+            "Mã hóa toàn bộ cơ sở dữ liệu bằng AES-256 (SQLCipher + Windows DPAPI), không gửi dữ liệu lên máy chủ ngoài.",
+            "Quản lý mã PIN 6 chữ số (Đặt / Đổi / Tắt) trực tiếp trong Cài đặt → Sao lưu & Bảo mật, kèm bước nhập lại để xác nhận.",
+            "Tự động khóa khi mở app, khi không thao tác theo thời gian cài đặt, hoặc bấm Ctrl+L; hỗ trợ Windows Hello và Recovery Key."
+          ],
+          "en": [
+            "Full local database encryption using AES-256 (SQLCipher + Windows DPAPI) with zero cloud requirement or telemetry.",
+            "Manage your 6-digit PIN (Set / Change / Disable) directly in Settings → Security & Backup with confirmation validation.",
+            "Auto-lock on startup, after idle timeout, or via Ctrl+L, plus Windows Hello and Recovery Key unlock support."
+          ]
+        }
+      },
+      {
+        "heading": {
+          "vi": "Giao diện & Song ngữ (vi / en)",
+          "en": "Interface & Bilingual Experience"
+        },
+        "items": {
+          "vi": [
+            "Cân đối lại bố cục khi đóng/mở thanh điều hướng: tự động ẩn/hiện tiêu đề nhóm và vạch ngăn cách, bỏ nhảy lề trên màn hình rộng.",
+            "Sửa ô nhập số (NumberBox) bỏ popup nổi đè sang cột bên cạnh và loại bỏ viền kép khi focus.",
+            "Tối ưu hệ thống đa ngôn ngữ vi / en với 430 khóa đồng bộ 100% và bộ nhớ đệm riêng cho từng ngôn ngữ giúp đổi ngôn ngữ tức thì."
+          ],
+          "en": [
+            "Balanced navigation menu collapse/expand behavior: crisp group separators in compact rail mode and zero jump on wide screens.",
+            "Fixed NumberBox layout by using inline spin buttons and removing duplicate outer focus borders.",
+            "Optimized vi / en localization with 430 fully synchronized keys and per-language caching for instant switching."
+          ]
+        }
+      },
+      {
+        "heading": {
+          "vi": "Nhật ký & Chẩn đoán",
+          "en": "Logs & Diagnostics"
+        },
+        "items": {
+          "vi": [
+            "Bổ sung phân trang danh sách log (10 / 20 / 50 / 100 dòng mỗi trang) và đọc tối đa 2.000 dòng log mới nhất.",
+            "Thêm nút Copy từng dòng hoặc toàn bộ log đang lọc, Xuất log ra file (.log / .txt), và Xóa lịch sử log an toàn có xác nhận.",
+            "Hiển thị trực tiếp Ghi chú phát hành (Release Notes) ngay trong mục Giới thiệu & Cập nhật."
+          ],
+          "en": [
+            "Added pagination (10 / 20 / 50 / 100 lines per page) across up to 2,000 recent log lines.",
+            "Added Copy (single line or all filtered logs), Export to file (.log / .txt), and safe Clear log history with confirmation.",
+            "Added in-app Release Notes viewer right inside About & Updates."
+          ]
+        }
+      },
+      {
+        "heading": {
+          "vi": "An toàn dữ liệu",
+          "en": "Data Safety"
+        },
+        "items": {
+          "vi": [
+            "Kế toán kép lưu bằng số nguyên (Tổng Nợ = Tổng Có), không bị sai số làm tròn dấu phẩy động.",
+            "Cập nhật hoặc gỡ cài đặt luôn giữ nguyên dữ liệu két tại %LocalAppData%\\LedgerVault\\vaults\\."
+          ],
+          "en": [
+            "Double-entry ledger stored strictly in integer minor units (Total Debits = Total Credits) with zero floating-point drift.",
+            "Updates and uninstalls always preserve your vault data inside %LocalAppData%\\LedgerVault\\vaults\\."
+          ]
+        }
+      }
+    ]
+  }
+]

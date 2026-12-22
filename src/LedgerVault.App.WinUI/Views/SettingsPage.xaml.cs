@@ -45,6 +45,7 @@ public sealed partial class SettingsPage : Page
             await ViewModel.LoadAsync();
             SelectComboByTag(LanguageCombo, ViewModel.SelectedLanguage);
             SelectComboByTag(ThemeCombo, ViewModel.SelectedThemeMode);
+            UpdatePinLockUi();
         }
         finally
         {
@@ -58,6 +59,10 @@ public sealed partial class SettingsPage : Page
         {
             _toast.ShowSuccess(ViewModel.StatusMessage);
             ViewModel.HasStatusMessage = false;
+        }
+        else if (e.PropertyName == nameof(SettingsViewModel.HasPinConfigured))
+        {
+            UpdatePinLockUi();
         }
         else if (e.PropertyName == nameof(SettingsViewModel.HasError) && ViewModel.HasError && !string.IsNullOrWhiteSpace(ViewModel.ErrorMessage))
         {
@@ -146,6 +151,12 @@ public sealed partial class SettingsPage : Page
         VaultsHeading.Text = _loc.GetString("Settings.MultiVault", "Danh sách Két (Vaults)");
         OpenFolderText.Text = _loc.GetString("ErrorFallback.OpenDataFolder", "Mở thư mục");
         CreateVaultText.Text = _loc.GetString("Settings.CreateVault", "Tạo két mới");
+
+        PinLockHeading.Text = _loc.GetString("Settings.PinLockHeading", "Khóa ứng dụng bằng mã PIN");
+        PinLockDescription.Text = _loc.GetString("Settings.PinLockDesc", "Bảo vệ sổ tài chính bằng mã PIN 6 chữ số (mã hóa PBKDF2-HMAC-SHA512 + DPAPI). Tự động khóa khi khởi động, khi không thao tác theo thời gian cài đặt, hoặc bấm Ctrl+L.");
+        LockNowButtonText.Text = _loc.GetString("Settings.LockNow", "Khóa ngay (Ctrl+L)");
+        RemovePinButtonText.Text = _loc.GetString("Settings.RemovePin", "Tắt mã PIN");
+        UpdatePinLockUi();
 
         BackupHeading.Text = _loc.GetString("Settings.BackupExport", "Bảo mật, Sao lưu & Xuất dữ liệu");
         BackupDescription.Text = _loc.GetString("Settings.BackupDesc", "Tạo bản sao lưu .lvbackup mã hóa AES-256-GCM độc lập với Windows DPAPI, hoặc xuất sổ cái ra CSV.");
@@ -267,6 +278,163 @@ public sealed partial class SettingsPage : Page
                     $"Recovery Key:\n{created.RecoveryKeyFormatted}");
             }
         }
+    }
+
+    private void UpdatePinLockUi()
+    {
+        var enabled = ViewModel.HasPinConfigured;
+        PinStatusText.Text = enabled
+            ? _loc.GetString("Settings.PinStatusEnabled", "Đang bật")
+            : _loc.GetString("Settings.PinStatusDisabled", "Chưa bật");
+        SetPinButtonText.Text = enabled
+            ? _loc.GetString("Settings.ChangePin", "Đổi mã PIN")
+            : _loc.GetString("Settings.EnablePin", "Đặt mã PIN");
+        LockNowButton.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
+        RemovePinButton.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
+
+        var theme = ActualTheme;
+        var bgKey = enabled ? "Brush.Badge.EmeraldBg" : "Brush.Skeleton.Base";
+        var fgKey = enabled ? "Brush.Accent.Emerald" : "Brush.Text.Secondary";
+        if (ThemeService.ResolveBrush(bgKey, theme) is Microsoft.UI.Xaml.Media.Brush bg)
+        {
+            PinStatusBadge.Background = bg;
+        }
+        if (ThemeService.ResolveBrush(fgKey, theme) is Microsoft.UI.Xaml.Media.Brush fg)
+        {
+            PinStatusText.Foreground = fg;
+        }
+    }
+
+    private async void OnSetOrChangePinClick(object sender, RoutedEventArgs e)
+    {
+        var hasPin = ViewModel.HasPinConfigured;
+        var currentPinBox = new PasswordBox
+        {
+            Style = (Style)Microsoft.UI.Xaml.Application.Current.Resources["LedgerPasswordBoxStyle"],
+            Header = _loc.GetString("Lock.CurrentPin", "Mã PIN hiện tại"),
+            MaxLength = 6,
+            Visibility = hasPin ? Visibility.Visible : Visibility.Collapsed
+        };
+        var newPinBox = new PasswordBox
+        {
+            Style = (Style)Microsoft.UI.Xaml.Application.Current.Resources["LedgerPasswordBoxStyle"],
+            Header = _loc.GetString("Lock.NewPin", "Mã PIN mới (6 chữ số)"),
+            MaxLength = 6
+        };
+        var confirmPinBox = new PasswordBox
+        {
+            Style = (Style)Microsoft.UI.Xaml.Application.Current.Resources["LedgerPasswordBoxStyle"],
+            Header = _loc.GetString("Lock.ConfirmPin", "Nhập lại mã PIN mới"),
+            MaxLength = 6
+        };
+        var validationText = new TextBlock
+        {
+            FontSize = 12,
+            TextWrapping = TextWrapping.Wrap,
+            Visibility = Visibility.Collapsed
+        };
+        if (ThemeService.ResolveBrush("Brush.Status.Expense", ActualTheme) is Microsoft.UI.Xaml.Media.Brush errBrush)
+        {
+            validationText.Foreground = errBrush;
+        }
+
+        var panel = new StackPanel { Spacing = 12, MinWidth = 340 };
+        panel.Children.Add(currentPinBox);
+        panel.Children.Add(newPinBox);
+        panel.Children.Add(confirmPinBox);
+        panel.Children.Add(validationText);
+
+        var dlg = new ContentDialog
+        {
+            Title = hasPin
+                ? _loc.GetString("Settings.ChangePin", "Đổi mã PIN")
+                : _loc.GetString("Settings.EnablePin", "Đặt mã PIN"),
+            Content = panel,
+            PrimaryButtonText = _loc.GetString("Common.Save", "Lưu"),
+            CloseButtonText = _loc.GetString("Common.Cancel", "Hủy"),
+            DefaultButton = ContentDialogButton.Primary,
+            XamlRoot = XamlRoot
+        };
+        DialogService.ApplyObsidianDialogStyle(dlg);
+
+        dlg.PrimaryButtonClick += (_, args) =>
+        {
+            var newPin = newPinBox.Password;
+            var confirmPin = confirmPinBox.Password;
+            if (hasPin && string.IsNullOrWhiteSpace(currentPinBox.Password))
+            {
+                validationText.Text = _loc.GetString("Lock.CurrentPinRequired", "Vui lòng nhập mã PIN hiện tại.");
+                validationText.Visibility = Visibility.Visible;
+                args.Cancel = true;
+                return;
+            }
+            if (newPin.Length != 6 || !newPin.All(char.IsDigit))
+            {
+                validationText.Text = _loc.GetString("Lock.PinMustBe6Digits", "Mã PIN phải gồm đúng 6 chữ số (0-9).");
+                validationText.Visibility = Visibility.Visible;
+                args.Cancel = true;
+                return;
+            }
+            if (!string.Equals(newPin, confirmPin, StringComparison.Ordinal))
+            {
+                validationText.Text = _loc.GetString("Lock.PinMismatch", "Mã PIN xác nhận không khớp.");
+                validationText.Visibility = Visibility.Visible;
+                args.Cancel = true;
+                return;
+            }
+            validationText.Visibility = Visibility.Collapsed;
+        };
+
+        if (await dlg.ShowAsync() == ContentDialogResult.Primary)
+        {
+            await ViewModel.SetOrChangePinAsync(newPinBox.Password, hasPin ? currentPinBox.Password : null);
+        }
+    }
+
+    private async void OnRemovePinClick(object sender, RoutedEventArgs e)
+    {
+        var currentPinBox = new PasswordBox
+        {
+            Style = (Style)Microsoft.UI.Xaml.Application.Current.Resources["LedgerPasswordBoxStyle"],
+            Header = _loc.GetString("Lock.CurrentPin", "Mã PIN hiện tại"),
+            MaxLength = 6
+        };
+        var notice = new TextBlock
+        {
+            Text = _loc.GetString("Settings.RemovePinConfirm", "Nhập mã PIN hiện tại để tắt khóa ứng dụng. Dữ liệu két vẫn được mã hóa AES-256 trên thiết bị."),
+            FontSize = 12.5,
+            TextWrapping = TextWrapping.Wrap
+        };
+        if (ThemeService.ResolveBrush("Brush.Text.Secondary", ActualTheme) is Microsoft.UI.Xaml.Media.Brush secBrush)
+        {
+            notice.Foreground = secBrush;
+        }
+
+        var panel = new StackPanel { Spacing = 12, MinWidth = 340 };
+        panel.Children.Add(notice);
+        panel.Children.Add(currentPinBox);
+
+        var dlg = new ContentDialog
+        {
+            Title = _loc.GetString("Settings.RemovePin", "Tắt mã PIN"),
+            Content = panel,
+            PrimaryButtonText = _loc.GetString("Common.Confirm", "Xác nhận"),
+            CloseButtonText = _loc.GetString("Common.Cancel", "Hủy"),
+            DefaultButton = ContentDialogButton.Close,
+            XamlRoot = XamlRoot
+        };
+        DialogService.ApplyObsidianDialogStyle(dlg);
+
+        if (await dlg.ShowAsync() == ContentDialogResult.Primary)
+        {
+            await ViewModel.RemovePinAsync(currentPinBox.Password);
+        }
+    }
+
+    private async void OnLockNowClick(object sender, RoutedEventArgs e)
+    {
+        await ViewModel.LockNowAsync();
+        MainWindow.CurrentInstance?.NavigateToTag("lock");
     }
 
     private async void OnCreateBackupClick(object sender, RoutedEventArgs e)

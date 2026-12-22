@@ -11,6 +11,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 {
     private readonly ISettingsService _settingsService;
     private readonly IVaultService _vaultService;
+    private readonly IAppLockService _appLockService;
     private readonly IKeyStore _keyStore;
     private readonly IVaultCryptoService _vaultCryptoService;
     private readonly IBackupRestoreService _backupRestoreService;
@@ -29,6 +30,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] public partial bool DefaultPrivacyMask { get; set; }
     [ObservableProperty] public partial string ActiveVaultId { get; set; } = "default";
     [ObservableProperty] public partial string DataDirectoryPath { get; set; } = string.Empty;
+    [ObservableProperty] public partial bool HasPinConfigured { get; set; }
     [ObservableProperty] public partial string StatusMessage { get; set; } = string.Empty;
     [ObservableProperty] public partial bool HasStatusMessage { get; set; }
     [ObservableProperty] public partial string ErrorMessage { get; set; } = string.Empty;
@@ -38,6 +40,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     public SettingsViewModel(
         ISettingsService settingsService,
         IVaultService vaultService,
+        IAppLockService appLockService,
         IKeyStore keyStore,
         IVaultCryptoService vaultCryptoService,
         IBackupRestoreService backupRestoreService,
@@ -49,6 +52,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         _settingsService = settingsService;
         _vaultService = vaultService;
+        _appLockService = appLockService;
         _keyStore = keyStore;
         _vaultCryptoService = vaultCryptoService;
         _backupRestoreService = backupRestoreService;
@@ -83,6 +87,9 @@ public sealed partial class SettingsViewModel : ObservableObject
                     Vaults.Add(v);
                 }
             }
+
+            var lockState = await _appLockService.GetStateAsync(ActiveVaultId);
+            HasPinConfigured = lockState.HasPinConfigured;
 
             var auditsRes = await _auditLogService.GetRecentAsync(ActiveVaultId, 30);
             RecentAudits.Clear();
@@ -219,6 +226,52 @@ public sealed partial class SettingsViewModel : ObservableObject
         HasStatusMessage = true;
         await LoadAsync();
         return true;
+    }
+
+    public async Task<bool> SetOrChangePinAsync(string newPin, string? currentPin)
+    {
+        HasError = false;
+        var res = await _appLockService.SetPinAsync(ActiveVaultId, newPin, currentPin);
+        if (!res.IsSuccess)
+        {
+            ErrorMessage = res.Error is { } e ? _loc.GetErrorMessage(e.I18nKey, e.Code) : _loc.GetString("Lock.InvalidPin", "Mã PIN không hợp lệ.");
+            HasError = true;
+            return false;
+        }
+
+        HasPinConfigured = true;
+        StatusMessage = _loc.GetString("Lock.PinSaved", "Đã lưu mã PIN khóa ứng dụng.");
+        HasStatusMessage = true;
+        await LoadAsync();
+        return true;
+    }
+
+    public async Task<bool> RemovePinAsync(string currentPin)
+    {
+        HasError = false;
+        var res = await _appLockService.RemovePinAsync(ActiveVaultId, currentPin);
+        if (!res.IsSuccess)
+        {
+            ErrorMessage = res.Error is { } e ? _loc.GetErrorMessage(e.I18nKey, e.Code) : _loc.GetString("Lock.InvalidPin", "Mã PIN hiện tại không đúng.");
+            HasError = true;
+            return false;
+        }
+
+        HasPinConfigured = false;
+        StatusMessage = _loc.GetString("Lock.PinRemoved", "Đã tắt khóa ứng dụng bằng mã PIN.");
+        HasStatusMessage = true;
+        await LoadAsync();
+        return true;
+    }
+
+    public async Task LockNowAsync()
+    {
+        if (!HasPinConfigured)
+        {
+            return;
+        }
+
+        await _appLockService.LockAsync(ActiveVaultId);
     }
 
     public async Task<bool> ExportCsvAsync()

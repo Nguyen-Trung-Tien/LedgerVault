@@ -299,4 +299,160 @@
   <data name="Recurring.DeleteMessage" xml:space="preserve"><value>Xác nhận xóa lịch định kỳ này? Các giao dịch đã ghi sổ trước đó vẫn được giữ nguyên.</value></data>
   <data name="Recurring.NeedAccountTitle" xml:space="preserve"><value>Chưa có tài khoản / ví</value></data>
   <data name="Recurring.NeedAccountMessage" xml:space="preserve"><value>Vui lòng tạo ít nhất 1 tài khoản ở mục Tài khoản &amp; Ví trước khi thêm lịch định kỳ.</value></data>
+
+  <data name="About.NoReleaseNotes" xml:space="preserve"><value>Chưa có ghi chú phát hành.</value></data>
+  <data name="About.ReleaseNotesHeading" xml:space="preserve"><value>Có gì mới trong các phiên bản</value></data>
+  <data name="Accounts.CurrencyField" xml:space="preserve"><value>Tiền tệ gốc</value></data>
+  <data name="Accounts.NameField" xml:space="preserve"><value>Tên tài khoản</value></data>
+  <data name="Assets.AllocationHeading" xml:space="preserve"><value>Phân bổ loại tài sản</value></data>
+  <data name="Assets.HoldingsHeading" xml:space="preserve"><value>Danh mục nắm giữ &amp; định giá</value></data>
+  <data name="Assets.Subtitle" xml:space="preserve"><value>Phân bổ danh mục, cập nhật giá vàng/cổ phiếu thủ công và lãi/lỗ chưa thực hiện.</value></data>
+  <data name="Assets.TotalPortfolio" xml:space="preserve"><value>TỔNG GIÁ TRỊ DANH MỤC</value></data>
+  <data name="Assets.UnrealizedPnl" xml:space="preserve"><value>LÃI / LỖ CHƯA THỰC HIỆN</value></data>
+  <data name="Budgets.Allocate" xml:space="preserve"><value>Đặt hạn mức</value></data>
+  <data name="Budgets.Allocated" xml:space="preserve"><value>ĐÃ PHÂN BỔ</value></data>
+  <data name="Budgets.AmountMinor" xml:space="preserve"><value>Hạn mức ngân sách tháng</value></data>
+  <data name="Budgets.Category" xml:space="preserve"><value>Danh mục</value></data>
+  <data name="Budgets.EmptyDesc" xml:space="preserve"><value>Hãy phân bổ hạn mức tháng cho danh mục chi tiêu để theo dõi tốc độ đốt tiền.</value></data>
+  <data name="Budgets.EmptyTitle" xml:space="preserve"><value>Chưa đặt ngân sách cho tháng này</value></data>
+  <data name="Budgets.EnvelopesHeading" xml:space="preserve"><value>Phong bì ngân sách tháng</value></data>
+  <data name="Budgets.Remaining" xml:space="preserve"><value>CÒN LẠI</value></data>
+  <data name="Budgets.Rollover" xml:space="preserve"><value>Chuyển kỳ (Rollover)</value></data>
+  <data name="Budgets.RolloverEnabled" xml:space="preserve"><value>Bật chuyển số dư sang tháng sau</value></data>
+  <data name="Budgets.Saved" xml:space="preserve"><value>Đã lưu phong bì ngân sách.</value></data>
+  <data name="Budgets.Spent" xml:space="preserve"><value>ĐÃ CHI</value></data>
+  <data name="Budgets.Subtitle" xml:space="preserve"><value>Ngân sách phong bì theo tháng với dự báo tốc độ đốt tiền và chuyển kỳ.</value></data>
+  <data name="Budgets.UnallocatedHeading" xml:space="preserve"><value>Danh mục chưa phân bổ</value></data>
+  <data name="Common.Expense" xml:space="preserve"><value>Chi tiêu</value></data>
+  <data name="Common.Income" xml:space="preserve"><value>Thu nhập</value></data>
+  <data name="Common.Refresh" xml:space="preserve"><value>Làm mới</value></data>
+  <data name="Common.Save" xml:space="preserve"><value>Lưu</value></data>
+  <data name="Dashboard.ActionRail" xml:space="preserve"><value>Việc cần xử lý</value></data>
+  <data name="Dashboard.ActionRailEmpty" xml:space="preserve"><value>Mọi thứ đều ổn — không có hóa đơn quá hạn, vượt ngân sách hay giao dịch chờ đối soát.</value></data>
+  <data name="Dashboard.CashflowTrend" xml:space="preserve"><value>Xu hướng dòng tiền 6 tháng</value></data>
+  <data name="Dashboard.Dti" xml:space="preserve"><value>TỶ LỆ NỢ / THU NHẬP (DTI)</value></data>
+  <data name="Dashboard.HealthMetrics" xml:space="preserve"><value>Chỉ số sức khỏe tài chính</value></data>
+  <data name="Dashboard.Integrity" xml:space="preserve"><value>TOÀN VẸN CSDL</value></data>
+  <data name="Dashboard.IntegrityCheck" xml:space="preserve"><value>Kiểm tra DB</value></data>
+  <data name="Dashboard.MonthExpense" xml:space="preserve"><value>CHI TIÊU THÁNG NÀY</value></data>
+  <data name="Dashboard.MonthIncome" xml:space="preserve"><value>THU NHẬP THÁNG NÀY</value></data>
+  <data name="Dashboard.MonthsUnit" xml:space="preserve"><value>tháng</value></data>
+  <data name="Dashboard.NetWorth" xml:space="preserve"><value>TÀI SẢN RÒNG</value></data>
+  <data name="Dashboard.PartialHistoryNotice" xml:space="preserve"><value>Lịch sử giao dịch dưới 3 tháng. Chỉ số Dự phòng khẩn cấp sẽ chính xác hơn khi bạn ghi nhận thêm.</value></data>
+  <data name="Dashboard.Runway" xml:space="preserve"><value>DỰ PHÒNG KHẨN CẤP (RUNWAY)</value></data>
+  <data name="Dashboard.SavingsRate" xml:space="preserve"><value>TỶ LỆ TIẾT KIỆM</value></data>
+  <data name="Dashboard.SettingsRecoveredMessage" xml:space="preserve"><value>File settings.json bị lỗi đã được sao lưu và khôi phục về mặc định.</value></data>
+  <data name="Dashboard.SettingsRecoveredTitle" xml:space="preserve"><value>Đã khôi phục cài đặt</value></data>
+  <data name="Dashboard.Subtitle" xml:space="preserve"><value>Tài sản ròng, Runway, dòng tiền &amp; cảnh báo · 100% cục bộ</value></data>
+  <data name="Dashboard.Title" xml:space="preserve"><value>Tổng quan sức khỏe tài chính</value></data>
+  <data name="Debts.Configure" xml:space="preserve"><value>Cấu hình hồ sơ nợ</value></data>
+  <data name="Debts.ExtraPayment" xml:space="preserve"><value>Khoản trả thêm hằng tháng</value></data>
+  <data name="Debts.InterestSaved" xml:space="preserve"><value>LÃI TIẾT KIỆM (AVALANCHE)</value></data>
+  <data name="Debts.ListHeading" xml:space="preserve"><value>Thẻ tín dụng &amp; Khoản vay</value></data>
+  <data name="Debts.MinPayment" xml:space="preserve"><value>TRẢ TỐI THIỂU / THÁNG</value></data>
+  <data name="Debts.Simulate" xml:space="preserve"><value>Tính lại</value></data>
+  <data name="Debts.SimulatorHeading" xml:space="preserve"><value>Mô phỏng Snowball vs Avalanche</value></data>
+  <data name="Debts.Subtitle" xml:space="preserve"><value>Theo dõi ngày chốt sao kê, trả góp và chiến lược trả nợ Snowball vs Avalanche.</value></data>
+  <data name="Debts.TotalDebt" xml:space="preserve"><value>TỔNG DƯ NỢ</value></data>
+  <data name="ErrorFallback.CopyDetails" xml:space="preserve"><value>Sao chép chi tiết</value></data>
+  <data name="ErrorFallback.OpenDataFolder" xml:space="preserve"><value>Mở thư mục dữ liệu</value></data>
+  <data name="ErrorFallback.OpenRecovery" xml:space="preserve"><value>Mở bằng Recovery Key</value></data>
+  <data name="ErrorFallback.Title" xml:space="preserve"><value>Cần khôi phục</value></data>
+  <data name="Forecast.AddWhatIf" xml:space="preserve"><value>Thêm kịch bản What-If</value></data>
+  <data name="Forecast.ChartHeading" xml:space="preserve"><value>Dự báo dòng tiền tích lũy</value></data>
+  <data name="Forecast.Reset" xml:space="preserve"><value>Đặt lại</value></data>
+  <data name="Forecast.SafetyBuffer" xml:space="preserve"><value>Quỹ đệm an toàn</value></data>
+  <data name="Forecast.ScenarioHeading" xml:space="preserve"><value>Điều khiển kịch bản</value></data>
+  <data name="Forecast.StartingLiquid" xml:space="preserve"><value>TIỀN MẶT THANH KHOẢN BAN ĐẦU</value></data>
+  <data name="Forecast.Subtitle" xml:space="preserve"><value>Dự báo dòng tiền 3–12 tháng với quỹ đệm an toàn và mô phỏng What-If không ghi đè dữ liệu.</value></data>
+  <data name="Forecast.TableHeading" xml:space="preserve"><value>Chi tiết từng tháng</value></data>
+  <data name="Forecast.WhatIfHeading" xml:space="preserve"><value>SỰ KIỆN WHAT-IF (KHÔNG GHI VÀO SỔ CÁI)</value></data>
+  <data name="Import.AddRule" xml:space="preserve"><value>Thêm quy tắc</value></data>
+  <data name="Import.AmountCol" xml:space="preserve"><value>Cột số tiền</value></data>
+  <data name="Import.Commit" xml:space="preserve"><value>Nhập các dòng</value></data>
+  <data name="Import.DateCol" xml:space="preserve"><value>Cột ngày</value></data>
+  <data name="Import.Delimiter" xml:space="preserve"><value>Dấu phân cách</value></data>
+  <data name="Import.DescCol" xml:space="preserve"><value>Cột mô tả</value></data>
+  <data name="Import.FilePath" xml:space="preserve"><value>Đường dẫn file CSV</value></data>
+  <data name="Import.OffsetAccount" xml:space="preserve"><value>Tài khoản đối ứng Thu/Chi</value></data>
+  <data name="Import.Preview" xml:space="preserve"><value>Xem trước CSV</value></data>
+  <data name="Import.RulesHeading" xml:space="preserve"><value>Quy tắc phân loại tự động</value></data>
+  <data name="Import.RulesSubtitle" xml:space="preserve"><value>Khớp theo thứ tự ưu tiên khi xem trước. Regex giới hạn timeout nghiêm ngặt 100ms.</value></data>
+  <data name="Import.SkipRows" xml:space="preserve"><value>Bỏ qua dòng đầu</value></data>
+  <data name="Import.Step1Heading" xml:space="preserve"><value>1. File CSV &amp; Ánh xạ cột</value></data>
+  <data name="Import.Step3Heading" xml:space="preserve"><value>2. Xem trước &amp; Chống trùng lặp</value></data>
+  <data name="Import.Subtitle" xml:space="preserve"><value>Nhập sao kê CSV chống trùng SHA-256, quy tắc tự động an toàn ReDoS 100ms &amp; chạy nền.</value></data>
+  <data name="Import.TargetAccount" xml:space="preserve"><value>Tài khoản ngân hàng / ví đích</value></data>
+  <data name="Lock.ConfirmPin" xml:space="preserve"><value>Nhập lại mã PIN mới</value></data>
+  <data name="Lock.CurrentPinRequired" xml:space="preserve"><value>Vui lòng nhập mã PIN hiện tại.</value></data>
+  <data name="Lock.InvalidPin" xml:space="preserve"><value>Mã PIN không hợp lệ.</value></data>
+  <data name="Lock.PinMismatch" xml:space="preserve"><value>Mã PIN xác nhận không khớp.</value></data>
+  <data name="Lock.PinMustBe6Digits" xml:space="preserve"><value>Mã PIN phải gồm đúng 6 chữ số (0-9).</value></data>
+  <data name="Lock.PinRemoved" xml:space="preserve"><value>Đã tắt khóa ứng dụng bằng mã PIN.</value></data>
+  <data name="Logs.Clear" xml:space="preserve"><value>Xóa log</value></data>
+  <data name="Logs.ClearConfirm" xml:space="preserve"><value>Bạn có chắc muốn xóa toàn bộ lịch sử log? Các file log đang sử dụng sẽ được làm trống.</value></data>
+  <data name="Logs.ClearedSuccess" xml:space="preserve"><value>Đã dọn lịch sử log ({0} xóa, {1} làm trống).</value></data>
+  <data name="Logs.ClearTitle" xml:space="preserve"><value>Xóa lịch sử log</value></data>
+  <data name="Logs.CopiedCount" xml:space="preserve"><value>Đã sao chép {0} dòng log vào clipboard.</value></data>
+  <data name="Logs.CopiedLine" xml:space="preserve"><value>Đã sao chép dòng log.</value></data>
+  <data name="Logs.CopyAll" xml:space="preserve"><value>Copy log</value></data>
+  <data name="Logs.CorrelationId" xml:space="preserve"><value>ACTIVE CORRELATION ID</value></data>
+  <data name="Logs.EmptyDescription" xml:space="preserve"><value>Thử đổi bộ lọc mức log hoặc từ khóa tìm kiếm.</value></data>
+  <data name="Logs.EmptyTitle" xml:space="preserve"><value>Không có dòng log phù hợp</value></data>
+  <data name="Logs.Export" xml:space="preserve"><value>Xuất log</value></data>
+  <data name="Logs.ExportedSuccess" xml:space="preserve"><value>Đã xuất {0} dòng log ra {1}.</value></data>
+  <data name="Logs.ExportFailedTitle" xml:space="preserve"><value>Xuất log thất bại</value></data>
+  <data name="Logs.NothingToExport" xml:space="preserve"><value>Không có dữ liệu log để xuất.</value></data>
+  <data name="Logs.PaginationUnit" xml:space="preserve"><value>dòng log</value></data>
+  <data name="Logs.PiiMasking" xml:space="preserve"><value>CHE DẤU PII</value></data>
+  <data name="Logs.PiiMaskingEnabled" xml:space="preserve"><value>Đang bật (ẩn khóa, PIN, secret, số tiền)</value></data>
+  <data name="Logs.RuntimeDiagnostics" xml:space="preserve"><value>Chẩn đoán hệ thống</value></data>
+  <data name="Logs.SearchPlaceholder" xml:space="preserve"><value>Lọc dòng log...</value></data>
+  <data name="Logs.WorkingSetRam" xml:space="preserve"><value>RAM ĐANG SỬ DỤNG</value></data>
+  <data name="Receipts.Attach" xml:space="preserve"><value>Đính kèm hóa đơn</value></data>
+  <data name="Receipts.Preview" xml:space="preserve"><value>Xem trước (giải mã)</value></data>
+  <data name="Receipts.StoredSuccess" xml:space="preserve"><value>Đã mã hóa hóa đơn (AES-256-GCM) và lưu trữ.</value></data>
+  <data name="Receipts.Subtitle" xml:space="preserve"><value>Kho hóa đơn mã hóa AES-256-GCM, giải mã theo yêu cầu với bộ nhớ đệm LRU tối đa 20 MB.</value></data>
+  <data name="Recurring.AddRule" xml:space="preserve"><value>Thêm lịch định kỳ</value></data>
+  <data name="Recurring.DueSoonCount" xml:space="preserve"><value>QUÁ HẠN / SẮP ĐẾN HẠN</value></data>
+  <data name="Recurring.MonthlyTotal" xml:space="preserve"><value>ƯỚC TÍNH / THÁNG</value></data>
+  <data name="Recurring.RulesHeading" xml:space="preserve"><value>Danh sách lịch định kỳ</value></data>
+  <data name="Recurring.Subtitle" xml:space="preserve"><value>Nhắc lịch hóa đơn định kỳ và ghi sổ kép chỉ với 1 chạm.</value></data>
+  <data name="Recurring.YearlyTotal" xml:space="preserve"><value>ƯỚC TÍNH / NĂM</value></data>
+  <data name="Settings.AuditLogs" xml:space="preserve"><value>Nhật ký kiểm toán bảo mật (Append-Only)</value></data>
+  <data name="Settings.AutoLockMinutes" xml:space="preserve"><value>Tự khóa sau (phút, 0 = tắt)</value></data>
+  <data name="Settings.BackupCreated" xml:space="preserve"><value>Đã tạo bản sao lưu mã hóa</value></data>
+  <data name="Settings.BackupDesc" xml:space="preserve"><value>Tạo bản sao lưu .lvbackup mã hóa AES-256-GCM độc lập với Windows DPAPI, hoặc xuất sổ cái ra CSV.</value></data>
+  <data name="Settings.BackupExport" xml:space="preserve"><value>Bảo mật, Sao lưu &amp; Xuất dữ liệu</value></data>
+  <data name="Settings.BackupPasswordPrompt" xml:space="preserve"><value>Mật khẩu sao lưu (tối thiểu 8 ký tự)</value></data>
+  <data name="Settings.BackupPathField" xml:space="preserve"><value>Đường dẫn file sao lưu (.lvbackup)</value></data>
+  <data name="Settings.BackupRestored" xml:space="preserve"><value>Đã khôi phục két từ bản sao lưu mã hóa.</value></data>
+  <data name="Settings.ChangePin" xml:space="preserve"><value>Đổi mã PIN</value></data>
+  <data name="Settings.CreateBackupBtn" xml:space="preserve"><value>Tạo .lvbackup</value></data>
+  <data name="Settings.CreateVault" xml:space="preserve"><value>Tạo két mới</value></data>
+  <data name="Settings.CsvExported" xml:space="preserve"><value>Đã xuất CSV</value></data>
+  <data name="Settings.DefaultPrivacyMask" xml:space="preserve"><value>Ẩn số tiền khi mở app</value></data>
+  <data name="Settings.EnablePin" xml:space="preserve"><value>Đặt mã PIN</value></data>
+  <data name="Settings.ExportCsvBtn" xml:space="preserve"><value>Xuất CSV</value></data>
+  <data name="Settings.General" xml:space="preserve"><value>Tùy chọn chung</value></data>
+  <data name="Settings.Language" xml:space="preserve"><value>Ngôn ngữ</value></data>
+  <data name="Settings.LockNow" xml:space="preserve"><value>Khóa ngay (Ctrl+L)</value></data>
+  <data name="Settings.MultiVault" xml:space="preserve"><value>Danh sách Két (Vaults)</value></data>
+  <data name="Settings.PinLockDesc" xml:space="preserve"><value>Bảo vệ sổ tài chính bằng mã PIN 6 chữ số (mã hóa PBKDF2-HMAC-SHA512 + DPAPI). Tự động khóa khi khởi động, khi không thao tác theo thời gian cài đặt, hoặc bấm Ctrl+L.</value></data>
+  <data name="Settings.PinLockHeading" xml:space="preserve"><value>Khóa ứng dụng bằng mã PIN</value></data>
+  <data name="Settings.PinStatusDisabled" xml:space="preserve"><value>Chưa bật</value></data>
+  <data name="Settings.PinStatusEnabled" xml:space="preserve"><value>Đang bật</value></data>
+  <data name="Settings.RecoveryRotated" xml:space="preserve"><value>Đã đổi Recovery Key thành công. Hãy lưu giữ ngoại tuyến.</value></data>
+  <data name="Settings.RemovePin" xml:space="preserve"><value>Tắt mã PIN</value></data>
+  <data name="Settings.RemovePinConfirm" xml:space="preserve"><value>Nhập mã PIN hiện tại để tắt khóa ứng dụng. Dữ liệu két vẫn được mã hóa AES-256 trên thiết bị.</value></data>
+  <data name="Settings.RestoreBackupBtn" xml:space="preserve"><value>Khôi phục .lvbackup</value></data>
+  <data name="Settings.RotateRecoveryBtn" xml:space="preserve"><value>Đổi Recovery Key</value></data>
+  <data name="Settings.RotateRecoveryConfirm" xml:space="preserve"><value>Thao tác này sẽ vô hiệu hóa Recovery Key cũ và tạo mã mới. Tiếp tục?</value></data>
+  <data name="Settings.SavedSuccess" xml:space="preserve"><value>Đã lưu cài đặt.</value></data>
+  <data name="Settings.Subtitle" xml:space="preserve"><value>Tùy chọn chung, quản lý Đa két, sao lưu mã hóa, nhật ký chẩn đoán &amp; cập nhật.</value></data>
+  <data name="Settings.Theme" xml:space="preserve"><value>Giao diện</value></data>
+  <data name="Settings.Title" xml:space="preserve"><value>Cài đặt hệ thống</value></data>
+  <data name="Settings.VaultCreatedTitle" xml:space="preserve"><value>Đã tạo két — Lưu Recovery Key</value></data>
+  <data name="Settings.VaultSwitched" xml:space="preserve"><value>Đã chuyển két hoạt động.</value></data>
+  <data name="Transactions.NewEntry" xml:space="preserve"><value>Giao dịch mới</value></data>
 </root>

@@ -299,4 +299,160 @@
   <data name="Recurring.DeleteMessage" xml:space="preserve"><value>Delete this recurring rule? Previously posted transactions remain intact.</value></data>
   <data name="Recurring.NeedAccountTitle" xml:space="preserve"><value>No accounts yet</value></data>
   <data name="Recurring.NeedAccountMessage" xml:space="preserve"><value>Please create at least one account in Accounts &amp; Wallets before adding a recurring rule.</value></data>
+
+  <data name="About.NoReleaseNotes" xml:space="preserve"><value>No release notes available yet.</value></data>
+  <data name="About.ReleaseNotesHeading" xml:space="preserve"><value>What's new in releases</value></data>
+  <data name="Accounts.CurrencyField" xml:space="preserve"><value>Base Currency</value></data>
+  <data name="Accounts.NameField" xml:space="preserve"><value>Name</value></data>
+  <data name="Assets.AllocationHeading" xml:space="preserve"><value>Asset Class Allocation</value></data>
+  <data name="Assets.HoldingsHeading" xml:space="preserve"><value>Holdings &amp; Valuations</value></data>
+  <data name="Assets.Subtitle" xml:space="preserve"><value>Portfolio allocation, manual gold/stock price updates, and unrealized P&amp;L.</value></data>
+  <data name="Assets.TotalPortfolio" xml:space="preserve"><value>TOTAL PORTFOLIO VALUE</value></data>
+  <data name="Assets.UnrealizedPnl" xml:space="preserve"><value>UNREALIZED P&amp;L</value></data>
+  <data name="Budgets.Allocate" xml:space="preserve"><value>Set Envelope</value></data>
+  <data name="Budgets.Allocated" xml:space="preserve"><value>ALLOCATED</value></data>
+  <data name="Budgets.AmountMinor" xml:space="preserve"><value>Monthly Budget Amount</value></data>
+  <data name="Budgets.Category" xml:space="preserve"><value>Category</value></data>
+  <data name="Budgets.EmptyDesc" xml:space="preserve"><value>Allocate a monthly limit to an expense category to track daily burn rate.</value></data>
+  <data name="Budgets.EmptyTitle" xml:space="preserve"><value>No envelopes set for this month</value></data>
+  <data name="Budgets.EnvelopesHeading" xml:space="preserve"><value>Monthly Envelopes</value></data>
+  <data name="Budgets.Remaining" xml:space="preserve"><value>REMAINING</value></data>
+  <data name="Budgets.Rollover" xml:space="preserve"><value>Rollover</value></data>
+  <data name="Budgets.RolloverEnabled" xml:space="preserve"><value>Enable Rollover to Next Month</value></data>
+  <data name="Budgets.Saved" xml:space="preserve"><value>Budget envelope saved.</value></data>
+  <data name="Budgets.Spent" xml:space="preserve"><value>SPENT</value></data>
+  <data name="Budgets.Subtitle" xml:space="preserve"><value>Monthly spending envelopes with daily burn rate projection and rollover.</value></data>
+  <data name="Budgets.UnallocatedHeading" xml:space="preserve"><value>Unallocated Categories</value></data>
+  <data name="Common.Expense" xml:space="preserve"><value>Expense</value></data>
+  <data name="Common.Income" xml:space="preserve"><value>Income</value></data>
+  <data name="Common.Refresh" xml:space="preserve"><value>Refresh</value></data>
+  <data name="Common.Save" xml:space="preserve"><value>Save</value></data>
+  <data name="Dashboard.ActionRail" xml:space="preserve"><value>Action Rail</value></data>
+  <data name="Dashboard.ActionRailEmpty" xml:space="preserve"><value>All caught up — no overdue bills, budget overruns, or unreconciled entries.</value></data>
+  <data name="Dashboard.CashflowTrend" xml:space="preserve"><value>6-Month Cashflow Trend</value></data>
+  <data name="Dashboard.Dti" xml:space="preserve"><value>DEBT-TO-INCOME (DTI)</value></data>
+  <data name="Dashboard.HealthMetrics" xml:space="preserve"><value>Financial Health Ratios</value></data>
+  <data name="Dashboard.Integrity" xml:space="preserve"><value>DB INTEGRITY</value></data>
+  <data name="Dashboard.IntegrityCheck" xml:space="preserve"><value>Verify DB</value></data>
+  <data name="Dashboard.MonthExpense" xml:space="preserve"><value>THIS MONTH EXPENSE</value></data>
+  <data name="Dashboard.MonthIncome" xml:space="preserve"><value>THIS MONTH INCOME</value></data>
+  <data name="Dashboard.MonthsUnit" xml:space="preserve"><value>months</value></data>
+  <data name="Dashboard.NetWorth" xml:space="preserve"><value>NET WORTH</value></data>
+  <data name="Dashboard.PartialHistoryNotice" xml:space="preserve"><value>Less than 3 months of transaction history available. Emergency Runway will become more accurate as you record more months.</value></data>
+  <data name="Dashboard.Runway" xml:space="preserve"><value>EMERGENCY RUNWAY</value></data>
+  <data name="Dashboard.SavingsRate" xml:space="preserve"><value>SAVINGS RATE</value></data>
+  <data name="Dashboard.SettingsRecoveredMessage" xml:space="preserve"><value>Corrupt settings.json was backed up and defaults restored.</value></data>
+  <data name="Dashboard.SettingsRecoveredTitle" xml:space="preserve"><value>Settings Recovered</value></data>
+  <data name="Dashboard.Subtitle" xml:space="preserve"><value>Net Worth, Runway, Cashflow &amp; Actionable Alerts · 100% Local-First</value></data>
+  <data name="Dashboard.Title" xml:space="preserve"><value>Financial Health Dashboard</value></data>
+  <data name="Debts.Configure" xml:space="preserve"><value>Configure Profile</value></data>
+  <data name="Debts.ExtraPayment" xml:space="preserve"><value>Extra Monthly Payment</value></data>
+  <data name="Debts.InterestSaved" xml:space="preserve"><value>INTEREST SAVED BY AVALANCHE</value></data>
+  <data name="Debts.ListHeading" xml:space="preserve"><value>Credit Cards &amp; Loans</value></data>
+  <data name="Debts.MinPayment" xml:space="preserve"><value>MONTHLY MINIMUMS</value></data>
+  <data name="Debts.Simulate" xml:space="preserve"><value>Recalculate</value></data>
+  <data name="Debts.SimulatorHeading" xml:space="preserve"><value>Snowball vs Avalanche Simulator</value></data>
+  <data name="Debts.Subtitle" xml:space="preserve"><value>Track credit card statement/due dates, installments, and Snowball vs Avalanche payoff.</value></data>
+  <data name="Debts.TotalDebt" xml:space="preserve"><value>TOTAL DEBT</value></data>
+  <data name="ErrorFallback.CopyDetails" xml:space="preserve"><value>Copy Details</value></data>
+  <data name="ErrorFallback.OpenDataFolder" xml:space="preserve"><value>Open Data Folder</value></data>
+  <data name="ErrorFallback.OpenRecovery" xml:space="preserve"><value>Unlock with Recovery Key</value></data>
+  <data name="ErrorFallback.Title" xml:space="preserve"><value>Recovery Required</value></data>
+  <data name="Forecast.AddWhatIf" xml:space="preserve"><value>Add What-If</value></data>
+  <data name="Forecast.ChartHeading" xml:space="preserve"><value>Projected Cumulative Cashflow</value></data>
+  <data name="Forecast.Reset" xml:space="preserve"><value>Reset</value></data>
+  <data name="Forecast.SafetyBuffer" xml:space="preserve"><value>Safety Buffer</value></data>
+  <data name="Forecast.ScenarioHeading" xml:space="preserve"><value>Scenario Controls</value></data>
+  <data name="Forecast.StartingLiquid" xml:space="preserve"><value>STARTING LIQUID CASH</value></data>
+  <data name="Forecast.Subtitle" xml:space="preserve"><value>Non-destructive 3–12 month cashflow projections with safety buffer and What-If toggles.</value></data>
+  <data name="Forecast.TableHeading" xml:space="preserve"><value>Monthly Breakdown</value></data>
+  <data name="Forecast.WhatIfHeading" xml:space="preserve"><value>WHAT-IF EVENTS (ZERO MUTATION TO LEDGER)</value></data>
+  <data name="Import.AddRule" xml:space="preserve"><value>Add Rule</value></data>
+  <data name="Import.AmountCol" xml:space="preserve"><value>Amount Col</value></data>
+  <data name="Import.Commit" xml:space="preserve"><value>Import Rows</value></data>
+  <data name="Import.DateCol" xml:space="preserve"><value>Date Col</value></data>
+  <data name="Import.Delimiter" xml:space="preserve"><value>Delimiter</value></data>
+  <data name="Import.DescCol" xml:space="preserve"><value>Desc Col</value></data>
+  <data name="Import.FilePath" xml:space="preserve"><value>CSV File Path</value></data>
+  <data name="Import.OffsetAccount" xml:space="preserve"><value>Offset Expense/Income Account</value></data>
+  <data name="Import.Preview" xml:space="preserve"><value>Preview CSV</value></data>
+  <data name="Import.RulesHeading" xml:space="preserve"><value>Auto-Categorization Rules</value></data>
+  <data name="Import.RulesSubtitle" xml:space="preserve"><value>Matched in priority order during preview. Regex rules enforce a strict 100ms timeout.</value></data>
+  <data name="Import.SkipRows" xml:space="preserve"><value>Skip Rows</value></data>
+  <data name="Import.Step1Heading" xml:space="preserve"><value>1. CSV File &amp; Column Mapping</value></data>
+  <data name="Import.Step3Heading" xml:space="preserve"><value>2. Preview &amp; Deduplication</value></data>
+  <data name="Import.Subtitle" xml:space="preserve"><value>CSV bank statement import with SHA-256 deduplication, 100ms ReDoS-safe Auto-Rules &amp; background execution.</value></data>
+  <data name="Import.TargetAccount" xml:space="preserve"><value>Target Bank/Wallet Account</value></data>
+  <data name="Lock.ConfirmPin" xml:space="preserve"><value>Confirm new PIN</value></data>
+  <data name="Lock.CurrentPinRequired" xml:space="preserve"><value>Please enter your current PIN.</value></data>
+  <data name="Lock.InvalidPin" xml:space="preserve"><value>Invalid PIN.</value></data>
+  <data name="Lock.PinMismatch" xml:space="preserve"><value>Confirmation PIN does not match.</value></data>
+  <data name="Lock.PinMustBe6Digits" xml:space="preserve"><value>PIN must be exactly 6 digits (0-9).</value></data>
+  <data name="Lock.PinRemoved" xml:space="preserve"><value>App PIN lock has been disabled.</value></data>
+  <data name="Logs.Clear" xml:space="preserve"><value>Clear logs</value></data>
+  <data name="Logs.ClearConfirm" xml:space="preserve"><value>Are you sure you want to clear all log history? Active log files will be truncated.</value></data>
+  <data name="Logs.ClearedSuccess" xml:space="preserve"><value>Cleared log history ({0} deleted, {1} truncated).</value></data>
+  <data name="Logs.ClearTitle" xml:space="preserve"><value>Clear log history</value></data>
+  <data name="Logs.CopiedCount" xml:space="preserve"><value>Copied {0} log lines to clipboard.</value></data>
+  <data name="Logs.CopiedLine" xml:space="preserve"><value>Copied log line.</value></data>
+  <data name="Logs.CopyAll" xml:space="preserve"><value>Copy logs</value></data>
+  <data name="Logs.CorrelationId" xml:space="preserve"><value>ACTIVE CORRELATION ID</value></data>
+  <data name="Logs.EmptyDescription" xml:space="preserve"><value>Try changing the log level filter or search keyword.</value></data>
+  <data name="Logs.EmptyTitle" xml:space="preserve"><value>No matching log entries</value></data>
+  <data name="Logs.Export" xml:space="preserve"><value>Export logs</value></data>
+  <data name="Logs.ExportedSuccess" xml:space="preserve"><value>Exported {0} log lines to {1}.</value></data>
+  <data name="Logs.ExportFailedTitle" xml:space="preserve"><value>Export failed</value></data>
+  <data name="Logs.NothingToExport" xml:space="preserve"><value>No log data to export.</value></data>
+  <data name="Logs.PaginationUnit" xml:space="preserve"><value>log lines</value></data>
+  <data name="Logs.PiiMasking" xml:space="preserve"><value>PII MASKING</value></data>
+  <data name="Logs.PiiMaskingEnabled" xml:space="preserve"><value>Enabled (keys, PIN, secrets, amounts redacted)</value></data>
+  <data name="Logs.RuntimeDiagnostics" xml:space="preserve"><value>Runtime Diagnostics</value></data>
+  <data name="Logs.SearchPlaceholder" xml:space="preserve"><value>Filter log entries...</value></data>
+  <data name="Logs.WorkingSetRam" xml:space="preserve"><value>WORKING SET RAM</value></data>
+  <data name="Receipts.Attach" xml:space="preserve"><value>Attach Receipt</value></data>
+  <data name="Receipts.Preview" xml:space="preserve"><value>Decrypted Preview</value></data>
+  <data name="Receipts.StoredSuccess" xml:space="preserve"><value>Receipt encrypted (AES-256-GCM) and stored.</value></data>
+  <data name="Receipts.Subtitle" xml:space="preserve"><value>AES-256-GCM encrypted receipt storage with on-demand decryption and &lt;= 20 MB LRU cache.</value></data>
+  <data name="Recurring.AddRule" xml:space="preserve"><value>Add recurring rule</value></data>
+  <data name="Recurring.DueSoonCount" xml:space="preserve"><value>OVERDUE / DUE SOON</value></data>
+  <data name="Recurring.MonthlyTotal" xml:space="preserve"><value>EST. / MONTH</value></data>
+  <data name="Recurring.RulesHeading" xml:space="preserve"><value>Recurring rules</value></data>
+  <data name="Recurring.Subtitle" xml:space="preserve"><value>Recurring bill reminders and one-tap double-entry posting.</value></data>
+  <data name="Recurring.YearlyTotal" xml:space="preserve"><value>EST. / YEAR</value></data>
+  <data name="Settings.AuditLogs" xml:space="preserve"><value>Security Audit Logs (Append-Only)</value></data>
+  <data name="Settings.AutoLockMinutes" xml:space="preserve"><value>Auto-lock after (minutes, 0 = off)</value></data>
+  <data name="Settings.BackupCreated" xml:space="preserve"><value>Encrypted backup created</value></data>
+  <data name="Settings.BackupDesc" xml:space="preserve"><value>Create an AES-256-GCM .lvbackup independent of Windows DPAPI, or export ledger entries to CSV.</value></data>
+  <data name="Settings.BackupExport" xml:space="preserve"><value>Security, Backup &amp; Export</value></data>
+  <data name="Settings.BackupPasswordPrompt" xml:space="preserve"><value>Backup Password (min 8 chars)</value></data>
+  <data name="Settings.BackupPathField" xml:space="preserve"><value>Backup File Path (.lvbackup)</value></data>
+  <data name="Settings.BackupRestored" xml:space="preserve"><value>Vault restored from encrypted backup.</value></data>
+  <data name="Settings.ChangePin" xml:space="preserve"><value>Change PIN</value></data>
+  <data name="Settings.CreateBackupBtn" xml:space="preserve"><value>Create .lvbackup</value></data>
+  <data name="Settings.CreateVault" xml:space="preserve"><value>Create Vault</value></data>
+  <data name="Settings.CsvExported" xml:space="preserve"><value>CSV exported</value></data>
+  <data name="Settings.DefaultPrivacyMask" xml:space="preserve"><value>Mask amounts on startup</value></data>
+  <data name="Settings.EnablePin" xml:space="preserve"><value>Set PIN</value></data>
+  <data name="Settings.ExportCsvBtn" xml:space="preserve"><value>Export CSV</value></data>
+  <data name="Settings.General" xml:space="preserve"><value>General Preferences</value></data>
+  <data name="Settings.Language" xml:space="preserve"><value>Language</value></data>
+  <data name="Settings.LockNow" xml:space="preserve"><value>Lock now (Ctrl+L)</value></data>
+  <data name="Settings.MultiVault" xml:space="preserve"><value>Vaults</value></data>
+  <data name="Settings.PinLockDesc" xml:space="preserve"><value>Protect your ledger with a 6-digit PIN (PBKDF2-HMAC-SHA512 + DPAPI). Locks automatically on startup, after idle timeout, or via Ctrl+L.</value></data>
+  <data name="Settings.PinLockHeading" xml:space="preserve"><value>App Lock with PIN</value></data>
+  <data name="Settings.PinStatusDisabled" xml:space="preserve"><value>Disabled</value></data>
+  <data name="Settings.PinStatusEnabled" xml:space="preserve"><value>Enabled</value></data>
+  <data name="Settings.RecoveryRotated" xml:space="preserve"><value>Recovery key rotated successfully. Store it offline.</value></data>
+  <data name="Settings.RemovePin" xml:space="preserve"><value>Disable PIN</value></data>
+  <data name="Settings.RemovePinConfirm" xml:space="preserve"><value>Enter your current PIN to disable app lock. Your vault data remains AES-256 encrypted on disk.</value></data>
+  <data name="Settings.RestoreBackupBtn" xml:space="preserve"><value>Restore .lvbackup</value></data>
+  <data name="Settings.RotateRecoveryBtn" xml:space="preserve"><value>Rotate Recovery Key</value></data>
+  <data name="Settings.RotateRecoveryConfirm" xml:space="preserve"><value>This invalidates the previous Recovery Key and generates a new one. Continue?</value></data>
+  <data name="Settings.SavedSuccess" xml:space="preserve"><value>Settings saved.</value></data>
+  <data name="Settings.Subtitle" xml:space="preserve"><value>General preferences, multi-vault management, encrypted backups, diagnostics &amp; updates.</value></data>
+  <data name="Settings.Theme" xml:space="preserve"><value>Theme</value></data>
+  <data name="Settings.Title" xml:space="preserve"><value>System Settings</value></data>
+  <data name="Settings.VaultCreatedTitle" xml:space="preserve"><value>Vault Created — Save Recovery Key</value></data>
+  <data name="Settings.VaultSwitched" xml:space="preserve"><value>Active vault switched.</value></data>
+  <data name="Transactions.NewEntry" xml:space="preserve"><value>New Entry</value></data>
 </root>
