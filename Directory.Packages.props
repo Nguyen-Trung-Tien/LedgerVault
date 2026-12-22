@@ -6,8 +6,8 @@
   <ItemGroup>
     <!-- MVVM & DI -->
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="10.0.16" />
-    <PackageVersion Include="Microsoft.Extensions.Logging" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0" />
+    <PackageVersion Include="Microsoft.Extensions.Logging" Version="11.0.0" />
 
     <!-- Storage & SQLCipher -->
     <PackageVersion Include="Microsoft.Data.Sqlite.Core" Version="10.0.16" />
@@ -19,7 +19,7 @@
     <!-- Logging -->
     <PackageVersion Include="Serilog" Version="4.4.2" />
     <PackageVersion Include="Serilog.Sinks.File" Version="8.0.0" />
-    <PackageVersion Include="Serilog.Extensions.Logging" Version="10.0.0" />
+    <PackageVersion Include="Serilog.Extensions.Logging" Version="11.0.1" />
 
     <!-- WinUI 3 -->
     <PackageVersion Include="Microsoft.WindowsAppSDK" Version="2.7.2" />
