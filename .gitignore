@@ -1,0 +1,44 @@
+# Build outputs
+bin/
+obj/
+AppPackages/
+BundleArtifacts/
+*.appx
+*.msix
+*.msixbundle
+*.msixupload
+*.appxbundle
+*.appxupload
+*.user
+*.suo
+*.cache
+.vs/
+.vscode/
+
+# Secrets, certificates, keys (Tier 4 Deny-All)
+.env
+.env.*
+*.pfx
+*.snk
+*.cer
+*.key
+*.pem
+*.p12
+*.jks
+vault.recovery.envelope
+
+# Local databases, backups & runtime data
+*.db
+*.db-wal
+*.db-shm
+*.lvbackup
+receipts/
+logs/
+backups/
+config/settings.json
+settings.corrupt.*.json
+
+# OS files
+Thumbs.db
+Desktop.ini
+.DS_Store

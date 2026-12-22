@@ -1,0 +1,17 @@
+---
+description: LedgerVault architecture, security, threading, and Obsidian Vault UI governance rules
+globs: **/*
+alwaysApply: true
+---
+
+# LedgerVault — Mandatory Rules
+
+Follow `AGENTS.md`, `docs/`, and `.agents/rules/` strictly:
+
+1. **Architecture:** Clean Architecture/MVVM (`Domain`, `Application`, `Infrastructure`, `App.WinUI`). `Domain` must never reference WinUI or SQLite.
+2. **Stack & Security:** `.NET 10 LTS` + WinUI 3 Stable + SQLite WAL/SQLCipher + Windows DPAPI. Central Package Management (`Directory.Packages.props`) and `NuGetAudit` (`NU1902;NU1903;NU1904` fail build). Self-Contained + MSIX App Installer.
+3. **Money Precision:** Never use `float`, `double`, or SQLite `REAL`. Use `INTEGER`/`long` (minor units) and `TEXT`/`decimal` (rates/quantities). Enforce Double-Entry invariant `Sum(Debit) == Sum(Credit)`.
+4. **Threading & Lifecycle:** Never call `.Result`, `.Wait()`, or `.GetAwaiter().GetResult()`. Always accept `CancellationToken` and dispose streams/connections deterministically.
+5. **UI Anti-Slop (Obsidian Vault):** Use `ThemeResource` tokens only (no hardcoded HEX). No Glassmorphism on data tables. Asymmetric grids, `tabular-nums`, virtualization for >50 rows, 0 Emoji (`Segoe Fluent Icons` only), 5 UI states, keyboard shortcuts, Dirty State Guard.
+6. **Errors & i18n:** Return `Result<T, AppError>` mapped 1-1 to `vi`/`en` i18n keys. Never return hardcoded error strings from Core.
+7. **Safety:** 100% parameterized SQL, `SafePathValidator` (`Path.GetFullPath()`), append-only `audit_logs`, no secrets in logs/JSON.

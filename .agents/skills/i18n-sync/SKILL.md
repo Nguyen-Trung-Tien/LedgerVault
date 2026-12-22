@@ -1,0 +1,20 @@
+---
+name: i18n-sync
+description: Keep Vietnamese (vi) and English (en) resource strings and ERROR_CODES strictly synchronized across LedgerVault without hardcoded UI or error text.
+---
+
+# Skill: i18n Sync (`vi` ↔ `en`)
+
+## Khi nào sử dụng
+Khi thêm màn hình mới, nút bấm, nhãn, tooltip, hoặc mã lỗi `ERROR_CODES`.
+
+## Quy trình bắt buộc
+1. **Không chuỗi cứng:** Cấm hard-code text hiển thị trong XAML/ViewModel và cấm Core/Application trả chuỗi lỗi cứng.
+2. **Ánh xạ 1-1 mã lỗi:** Mỗi `ERROR_CODE` trong `docs/04-ipc-api-contract-errors.md` phải có `I18nKey` tương ứng ở cả 2 file:
+   - `Strings/vi/Resources.resw` *(mặc định)*
+   - `Strings/en/Resources.resw`
+3. **Kiểm tra thuật ngữ tài chính:** Giữ nhất quán thuật ngữ (Ví dụ: *Sổ cái kép / Double-Entry Ledger*, *Đối soát / Reconcile*, *Bút toán đảo / Reversal Entry*, *Dự phòng khẩn cấp / Emergency Runway*, *Tốc độ đốt tiền / Burn Rate*).
+4. **Kiểm tra định dạng số & tiền tệ:**
+   - `VND`: không số lẻ (`12.500.000 ₫`).
+   - `USD`: 2 số lẻ (`$1,250.50`).
+5. **Xác nhận:** Chạy bước kiểm tra đồng bộ key `vi` ↔ `en` trong `scripts/verify.ps1` (không key thiếu, không key rỗng).
