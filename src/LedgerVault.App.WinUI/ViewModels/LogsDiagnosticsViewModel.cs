@@ -64,8 +64,20 @@ public sealed partial class LogsDiagnosticsViewModel(
             return [];
         }
 
+        const long maxTailBytes = 64 * 1024;
         using var stream = new FileStream(latestFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        if (stream.Length > maxTailBytes)
+        {
+            stream.Seek(-maxTailBytes, SeekOrigin.End);
+        }
+
         using var reader = new StreamReader(stream);
+        if (stream.Position > 0)
+        {
+            // Discard potentially partial first line after seeking.
+            _ = reader.ReadLine();
+        }
+
         var all = new List<string>();
         while (reader.ReadLine() is { } line)
         {

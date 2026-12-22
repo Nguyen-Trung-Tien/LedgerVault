@@ -32,15 +32,29 @@ public sealed class AppLockService(
 
     private readonly int _iterations = Math.Max(pbkdf2Iterations, MinIterations);
     private readonly Dictionary<string, LockoutTracker> _trackers = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _lockedVaults = new(StringComparer.Ordinal);
     private readonly object _trackerLock = new();
-    private bool _isLocked;
+    private string _lastVaultId = "default";
 
     public event EventHandler<AppLockState>? LockStateChanged;
 
-    public bool IsLocked => Volatile.Read(ref _isLocked);
+    public bool IsLocked
+    {
+        get
+        {
+            lock (_trackerLock)
+            {
+                return _lockedVaults.Contains(_lastVaultId);
+            }
+        }
+    }
 
     public async Task<AppLockState> GetStateAsync(string vaultId, CancellationToken ct = default)
     {
+        lock (_trackerLock)
+        {
+            _lastVaultId = vaultId;
+        }
         var hasPin = await secretStore.ExistsAsync(BuildScope(vaultId), PinSecretName, ct).ConfigureAwait(false);
         return BuildState(vaultId, hasPin);
     }
@@ -141,7 +155,7 @@ public sealed class AppLockService(
         CryptographicOperations.ZeroMemory(unwrapResult.Value);
 
         ClearLockout(vaultId);
-        Volatile.Write(ref _isLocked, false);
+        SetVaultLocked(vaultId, false);
         var hasPin = await secretStore.ExistsAsync(BuildScope(vaultId), PinSecretName, ct).ConfigureAwait(false);
         NotifyStateChanged(vaultId, hasPin);
         return Result<Unit>.Ok(Unit.Value);
@@ -165,7 +179,7 @@ public sealed class AppLockService(
             }
 
             ClearLockout(vaultId);
-            Volatile.Write(ref _isLocked, false);
+            SetVaultLocked(vaultId, false);
             var hasPin = await secretStore.ExistsAsync(BuildScope(vaultId), PinSecretName, ct).ConfigureAwait(false);
             NotifyStateChanged(vaultId, hasPin);
             return Result<Unit>.Ok(Unit.Value);
@@ -179,7 +193,7 @@ public sealed class AppLockService(
 
     public async Task LockAsync(string vaultId, CancellationToken ct = default)
     {
-        Volatile.Write(ref _isLocked, true);
+        SetVaultLocked(vaultId, true);
         await TryAuditAsync(vaultId, AuditEventCodes.VaultLocked, ct).ConfigureAwait(false);
         var hasPin = await secretStore.ExistsAsync(BuildScope(vaultId), PinSecretName, ct).ConfigureAwait(false);
         NotifyStateChanged(vaultId, hasPin);
@@ -253,7 +267,7 @@ public sealed class AppLockService(
             ClearLockout(vaultId);
             if (unlockOnSuccess)
             {
-                Volatile.Write(ref _isLocked, false);
+                SetVaultLocked(vaultId, false);
                 NotifyStateChanged(vaultId, hasPin: true);
             }
 
@@ -332,6 +346,22 @@ public sealed class AppLockService(
         }
     }
 
+    private void SetVaultLocked(string vaultId, bool locked)
+    {
+        lock (_trackerLock)
+        {
+            _lastVaultId = vaultId;
+            if (locked)
+            {
+                _lockedVaults.Add(vaultId);
+            }
+            else
+            {
+                _lockedVaults.Remove(vaultId);
+            }
+        }
+    }
+
     private AppLockState BuildState(string vaultId, bool hasPin)
     {
         lock (_trackerLock)
@@ -344,7 +374,7 @@ public sealed class AppLockService(
 
             return new AppLockState(
                 ActiveVaultId: vaultId,
-                IsLocked: IsLocked,
+                IsLocked: _lockedVaults.Contains(vaultId),
                 HasPinConfigured: hasPin,
                 FailedAttempts: tracker?.FailedAttempts ?? 0,
                 LockedOutUntilUtc: remaining > 0 ? until : null,

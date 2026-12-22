@@ -131,10 +131,26 @@ public interface IBackgroundTaskRunner
 }
 
 /// <summary>
+/// Read model for journal entry listings in the Transactions ledger view.
+/// </summary>
+public sealed record JournalEntrySummary(
+    JournalEntry Entry,
+    long TotalDebitMinor,
+    string Currency,
+    int LineCount,
+    string AccountsSummary);
+
+/// <summary>
 /// Core transactional double-entry ledger write/query contract with Optimistic Locking.
 /// </summary>
 public interface ILedgerService
 {
+    Task<Result<IReadOnlyList<JournalEntrySummary>>> ListJournalEntriesAsync(
+        string vaultId,
+        string? searchQuery = null,
+        int limit = 200,
+        CancellationToken ct = default);
+
     Task<Result<JournalEntry>> PostJournalEntryAsync(
         PostJournalEntryRequest request,
         CancellationToken ct = default);

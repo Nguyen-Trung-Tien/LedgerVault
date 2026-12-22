@@ -22,6 +22,94 @@ public sealed class LedgerService(
     ISqliteConnectionFactory connectionFactory,
     ILogger<LedgerService> logger) : ILedgerService
 {
+    public async Task<Result<IReadOnlyList<JournalEntrySummary>>> ListJournalEntriesAsync(
+        string vaultId,
+        string? searchQuery = null,
+        int limit = 200,
+        CancellationToken ct = default)
+    {
+        if (Guards.Required(vaultId, "vaultId") is { } guardErr)
+        {
+            return Result<IReadOnlyList<JournalEntrySummary>>.Fail(guardErr);
+        }
+
+        var connResult = await connectionFactory.OpenVaultConnectionAsync(vaultId, ct).ConfigureAwait(false);
+        if (!connResult.IsSuccess || connResult.Value is null)
+        {
+            return Result<IReadOnlyList<JournalEntrySummary>>.Fail(
+                connResult.Error ?? ErrorCatalog.Create(ErrorCodes.InternalUnexpected));
+        }
+
+        var boundedLimit = Math.Clamp(limit, 1, 1000);
+        var hasSearch = !string.IsNullOrWhiteSpace(searchQuery);
+        var pattern = hasSearch ? $"%{searchQuery!.Trim()}%" : "%";
+
+        try
+        {
+            await using var connection = connResult.Value;
+            await using var cmd = connection.CreateCommand();
+            cmd.CommandText = """
+                SELECT je.id, je.entry_date, je.description, je.status, je.entry_type,
+                       je.reversed_entry_id, je.import_batch_id, je.recurring_rule_id,
+                       je.import_hash, je.notes, je.version, je.created_at, je.updated_at,
+                       COALESCE(SUM(CASE WHEN jl.direction = 'DEBIT' THEN jl.amount_minor ELSE 0 END), 0) AS total_debit_minor,
+                       COALESCE(MAX(jl.currency), 'VND') AS currency,
+                       COUNT(jl.id) AS line_count,
+                       COALESCE(GROUP_CONCAT(DISTINCT a.name), '') AS accounts_summary
+                FROM journal_entries je
+                LEFT JOIN journal_lines jl ON jl.entry_id = je.id
+                LEFT JOIN accounts a ON a.id = jl.account_id
+                WHERE (@has_search = 0 OR je.description LIKE @pattern OR COALESCE(je.notes, '') LIKE @pattern)
+                GROUP BY je.id, je.entry_date, je.description, je.status, je.entry_type,
+                         je.reversed_entry_id, je.import_batch_id, je.recurring_rule_id,
+                         je.import_hash, je.notes, je.version, je.created_at, je.updated_at
+                ORDER BY je.entry_date DESC, je.created_at DESC
+                LIMIT @limit;
+                """;
+            cmd.Parameters.AddWithValue("@has_search", hasSearch ? 1 : 0);
+            cmd.Parameters.AddWithValue("@pattern", pattern);
+            cmd.Parameters.AddWithValue("@limit", boundedLimit);
+
+            var results = new List<JournalEntrySummary>();
+            await using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            while (await reader.ReadAsync(ct).ConfigureAwait(false))
+            {
+                var entry = new JournalEntry(
+                    Id: reader.GetString(0),
+                    EntryDate: reader.GetString(1),
+                    Description: reader.GetString(2),
+                    Status: ParseEntryStatus(reader.GetString(3)),
+                    EntryType: ParseEntryType(reader.GetString(4)),
+                    ReversedEntryId: reader.IsDBNull(5) ? null : reader.GetString(5),
+                    ImportBatchId: reader.IsDBNull(6) ? null : reader.GetString(6),
+                    RecurringRuleId: reader.IsDBNull(7) ? null : reader.GetString(7),
+                    ImportHash: reader.IsDBNull(8) ? null : reader.GetString(8),
+                    Notes: reader.IsDBNull(9) ? null : reader.GetString(9),
+                    Version: reader.GetInt32(10),
+                    CreatedAt: reader.GetString(11),
+                    UpdatedAt: reader.GetString(12));
+
+                results.Add(new JournalEntrySummary(
+                    Entry: entry,
+                    TotalDebitMinor: reader.GetInt64(13),
+                    Currency: reader.GetString(14),
+                    LineCount: reader.GetInt32(15),
+                    AccountsSummary: reader.GetString(16)));
+            }
+
+            return Result<IReadOnlyList<JournalEntrySummary>>.Ok(results);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (SqliteException ex)
+        {
+            logger.LogError(ex, "SQLite failure listing journal entries (code {Code}).", ex.SqliteErrorCode);
+            return MapSqliteError<IReadOnlyList<JournalEntrySummary>>(ex);
+        }
+    }
+
     public async Task<Result<JournalEntry>> PostJournalEntryAsync(
         PostJournalEntryRequest request,
         CancellationToken ct = default)

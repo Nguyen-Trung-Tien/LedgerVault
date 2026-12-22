@@ -318,6 +318,9 @@ public sealed class VaultService(
 
             _ = await secretStore.DeleteSecretAsync($"applock::{vaultId}", "pin.v1", ct).ConfigureAwait(false);
 
+            // Checkpoint WAL and clear SQLite pools before removing vault files from disk.
+            await CheckpointAndCloseVaultAsync(vaultId, ct).ConfigureAwait(false);
+
             var vaultDir = appPaths.GetVaultDirectory(vaultId);
             if (Directory.Exists(vaultDir))
             {
@@ -343,6 +346,37 @@ public sealed class VaultService(
         finally
         {
             _registryGate.Release();
+        }
+    }
+
+    private async Task CheckpointAndCloseVaultAsync(string vaultId, CancellationToken ct)
+    {
+        if (!File.Exists(appPaths.GetVaultDatabasePath(vaultId)))
+        {
+            return;
+        }
+
+        await connectionFactory.WriteGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var connRes = await connectionFactory.OpenVaultConnectionAsync(vaultId, ct).ConfigureAwait(false);
+            if (connRes.IsSuccess && connRes.Value is not null)
+            {
+                await using var conn = connRes.Value;
+                await using var cmd = conn.CreateCommand();
+                cmd.CommandText = "PRAGMA wal_checkpoint(TRUNCATE);";
+                await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Could not checkpoint WAL before deleting vault {VaultId}.", vaultId);
+        }
+        finally
+        {
+            connectionFactory.WriteGate.Release();
         }
     }
 

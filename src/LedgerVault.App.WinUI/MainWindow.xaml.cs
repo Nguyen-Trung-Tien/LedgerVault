@@ -24,6 +24,9 @@ public sealed partial class MainWindow : Window
     private readonly ISettingsService _settingsService;
     private readonly LocalizationService _loc;
     private readonly ThemeService _themeService;
+    private readonly PrivacyMaskService _privacyMask;
+    private readonly IVaultService _vaultService;
+    private readonly IAppLockService _appLockService;
 
     private static readonly (string Tag, string I18nKey, string FallbackTitle, string Glyph)[] CommandItems =
     [
@@ -50,6 +53,9 @@ public sealed partial class MainWindow : Window
         _settingsService = App.Services.GetRequiredService<ISettingsService>();
         _loc = App.Services.GetRequiredService<LocalizationService>();
         _themeService = App.Services.GetRequiredService<ThemeService>();
+        _privacyMask = App.Services.GetRequiredService<PrivacyMaskService>();
+        _vaultService = App.Services.GetRequiredService<IVaultService>();
+        _appLockService = App.Services.GetRequiredService<IAppLockService>();
 
         var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
         var windowId = Win32Interop.GetWindowIdFromWindow(hwnd);
@@ -75,6 +81,25 @@ public sealed partial class MainWindow : Window
 
         NavView.SelectedItem = NavView.MenuItems[0];
         NavigateTo("dashboard");
+        _ = EnforceStartupLockIfPinConfiguredAsync();
+    }
+
+    private async Task EnforceStartupLockIfPinConfiguredAsync()
+    {
+        try
+        {
+            var activeVaultId = string.IsNullOrWhiteSpace(_vaultService.ActiveVaultId) ? "default" : _vaultService.ActiveVaultId;
+            var state = await _appLockService.GetStateAsync(activeVaultId);
+            if (state.HasPinConfigured)
+            {
+                await _appLockService.LockAsync(activeVaultId);
+                DispatcherQueue.TryEnqueue(() => NavigateTo("lock"));
+            }
+        }
+        catch
+        {
+            // Keep app responsive even if initial lock state check fails.
+        }
     }
 
     private void OnLanguageChanged(object? sender, string language)
@@ -234,6 +259,9 @@ public sealed partial class MainWindow : Window
             case "dashboard":
                 ContentFrame.Navigate(typeof(DashboardPage));
                 break;
+            case "transactions":
+                ContentFrame.Navigate(typeof(TransactionsPage));
+                break;
             case "accounts":
                 ContentFrame.Navigate(typeof(AccountsPage));
                 break;
@@ -280,12 +308,13 @@ public sealed partial class MainWindow : Window
     private void OnPrivacyMaskShortcut(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
         args.Handled = true;
-        PrivacyMaskButton.IsChecked = !(PrivacyMaskButton.IsChecked ?? false);
+        var isMasked = _privacyMask.Toggle();
+        PrivacyMaskButton.IsChecked = isMasked;
     }
 
     private void OnPrivacyMaskClick(object sender, RoutedEventArgs e)
     {
-        // Toggled state bound to numeric displays across pages.
+        _privacyMask.SetMasked(PrivacyMaskButton.IsChecked ?? false);
     }
 
     private async Task ShowCommandPaletteAsync()

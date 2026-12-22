@@ -122,10 +122,31 @@
                     <Border BorderBrush="{ThemeResource Brush.Border.Hairline}"
                             BorderThickness="0,1,0,0"
                             Padding="0,12,0,0">
-                        <TextBlock x:Name="UpdateNoteText"
-                                   FontSize="12.5"
-                                   Foreground="{ThemeResource Brush.Text.Secondary}"
-                                   TextWrapping="Wrap" />
+                        <StackPanel Spacing="10">
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <Button x:Name="CheckUpdatesButton"
+                                        Style="{StaticResource LedgerPrimaryButtonStyle}"
+                                        Click="OnCheckUpdatesClick">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <FontIcon Glyph="&#xE895;" FontSize="13" />
+                                        <TextBlock x:Name="CheckUpdatesLabel" />
+                                    </StackPanel>
+                                </Button>
+                                <ProgressRing x:Name="UpdateProgressRing"
+                                              IsActive="False"
+                                              Width="20"
+                                              Height="20"
+                                              VerticalAlignment="Center" />
+                            </StackPanel>
+                            <InfoBar x:Name="UpdateInfoBar"
+                                     IsOpen="False"
+                                     IsClosable="True"
+                                     Severity="Informational" />
+                            <TextBlock x:Name="UpdateNoteText"
+                                       FontSize="12.5"
+                                       Foreground="{ThemeResource Brush.Text.Secondary}"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
                     </Border>
                 </StackPanel>
             </Border>

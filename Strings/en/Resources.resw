@@ -115,13 +115,60 @@
   <data name="Error.Conflict.DuplicateName" xml:space="preserve"><value>That name already exists.</value></data>
   <data name="Error.Internal.Unexpected" xml:space="preserve"><value>An unexpected error occurred. Please check the diagnostic logs.</value></data>
 
-  <data name="About.UpdateStatus" xml:space="preserve"><value>Auto-Update Ready</value></data>
+  <data name="About.UpdateStatus" xml:space="preserve"><value>Manual Check</value></data>
+  <data name="About.CheckUpdates" xml:space="preserve"><value>Check for Updates</value></data>
+  <data name="About.UpToDate" xml:space="preserve"><value>Up to date</value></data>
+  <data name="About.CheckFailedTitle" xml:space="preserve"><value>Update check unavailable</value></data>
+  <data name="About.CheckFailedMessage" xml:space="preserve"><value>Could not reach the release server. Verify internet access or try again later.</value></data>
+  <data name="About.UpdateAvailableTitle" xml:space="preserve"><value>Update available</value></data>
+  <data name="About.DownloadFailedTitle" xml:space="preserve"><value>Update verification failed</value></data>
+  <data name="About.DownloadFailedMessage" xml:space="preserve"><value>Download or SHA-256 verification failed. The file was discarded for safety.</value></data>
   <data name="About.UpdatesHeading" xml:space="preserve"><value>Updates &amp; Runtime Environment</value></data>
   <data name="About.RuntimeLabel" xml:space="preserve"><value>RUNTIME</value></data>
   <data name="About.ChannelLabel" xml:space="preserve"><value>UPDATE CHANNEL</value></data>
   <data name="About.ChannelValue" xml:space="preserve"><value>Stable (Inno Setup Silent Update)</value></data>
   <data name="About.UpdateNote" xml:space="preserve"><value>Vault data inside %LocalAppData%\LedgerVault\vaults\ is always preserved across updates and uninstalls.</value></data>
   <data name="About.Copyright" xml:space="preserve"><value>© 2026 LedgerVault. Local-first personal wealth software — zero telemetry.</value></data>
+
+  <data name="Transactions.Title" xml:space="preserve"><value>Transactions &amp; Ledger</value></data>
+  <data name="Transactions.Subtitle" xml:space="preserve"><value>Double-entry journal entries with transfer, reconcile lock, reversal, and optimistic locking.</value></data>
+  <data name="Transactions.SearchPlaceholder" xml:space="preserve"><value>Search description or notes...</value></data>
+  <data name="Transactions.NewTransfer" xml:space="preserve"><value>New Transfer</value></data>
+  <data name="Transactions.VolumeLabel" xml:space="preserve"><value>POSTED VOLUME (VND)</value></data>
+  <data name="Transactions.CountLabel" xml:space="preserve"><value>JOURNAL ENTRIES</value></data>
+  <data name="Transactions.EmptyTitle" xml:space="preserve"><value>No transactions yet</value></data>
+  <data name="Transactions.Empty" xml:space="preserve"><value>Create an internal transfer or add opening balances from Accounts &amp; Wallets.</value></data>
+  <data name="Transactions.FilteredEmptyTitle" xml:space="preserve"><value>No matching entries</value></data>
+  <data name="Transactions.FilteredEmpty" xml:space="preserve"><value>Try clearing or changing your search query.</value></data>
+  <data name="Transactions.NeedTwoAccountsTitle" xml:space="preserve"><value>At least 2 accounts required</value></data>
+  <data name="Transactions.NeedTwoAccountsMessage" xml:space="preserve"><value>Create at least two accounts or wallets before posting an internal transfer.</value></data>
+  <data name="Transactions.FromAccount" xml:space="preserve"><value>From Account</value></data>
+  <data name="Transactions.ToAccount" xml:space="preserve"><value>To Account</value></data>
+  <data name="Transactions.AmountLabel" xml:space="preserve"><value>Amount (whole VND or USD decimal)</value></data>
+  <data name="Transactions.DescriptionLabel" xml:space="preserve"><value>Description</value></data>
+  <data name="Transactions.DescriptionPlaceholder" xml:space="preserve"><value>Internal transfer...</value></data>
+  <data name="Transactions.SameAccountError" xml:space="preserve"><value>Source and destination accounts must be different.</value></data>
+  <data name="Transactions.ReconcileTitle" xml:space="preserve"><value>Reconcile &amp; Lock Entry?</value></data>
+  <data name="Transactions.ReconcileMessage" xml:space="preserve"><value>Once reconciled, this entry cannot be edited or voided directly (only reversed).</value></data>
+  <data name="Transactions.ReverseTitle" xml:space="preserve"><value>Reverse Entry?</value></data>
+  <data name="Transactions.ReverseMessage" xml:space="preserve"><value>A new offsetting reversal entry will be posted atomically.</value></data>
+  <data name="Transactions.VoidTitle" xml:space="preserve"><value>Void Entry?</value></data>
+  <data name="Transactions.VoidMessage" xml:space="preserve"><value>Void this posted journal entry?</value></data>
+  <data name="Transactions.CreatedSuccess" xml:space="preserve"><value>Journal entry posted.</value></data>
+  <data name="Transactions.ReconciledSuccess" xml:space="preserve"><value>Entry reconciled and locked.</value></data>
+  <data name="Transactions.ReversedSuccess" xml:space="preserve"><value>Reversal entry posted.</value></data>
+  <data name="Transactions.VoidedSuccess" xml:space="preserve"><value>Entry voided.</value></data>
+  <data name="Transactions.Status.Posted" xml:space="preserve"><value>POSTED</value></data>
+  <data name="Transactions.Status.Reconciled" xml:space="preserve"><value>RECONCILED</value></data>
+  <data name="Transactions.Status.Reversed" xml:space="preserve"><value>REVERSED</value></data>
+  <data name="Transactions.Status.Voided" xml:space="preserve"><value>VOIDED</value></data>
+  <data name="Transactions.Status.Draft" xml:space="preserve"><value>DRAFT</value></data>
+  <data name="Transactions.Type.Transfer" xml:space="preserve"><value>Transfer</value></data>
+  <data name="Transactions.Type.Split" xml:space="preserve"><value>Split</value></data>
+  <data name="Transactions.Type.Opening" xml:space="preserve"><value>Opening</value></data>
+  <data name="Transactions.Type.Reversal" xml:space="preserve"><value>Reversal</value></data>
+  <data name="Transactions.Type.Adjustment" xml:space="preserve"><value>Adjustment</value></data>
+  <data name="Transactions.Type.Standard" xml:space="preserve"><value>Standard</value></data>
 
   <data name="Accounts.Title" xml:space="preserve"><value>Accounts &amp; Wallets</value></data>
   <data name="Accounts.Subtitle" xml:space="preserve"><value>Manage cash, bank accounts, savings, cards, and opening balances.</value></data>

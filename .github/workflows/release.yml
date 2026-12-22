@@ -99,6 +99,16 @@ jobs:
             }
           }
 
+      - name: Build Inno Setup installer
+        shell: pwsh
+        run: |
+          choco install innosetup --yes --no-progress
+          $version = "${{ steps.version.outputs.tag }}".TrimStart('v', 'V')
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" `
+            "/DMyAppVersion=$version" `
+            "/DPublishDir=artifacts\publish\win-x64" `
+            "installer\LedgerVault.iss"
+
       - name: Package release archive and SHA256 checksums
         shell: pwsh
         run: |
@@ -107,8 +117,17 @@ jobs:
           $zipPath = "artifacts\release\LedgerVault-$tag-win-x64.zip"
           Compress-Archive -Path "artifacts\publish\win-x64\*" -DestinationPath $zipPath -Force
 
-          $hash = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  $(Split-Path -Leaf $zipPath)" | Out-File -FilePath "artifacts\release\SHA256SUMS.txt" -Encoding ascii
+          $sums = @()
+          $zipHash = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          $sums += "$zipHash  $(Split-Path -Leaf $zipPath)"
+
+          Get-ChildItem "artifacts\installer\LedgerVault-Setup-*.exe" -ErrorAction SilentlyContinue | ForEach-Object {
+            Copy-Item $_.FullName -Destination "artifacts\release\" -Force
+            $exeHash = (Get-FileHash -Path $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            $sums += "$exeHash  $($_.Name)"
+          }
+
+          $sums | Out-File -FilePath "artifacts\release\SHA256SUMS.txt" -Encoding ascii
           Get-Content "artifacts\release\SHA256SUMS.txt"
 
       - name: Create GitHub Release
@@ -117,5 +136,6 @@ jobs:
           tag_name: ${{ steps.version.outputs.tag }}
           generate_release_notes: true
           files: |
+            artifacts/release/*.exe
             artifacts/release/*.zip
             artifacts/release/SHA256SUMS.txt

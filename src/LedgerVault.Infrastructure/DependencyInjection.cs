@@ -5,6 +5,7 @@ using LedgerVault.Infrastructure.Database;
 using LedgerVault.Infrastructure.Logging;
 using LedgerVault.Infrastructure.Paths;
 using LedgerVault.Infrastructure.Security;
+using LedgerVault.Infrastructure.Updates;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Serilog;
@@ -48,6 +49,7 @@ public static class DependencyInjection
         services.AddSingleton<IAccountService, AccountService>();
         services.AddSingleton<IBackgroundTaskRunner, BackgroundTaskRunner>();
         services.AddSingleton<IDatabaseBootstrapper, DatabaseBootstrapper>();
+        services.AddSingleton<IAppUpdateService, AppUpdateService>();
 
         return services;
     }

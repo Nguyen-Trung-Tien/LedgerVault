@@ -22,13 +22,38 @@ public partial class App : Microsoft.UI.Xaml.Application
     private Window? _mainWindow;
     private ILogger<App>? _logger;
 
+    private static App? _instance;
     public static ServiceProvider Services { get; private set; } = null!;
 
     public App()
     {
+        _instance = this;
         InitializeComponent();
         ConfigureServices();
         RegisterGlobalExceptionHandlers();
+    }
+
+    public static void ReleaseSingleInstanceLock()
+    {
+        if (_instance is null)
+        {
+            return;
+        }
+
+        _instance._focusWaitHandle?.Unregister(null);
+        _instance._focusWaitHandle = null;
+        _instance._focusEvent?.Dispose();
+        _instance._focusEvent = null;
+        try
+        {
+            _instance._singleInstanceMutex?.ReleaseMutex();
+        }
+        catch (ApplicationException)
+        {
+            // Already released or not owned by current thread.
+        }
+        _instance._singleInstanceMutex?.Dispose();
+        _instance._singleInstanceMutex = null;
     }
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
@@ -57,9 +82,11 @@ public partial class App : Microsoft.UI.Xaml.Application
         serviceCollection.AddSingleton<LocalizationService>();
         serviceCollection.AddSingleton<ThemeService>();
         serviceCollection.AddSingleton<MotionPreferences>();
+        serviceCollection.AddSingleton<PrivacyMaskService>();
         serviceCollection.AddSingleton<DialogService>();
         serviceCollection.AddTransient<AppLockViewModel>();
         serviceCollection.AddTransient<AccountsViewModel>();
+        serviceCollection.AddTransient<TransactionsViewModel>();
         serviceCollection.AddSingleton<DashboardViewModel>();
         serviceCollection.AddSingleton<LogsDiagnosticsViewModel>();
 
@@ -185,10 +212,7 @@ public partial class App : Microsoft.UI.Xaml.Application
 
     private void OnMainWindowClosed(object sender, WindowEventArgs args)
     {
-        _focusWaitHandle?.Unregister(null);
-        _focusEvent?.Dispose();
-        _singleInstanceMutex?.ReleaseMutex();
-        _singleInstanceMutex?.Dispose();
+        ReleaseSingleInstanceLock();
         Services.Dispose();
         Log.CloseAndFlush();
     }

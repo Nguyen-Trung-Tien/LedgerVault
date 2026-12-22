@@ -39,6 +39,7 @@ public sealed partial class AccountsViewModel : ObservableObject, IDisposable
     private readonly IVaultService _vaultService;
     private readonly IDatabaseBootstrapper _bootstrapper;
     private readonly LocalizationService _loc;
+    private readonly PrivacyMaskService _privacyMask;
     private CancellationTokenSource? _cts;
     private string? _bootstrappedVaultId;
     private bool _disposed;
@@ -68,14 +69,25 @@ public sealed partial class AccountsViewModel : ObservableObject, IDisposable
         IAccountService accountService,
         IVaultService vaultService,
         IDatabaseBootstrapper bootstrapper,
-        LocalizationService loc)
+        LocalizationService loc,
+        PrivacyMaskService privacyMask)
     {
         _accountService = accountService;
         _vaultService = vaultService;
         _bootstrapper = bootstrapper;
         _loc = loc;
+        _privacyMask = privacyMask;
         _vaultService.ActiveVaultChanged += OnActiveVaultChanged;
         _loc.LanguageChanged += OnLanguageChanged;
+        _privacyMask.MaskChanged += OnMaskChanged;
+    }
+
+    private void OnMaskChanged(object? sender, bool isMasked)
+    {
+        if (!_disposed)
+        {
+            _ = LoadAsync();
+        }
     }
 
     private string ActiveVaultId =>
@@ -195,7 +207,7 @@ public sealed partial class AccountsViewModel : ObservableObject, IDisposable
                     IsArchived: a.IsArchived,
                     Version: a.Version,
                     BalanceMinor: summary.CurrentBalanceMinor,
-                    FormattedBalance: LocaleFormatter.FormatMoney(summary.CurrentBalanceMinor, a.Currency, lang),
+                    FormattedBalance: _privacyMask.Apply(LocaleFormatter.FormatMoney(summary.CurrentBalanceMinor, a.Currency, lang)),
                     TypeLabel: GetTypeLabel(a.Type),
                     SubTypeLabel: GetSubTypeLabel(a.SubType),
                     IconGlyph: GetSubTypeGlyph(a.SubType),
@@ -205,8 +217,8 @@ public sealed partial class AccountsViewModel : ObservableObject, IDisposable
                     EditTooltip: editTooltip));
             }
 
-            TotalAssetsText = LocaleFormatter.FormatMoney(totalAssetsVnd, "VND", lang);
-            TotalLiabilitiesText = LocaleFormatter.FormatMoney(totalLiabilitiesVnd, "VND", lang);
+            TotalAssetsText = _privacyMask.Apply(LocaleFormatter.FormatMoney(totalAssetsVnd, "VND", lang));
+            TotalLiabilitiesText = _privacyMask.Apply(LocaleFormatter.FormatMoney(totalLiabilitiesVnd, "VND", lang));
             AccountCountText = Accounts.Count.ToString(CultureInfo.InvariantCulture);
 
             if (Accounts.Count == 0)
@@ -478,5 +490,6 @@ public sealed partial class AccountsViewModel : ObservableObject, IDisposable
         CancelPending();
         _vaultService.ActiveVaultChanged -= OnActiveVaultChanged;
         _loc.LanguageChanged -= OnLanguageChanged;
+        _privacyMask.MaskChanged -= OnMaskChanged;
     }
 }

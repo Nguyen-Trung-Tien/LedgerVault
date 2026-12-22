@@ -115,13 +115,60 @@
   <data name="Error.Conflict.DuplicateName" xml:space="preserve"><value>Tên đã tồn tại.</value></data>
   <data name="Error.Internal.Unexpected" xml:space="preserve"><value>Đã xảy ra lỗi ngoài ý muốn. Vui lòng kiểm tra nhật ký.</value></data>
 
-  <data name="About.UpdateStatus" xml:space="preserve"><value>Sẵn sàng cập nhật tự động</value></data>
+  <data name="About.UpdateStatus" xml:space="preserve"><value>Kiểm tra thủ công</value></data>
+  <data name="About.CheckUpdates" xml:space="preserve"><value>Kiểm tra cập nhật</value></data>
+  <data name="About.UpToDate" xml:space="preserve"><value>Đã là bản mới nhất</value></data>
+  <data name="About.CheckFailedTitle" xml:space="preserve"><value>Không thể kiểm tra cập nhật</value></data>
+  <data name="About.CheckFailedMessage" xml:space="preserve"><value>Không thể kết nối máy chủ phát hành. Vui lòng kiểm tra mạng hoặc thử lại sau.</value></data>
+  <data name="About.UpdateAvailableTitle" xml:space="preserve"><value>Có bản cập nhật mới</value></data>
+  <data name="About.DownloadFailedTitle" xml:space="preserve"><value>Xác thực bản cập nhật thất bại</value></data>
+  <data name="About.DownloadFailedMessage" xml:space="preserve"><value>Tải xuống hoặc xác thực SHA-256 thất bại. Tệp đã được xóa để đảm bảo an toàn.</value></data>
   <data name="About.UpdatesHeading" xml:space="preserve"><value>Cập nhật &amp; Môi trường chạy</value></data>
   <data name="About.RuntimeLabel" xml:space="preserve"><value>NỀN TẢNG</value></data>
   <data name="About.ChannelLabel" xml:space="preserve"><value>KÊNH CẬP NHẬT</value></data>
   <data name="About.ChannelValue" xml:space="preserve"><value>Stable (Cập nhật im lặng Inno Setup)</value></data>
   <data name="About.UpdateNote" xml:space="preserve"><value>Dữ liệu Vault trong %LocalAppData%\LedgerVault\vaults\ luôn được bảo toàn khi cập nhật hoặc gỡ cài đặt.</value></data>
   <data name="About.Copyright" xml:space="preserve"><value>© 2026 LedgerVault. Phần mềm tài chính cá nhân cục bộ — không thu thập dữ liệu.</value></data>
+
+  <data name="Transactions.Title" xml:space="preserve"><value>Giao dịch &amp; Sổ cái</value></data>
+  <data name="Transactions.Subtitle" xml:space="preserve"><value>Bút toán kép với chuyển khoản nội bộ, khóa đối soát, đảo bút toán và khóa lạc quan.</value></data>
+  <data name="Transactions.SearchPlaceholder" xml:space="preserve"><value>Tìm diễn giải hoặc ghi chú...</value></data>
+  <data name="Transactions.NewTransfer" xml:space="preserve"><value>Chuyển khoản mới</value></data>
+  <data name="Transactions.VolumeLabel" xml:space="preserve"><value>TỔNG GIÁ TRỊ ĐÃ GHI SỔ (VND)</value></data>
+  <data name="Transactions.CountLabel" xml:space="preserve"><value>SỐ BÚT TOÁN</value></data>
+  <data name="Transactions.EmptyTitle" xml:space="preserve"><value>Chưa có giao dịch nào</value></data>
+  <data name="Transactions.Empty" xml:space="preserve"><value>Tạo chuyển khoản nội bộ hoặc nhập số dư đầu kỳ từ mục Tài khoản &amp; Ví.</value></data>
+  <data name="Transactions.FilteredEmptyTitle" xml:space="preserve"><value>Không tìm thấy giao dịch phù hợp</value></data>
+  <data name="Transactions.FilteredEmpty" xml:space="preserve"><value>Hãy thử xóa hoặc thay đổi từ khóa tìm kiếm.</value></data>
+  <data name="Transactions.NeedTwoAccountsTitle" xml:space="preserve"><value>Cần tối thiểu 2 tài khoản</value></data>
+  <data name="Transactions.NeedTwoAccountsMessage" xml:space="preserve"><value>Vui lòng tạo ít nhất 2 tài khoản hoặc ví trước khi chuyển khoản nội bộ.</value></data>
+  <data name="Transactions.FromAccount" xml:space="preserve"><value>Từ tài khoản</value></data>
+  <data name="Transactions.ToAccount" xml:space="preserve"><value>Đến tài khoản</value></data>
+  <data name="Transactions.AmountLabel" xml:space="preserve"><value>Số tiền (số nguyên VND hoặc thập phân USD)</value></data>
+  <data name="Transactions.DescriptionLabel" xml:space="preserve"><value>Diễn giải</value></data>
+  <data name="Transactions.DescriptionPlaceholder" xml:space="preserve"><value>Chuyển khoản nội bộ...</value></data>
+  <data name="Transactions.SameAccountError" xml:space="preserve"><value>Tài khoản nguồn và đích phải khác nhau.</value></data>
+  <data name="Transactions.ReconcileTitle" xml:space="preserve"><value>Đối soát &amp; Khóa giao dịch?</value></data>
+  <data name="Transactions.ReconcileMessage" xml:space="preserve"><value>Sau khi đối soát, giao dịch không thể sửa hoặc hủy trực tiếp (chỉ có thể đảo bút toán).</value></data>
+  <data name="Transactions.ReverseTitle" xml:space="preserve"><value>Đảo bút toán?</value></data>
+  <data name="Transactions.ReverseMessage" xml:space="preserve"><value>Hệ thống sẽ tạo một bút toán đảo đối ứng nguyên tử.</value></data>
+  <data name="Transactions.VoidTitle" xml:space="preserve"><value>Hủy bút toán?</value></data>
+  <data name="Transactions.VoidMessage" xml:space="preserve"><value>Xác nhận hủy bút toán đã ghi sổ này?</value></data>
+  <data name="Transactions.CreatedSuccess" xml:space="preserve"><value>Đã ghi sổ giao dịch mới.</value></data>
+  <data name="Transactions.ReconciledSuccess" xml:space="preserve"><value>Đã đối soát và khóa giao dịch.</value></data>
+  <data name="Transactions.ReversedSuccess" xml:space="preserve"><value>Đã tạo bút toán đảo thành công.</value></data>
+  <data name="Transactions.VoidedSuccess" xml:space="preserve"><value>Đã hủy bút toán.</value></data>
+  <data name="Transactions.Status.Posted" xml:space="preserve"><value>ĐÃ GHI SỔ</value></data>
+  <data name="Transactions.Status.Reconciled" xml:space="preserve"><value>ĐÃ ĐỐI SOÁT</value></data>
+  <data name="Transactions.Status.Reversed" xml:space="preserve"><value>ĐÃ ĐẢO</value></data>
+  <data name="Transactions.Status.Voided" xml:space="preserve"><value>ĐÃ HỦY</value></data>
+  <data name="Transactions.Status.Draft" xml:space="preserve"><value>NHÁP</value></data>
+  <data name="Transactions.Type.Transfer" xml:space="preserve"><value>Chuyển khoản</value></data>
+  <data name="Transactions.Type.Split" xml:space="preserve"><value>Tách dòng</value></data>
+  <data name="Transactions.Type.Opening" xml:space="preserve"><value>Đầu kỳ</value></data>
+  <data name="Transactions.Type.Reversal" xml:space="preserve"><value>Đảo bút toán</value></data>
+  <data name="Transactions.Type.Adjustment" xml:space="preserve"><value>Điều chỉnh</value></data>
+  <data name="Transactions.Type.Standard" xml:space="preserve"><value>Tiêu chuẩn</value></data>
 
   <data name="Accounts.Title" xml:space="preserve"><value>Tài khoản &amp; Ví</value></data>
   <data name="Accounts.Subtitle" xml:space="preserve"><value>Quản lý tiền mặt, ngân hàng, tiết kiệm, thẻ tín dụng và số dư đầu kỳ.</value></data>
