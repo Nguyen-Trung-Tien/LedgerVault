@@ -72,7 +72,7 @@ public sealed partial class AboutPage : Page
         UpdateNoteText.Text = _loc.GetString(
             "About.UpdateNote",
             "Vault data inside %LocalAppData%\\LedgerVault\\vaults\\ is always preserved across updates and uninstalls.");
-        ReleaseNotesHeadingText.Text = _loc.GetString("About.ReleaseNotesHeading", "Có gì mới trong các phiên bản");
+        ReleaseNotesHeadingText.Text = _loc.GetString("About.ReleaseNotesHeading", "Có gì mới trong phiên bản mới nhất");
         CopyrightText.Text = _loc.GetString(
             "About.Copyright",
             "© 2026 LedgerVault. Local-first personal wealth software — zero telemetry.");
@@ -107,11 +107,8 @@ public sealed partial class AboutPage : Page
         var theme = ActualTheme;
         var primaryBrush = ThemeService.ResolveBrush("Brush.Text.Primary", theme);
         var secondaryBrush = ThemeService.ResolveBrush("Brush.Text.Secondary", theme);
-        var hairlineBrush = ThemeService.ResolveBrush("Brush.Border.Hairline", theme);
         var emeraldBrush = ThemeService.ResolveBrush("Brush.Accent.Emerald", theme);
         var emeraldBgBrush = ThemeService.ResolveBrush("Brush.Badge.EmeraldBg", theme);
-        var brassBrush = ThemeService.ResolveBrush("Brush.Accent.Signature", theme);
-        var brassBgBrush = ThemeService.ResolveBrush("Brush.Badge.BrassBg", theme);
 
         if (_releaseNotes.Count == 0)
         {
@@ -124,143 +121,137 @@ public sealed partial class AboutPage : Page
             return;
         }
 
-        for (int i = 0; i < _releaseNotes.Count; i++)
+        // Only display the single latest release version in-app.
+        var entry = _releaseNotes
+            .OrderByDescending(r => Version.TryParse(r.Version, out var v) ? v : new Version(0, 0, 0))
+            .First();
+
+        var releasePanel = new StackPanel { Spacing = 10 };
+
+        // Header row: version pill + tag + date
+        var headerRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        var versionPill = new Border
         {
-            var entry = _releaseNotes[i];
-            var releasePanel = new StackPanel { Spacing = 10 };
-
-            // Header row: version pill + tag + date
-            var headerRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-            var versionPill = new Border
+            CornerRadius = new CornerRadius(4),
+            Padding = new Thickness(8, 2, 8, 2),
+            Background = emeraldBgBrush,
+            BorderThickness = new Thickness(1),
+            BorderBrush = emeraldBrush,
+            Child = new TextBlock
             {
-                CornerRadius = new CornerRadius(4),
-                Padding = new Thickness(8, 2, 8, 2),
-                Background = i == 0 ? emeraldBgBrush : brassBgBrush,
-                BorderThickness = new Thickness(1),
-                BorderBrush = i == 0 ? emeraldBrush : brassBrush,
-                Child = new TextBlock
-                {
-                    Text = $"v{entry.Version}",
-                    FontSize = 11.5,
-                    FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-                    Foreground = i == 0 ? emeraldBrush : brassBrush
-                }
-            };
-            headerRow.Children.Add(versionPill);
-
-            var tagText = PickText(entry.Tag, lang);
-            if (!string.IsNullOrWhiteSpace(tagText))
-            {
-                headerRow.Children.Add(new TextBlock
-                {
-                    Text = tagText,
-                    FontSize = 11.5,
-                    FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Foreground = primaryBrush
-                });
+                Text = $"v{entry.Version}",
+                FontSize = 11.5,
+                FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                Foreground = emeraldBrush
             }
+        };
+        headerRow.Children.Add(versionPill);
 
-            if (!string.IsNullOrWhiteSpace(entry.Date))
+        var tagText = PickText(entry.Tag, lang);
+        if (!string.IsNullOrWhiteSpace(tagText))
+        {
+            headerRow.Children.Add(new TextBlock
             {
-                headerRow.Children.Add(new TextBlock
-                {
-                    Text = $"· {entry.Date}",
-                    FontSize = 11.5,
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Foreground = secondaryBrush
-                });
-            }
-
-            releasePanel.Children.Add(headerRow);
-
-            var titleText = PickText(entry.Title, lang);
-            if (!string.IsNullOrWhiteSpace(titleText))
-            {
-                releasePanel.Children.Add(new TextBlock
-                {
-                    Text = titleText,
-                    FontSize = 14,
-                    FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-                    TextWrapping = TextWrapping.Wrap,
-                    Foreground = primaryBrush
-                });
-            }
-
-            var summaryText = PickText(entry.Summary, lang);
-            if (!string.IsNullOrWhiteSpace(summaryText))
-            {
-                releasePanel.Children.Add(new TextBlock
-                {
-                    Text = summaryText,
-                    FontSize = 12.5,
-                    TextWrapping = TextWrapping.Wrap,
-                    Foreground = secondaryBrush
-                });
-            }
-
-            if (entry.Sections is { Count: > 0 })
-            {
-                foreach (var section in entry.Sections)
-                {
-                    var secPanel = new StackPanel { Spacing = 4, Margin = new Thickness(0, 4, 0, 0) };
-                    var secHeading = PickText(section.Heading, lang);
-                    if (!string.IsNullOrWhiteSpace(secHeading))
-                    {
-                        secPanel.Children.Add(new TextBlock
-                        {
-                            Text = secHeading,
-                            FontSize = 12.5,
-                            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-                            Foreground = primaryBrush
-                        });
-                    }
-
-                    var bullets = PickList(section.Items, lang);
-                    foreach (var bullet in bullets)
-                    {
-                        var row = new Grid { ColumnSpacing = 8 };
-                        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-
-                        var dot = new Border
-                        {
-                            Width = 5,
-                            Height = 5,
-                            CornerRadius = new CornerRadius(3),
-                            Background = i == 0 ? emeraldBrush : brassBrush,
-                            Margin = new Thickness(2, 7, 0, 0),
-                            VerticalAlignment = VerticalAlignment.Top
-                        };
-                        Grid.SetColumn(dot, 0);
-
-                        var textBlock = new TextBlock
-                        {
-                            Text = bullet,
-                            FontSize = 12.5,
-                            TextWrapping = TextWrapping.Wrap,
-                            Foreground = secondaryBrush
-                        };
-                        Grid.SetColumn(textBlock, 1);
-
-                        row.Children.Add(dot);
-                        row.Children.Add(textBlock);
-                        secPanel.Children.Add(row);
-                    }
-
-                    releasePanel.Children.Add(secPanel);
-                }
-            }
-
-            var wrapper = new Border
-            {
-                Padding = new Thickness(0, i == 0 ? 0 : 12, 0, 0),
-                BorderBrush = hairlineBrush,
-                BorderThickness = new Thickness(0, i == 0 ? 0 : 1, 0, 0),
-                Child = releasePanel
-            };
-            ReleaseNotesContainer.Children.Add(wrapper);
+                Text = tagText,
+                FontSize = 11.5,
+                FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                VerticalAlignment = VerticalAlignment.Center,
+                Foreground = primaryBrush
+            });
         }
+
+        if (!string.IsNullOrWhiteSpace(entry.Date))
+        {
+            headerRow.Children.Add(new TextBlock
+            {
+                Text = $"· {entry.Date}",
+                FontSize = 11.5,
+                VerticalAlignment = VerticalAlignment.Center,
+                Foreground = secondaryBrush
+            });
+        }
+
+        releasePanel.Children.Add(headerRow);
+
+        var titleText = PickText(entry.Title, lang);
+        if (!string.IsNullOrWhiteSpace(titleText))
+        {
+            releasePanel.Children.Add(new TextBlock
+            {
+                Text = titleText,
+                FontSize = 14,
+                FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                TextWrapping = TextWrapping.Wrap,
+                Foreground = primaryBrush
+            });
+        }
+
+        var summaryText = PickText(entry.Summary, lang);
+        if (!string.IsNullOrWhiteSpace(summaryText))
+        {
+            releasePanel.Children.Add(new TextBlock
+            {
+                Text = summaryText,
+                FontSize = 12.5,
+                TextWrapping = TextWrapping.Wrap,
+                Foreground = secondaryBrush
+            });
+        }
+
+        if (entry.Sections is { Count: > 0 })
+        {
+            foreach (var section in entry.Sections)
+            {
+                var secPanel = new StackPanel { Spacing = 4, Margin = new Thickness(0, 4, 0, 0) };
+                var secHeading = PickText(section.Heading, lang);
+                if (!string.IsNullOrWhiteSpace(secHeading))
+                {
+                    secPanel.Children.Add(new TextBlock
+                    {
+                        Text = secHeading,
+                        FontSize = 12.5,
+                        FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                        Foreground = primaryBrush
+                    });
+                }
+
+                var bullets = PickList(section.Items, lang);
+                foreach (var bullet in bullets)
+                {
+                    var row = new Grid { ColumnSpacing = 8 };
+                    row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                    row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+                    var dot = new Border
+                    {
+                        Width = 5,
+                        Height = 5,
+                        CornerRadius = new CornerRadius(3),
+                        Background = emeraldBrush,
+                        Margin = new Thickness(2, 7, 0, 0),
+                        VerticalAlignment = VerticalAlignment.Top
+                    };
+                    Grid.SetColumn(dot, 0);
+
+                    var textBlock = new TextBlock
+                    {
+                        Text = bullet,
+                        FontSize = 12.5,
+                        TextWrapping = TextWrapping.Wrap,
+                        Foreground = secondaryBrush
+                    };
+                    Grid.SetColumn(textBlock, 1);
+
+                    row.Children.Add(dot);
+                    row.Children.Add(textBlock);
+                    secPanel.Children.Add(row);
+                }
+
+                releasePanel.Children.Add(secPanel);
+            }
+        }
+
+        ReleaseNotesContainer.Children.Add(releasePanel);
     }
 
     private static string PickText(LocalizedText? value, string lang) =>

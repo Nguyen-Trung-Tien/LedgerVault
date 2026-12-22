@@ -301,7 +301,7 @@
   <data name="Recurring.NeedAccountMessage" xml:space="preserve"><value>Please create at least one account in Accounts &amp; Wallets before adding a recurring rule.</value></data>
 
   <data name="About.NoReleaseNotes" xml:space="preserve"><value>No release notes available yet.</value></data>
-  <data name="About.ReleaseNotesHeading" xml:space="preserve"><value>What's new in releases</value></data>
+  <data name="About.ReleaseNotesHeading" xml:space="preserve"><value>What's new in the latest release</value></data>
   <data name="Accounts.CurrencyField" xml:space="preserve"><value>Base Currency</value></data>
   <data name="Accounts.NameField" xml:space="preserve"><value>Name</value></data>
   <data name="Assets.AllocationHeading" xml:space="preserve"><value>Asset Class Allocation</value></data>

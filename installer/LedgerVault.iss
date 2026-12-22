@@ -1,4 +1,4 @@
-; LedgerVault — Inno Setup 6 Installer Script
+; LedgerVault — Inno Setup 7 Installer Script
 ; Safety: PrivilegesRequired=lowest (per-user install, no UAC prompt),
 ;         CloseApplications/RestartApplications for silent auto-update,
 ;         never touches %LocalAppData%\LedgerVault\vaults\ on uninstall or upgrade.
@@ -31,8 +31,8 @@ DisableProgramGroupPage=yes
 LicenseFile=
 OutputDir=..\artifacts\installer
 OutputBaseFilename=LedgerVault-Setup-{#MyAppVersion}-x64
-SetupIconFile=assets\setup-icon.ico
-UninstallDisplayIcon={app}\{#MyAppExeName}
+SetupIconFile=..\src\LedgerVault.App.WinUI\Assets\LedgerVault.ico
+UninstallDisplayIcon={app}\Assets\LedgerVault.ico
 Compression=lzma2/max
 SolidCompression=yes
 ArchitecturesAllowed=x64compatible

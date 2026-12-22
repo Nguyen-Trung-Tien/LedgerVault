@@ -301,7 +301,7 @@
   <data name="Recurring.NeedAccountMessage" xml:space="preserve"><value>Vui lòng tạo ít nhất 1 tài khoản ở mục Tài khoản &amp; Ví trước khi thêm lịch định kỳ.</value></data>
 
   <data name="About.NoReleaseNotes" xml:space="preserve"><value>Chưa có ghi chú phát hành.</value></data>
-  <data name="About.ReleaseNotesHeading" xml:space="preserve"><value>Có gì mới trong các phiên bản</value></data>
+  <data name="About.ReleaseNotesHeading" xml:space="preserve"><value>Có gì mới trong phiên bản mới nhất</value></data>
   <data name="Accounts.CurrencyField" xml:space="preserve"><value>Tiền tệ gốc</value></data>
   <data name="Accounts.NameField" xml:space="preserve"><value>Tên tài khoản</value></data>
   <data name="Assets.AllocationHeading" xml:space="preserve"><value>Phân bổ loại tài sản</value></data>
