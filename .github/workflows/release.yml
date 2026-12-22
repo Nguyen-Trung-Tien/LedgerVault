@@ -1,0 +1,121 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Optional release tag (e.g. v0.2.0)'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Verify, Package & Publish Release (win-x64)
+    runs-on: windows-latest
+    timeout-minutes: 35
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET 10 LTS
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('Directory.Packages.props') }}
+          restore-keys: |
+            nuget-${{ runner.os }}-
+
+      - name: Resolve release version
+        id: version
+        shell: pwsh
+        run: |
+          $tag = "${{ inputs.tag }}"
+          if ([string]::IsNullOrWhiteSpace($tag)) {
+            $tag = "${{ github.ref_name }}"
+          }
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
+      - name: Run full quality gate before release
+        shell: pwsh
+        run: .\scripts\verify.ps1
+
+      - name: Publish self-contained Release (win-x64)
+        shell: pwsh
+        run: |
+          dotnet publish src\LedgerVault.App.WinUI\LedgerVault.App.WinUI.csproj `
+            -c Release `
+            -r win-x64 `
+            -p:Platform=x64 `
+            --self-contained true `
+            -o artifacts\publish\win-x64
+
+      - name: Optional Authenticode code signing
+        shell: pwsh
+        env:
+          SIGNING_CERT_BASE64: ${{ secrets.SIGNING_CERT_BASE64 }}
+          SIGNING_CERT_PASSWORD: ${{ secrets.SIGNING_CERT_PASSWORD }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:SIGNING_CERT_BASE64) -or [string]::IsNullOrWhiteSpace($env:SIGNING_CERT_PASSWORD)) {
+            Write-Host "::warning::SIGNING_CERT_BASE64 / SIGNING_CERT_PASSWORD not configured. Skipping Authenticode signing safely."
+            exit 0
+          }
+
+          $pfxPath = Join-Path $env:RUNNER_TEMP "ledgervault-sign.pfx"
+          try {
+            $certBytes = [Convert]::FromBase64String($env:SIGNING_CERT_BASE64)
+            [System.IO.File]::WriteAllBytes($pfxPath, $certBytes)
+
+            $exePath = "artifacts\publish\win-x64\LedgerVault.App.WinUI.exe"
+            $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Recurse -Filter "signtool.exe" |
+              Where-Object { $_.FullName -match '\\x64\\signtool\.exe$' } |
+              Sort-Object FullName -Descending |
+              Select-Object -First 1
+
+            if (-not $signtool) {
+              throw "signtool.exe not found on runner."
+            }
+
+            & $signtool.FullName sign /fd SHA256 /f $pfxPath /p $env:SIGNING_CERT_PASSWORD /tr http://timestamp.digicert.com /td SHA256 $exePath
+            if ($LASTEXITCODE -ne 0) {
+              throw "Code signing failed with exit code $LASTEXITCODE."
+            }
+          } finally {
+            if (Test-Path $pfxPath) {
+              Remove-Item $pfxPath -Force
+            }
+          }
+
+      - name: Package release archive and SHA256 checksums
+        shell: pwsh
+        run: |
+          $tag = "${{ steps.version.outputs.tag }}"
+          New-Item -ItemType Directory -Force -Path artifacts\release | Out-Null
+          $zipPath = "artifacts\release\LedgerVault-$tag-win-x64.zip"
+          Compress-Archive -Path "artifacts\publish\win-x64\*" -DestinationPath $zipPath -Force
+
+          $hash = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $(Split-Path -Leaf $zipPath)" | Out-File -FilePath "artifacts\release\SHA256SUMS.txt" -Encoding ascii
+          Get-Content "artifacts\release\SHA256SUMS.txt"
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          generate_release_notes: true
+          files: |
+            artifacts/release/*.zip
+            artifacts/release/SHA256SUMS.txt

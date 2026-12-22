@@ -54,4 +54,35 @@ public sealed class LayerDependencyTests
 
         Assert.Empty(offending);
     }
+
+    [Fact]
+    public void Views_And_ViewModels_MustNotUse_SqliteDirectly()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "LedgerVault.sln")))
+        {
+            dir = dir.Parent;
+        }
+
+        Assert.NotNull(dir);
+        var uiRoot = Path.Combine(dir.FullName, "src", "LedgerVault.App.WinUI");
+        var targets = new[] { Path.Combine(uiRoot, "Views"), Path.Combine(uiRoot, "ViewModels") };
+
+        var offending = new List<string>();
+        foreach (var target in targets.Where(Directory.Exists))
+        {
+            foreach (var file in Directory.GetFiles(target, "*.cs", SearchOption.AllDirectories))
+            {
+                var content = File.ReadAllText(file);
+                if (content.Contains("Microsoft.Data.Sqlite", StringComparison.Ordinal) ||
+                    content.Contains("SQLitePCL", StringComparison.Ordinal) ||
+                    content.Contains("SqliteConnection", StringComparison.Ordinal))
+                {
+                    offending.Add(file);
+                }
+            }
+        }
+
+        Assert.Empty(offending);
+    }
 }
