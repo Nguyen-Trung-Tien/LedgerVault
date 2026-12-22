@@ -1,0 +1,118 @@
+<Page
+    x:Class="LedgerVault.App.WinUI.Views.ReceiptVaultPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ent="using:LedgerVault.Domain.Entities"
+    xmlns:layout="using:LedgerVault.App.WinUI.Controls.Layout"
+    xmlns:shared="using:LedgerVault.App.WinUI.Controls.Shared"
+    Background="{ThemeResource Brush.Canvas}">
+
+    <layout:AdaptivePageShell x:Name="PageShell">
+        <layout:AdaptivePageShell.HeaderActions>
+            <layout:ResponsiveWrapPanel HorizontalSpacing="8" VerticalSpacing="8">
+                <Border Background="{ThemeResource Brush.Badge.BrassBg}" CornerRadius="{StaticResource Radius.XS}" Padding="8,4" VerticalAlignment="Center">
+                    <TextBlock Text="{x:Bind ViewModel.CacheUsageText, Mode=OneWay}"
+                               Style="{StaticResource TabularValueTextStyle}"
+                               FontSize="11.5"
+                               FontWeight="SemiBold"
+                               Foreground="{ThemeResource Brush.Accent.Signature}" />
+                </Border>
+                <Button Style="{StaticResource LedgerButtonStyle}" Command="{x:Bind ViewModel.LoadCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon Glyph="&#xE72C;" FontSize="13" />
+                        <TextBlock x:Name="RefreshText" />
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource LedgerPrimaryButtonStyle}" Click="OnAttachReceiptClick">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon Glyph="&#xE723;" FontSize="13" />
+                        <TextBlock x:Name="AttachBtnText" />
+                    </StackPanel>
+                </Button>
+            </layout:ResponsiveWrapPanel>
+        </layout:AdaptivePageShell.HeaderActions>
+
+        <layout:AdaptivePageShell.Banners>
+            <InfoBar IsOpen="{x:Bind ViewModel.HasStatusMessage, Mode=TwoWay}"
+                     Severity="Success"
+                     IsClosable="True"
+                     Message="{x:Bind ViewModel.StatusMessage, Mode=OneWay}" />
+        </layout:AdaptivePageShell.Banners>
+
+        <shared:PageStatePresenter IsLoading="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
+                                   HasError="{x:Bind ViewModel.HasError, Mode=OneWay}"
+                                   ErrorCode="{x:Bind ViewModel.ErrorCode, Mode=OneWay}"
+                                   ErrorMessage="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
+                                   IsEmpty="{x:Bind ViewModel.IsEmpty, Mode=OneWay}"
+                                   EmptyGlyph="&#xE7C3;"
+                                   EmptyTitle="No encrypted receipts stored yet"
+                                   EmptyDescription="Attach PNG, JPG, WebP, or PDF receipts to ledger entries with AES-256-GCM encryption and bounded 20 MB LRU memory cache."
+                                   EmptyActionText="Attach Receipt"
+                                   EmptyActionClick="OnAttachReceiptClick"
+                                   RetryClick="OnRetryClick">
+            <!-- 62 : 38 Encrypted Receipt Grid + Side Preview -->
+            <layout:AsymmetricSplitView PrimaryStar="62" SecondaryStar="38" CollapseWidth="920" CompactMode="StackVertically">
+                <layout:AsymmetricSplitView.PrimaryContent>
+                    <Border Style="{StaticResource ObsidianCardStyle}">
+                        <ItemsRepeater ItemsSource="{x:Bind ViewModel.Receipts}">
+                            <ItemsRepeater.Layout>
+                                <UniformGridLayout MinItemWidth="210" MinItemHeight="92" MinColumnSpacing="12" MinRowSpacing="12" ItemsStretch="Fill" />
+                            </ItemsRepeater.Layout>
+                            <ItemsRepeater.ItemTemplate>
+                                <DataTemplate x:DataType="ent:Receipt">
+                                    <Button HorizontalAlignment="Stretch"
+                                            VerticalAlignment="Stretch"
+                                            HorizontalContentAlignment="Stretch"
+                                            Style="{StaticResource LedgerButtonStyle}"
+                                            Padding="12"
+                                            Tag="{x:Bind}"
+                                            Click="OnSelectReceiptClick">
+                                        <StackPanel Spacing="4">
+                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                <FontIcon Glyph="&#xE7C3;" FontSize="13" Foreground="{ThemeResource Brush.Accent.Signature}" />
+                                                <TextBlock Text="{x:Bind OriginalMime}" FontSize="11.5" FontWeight="SemiBold" />
+                                            </StackPanel>
+                                            <TextBlock Text="{x:Bind Id}" FontFamily="{StaticResource Font.Mono}" FontSize="11" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource Brush.Text.Secondary}" />
+                                            <TextBlock Text="{x:Bind CreatedAt}" Style="{StaticResource TabularValueTextStyle}" FontSize="10.5" Foreground="{ThemeResource Brush.Text.Secondary}" />
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsRepeater.ItemTemplate>
+                        </ItemsRepeater>
+                    </Border>
+                </layout:AsymmetricSplitView.PrimaryContent>
+
+                <layout:AsymmetricSplitView.SecondaryContent>
+                    <Border Style="{StaticResource ObsidianCardStyle}">
+                        <StackPanel Spacing="12">
+                            <Grid>
+                                <TextBlock x:Name="PreviewHeading" Style="{StaticResource SectionTitleTextStyle}" VerticalAlignment="Center" />
+                                <Button Style="{StaticResource LedgerDangerButtonStyle}"
+                                        MinHeight="28" Padding="8,2"
+                                        HorizontalAlignment="Right"
+                                        Visibility="{x:Bind ViewModel.HasSelectedReceipt, Mode=OneWay}"
+                                        Click="OnDeleteSelectedClick">
+                                    <FontIcon Glyph="&#xE74D;" FontSize="12" />
+                                </Button>
+                            </Grid>
+
+                            <Border Background="{ThemeResource Brush.Surface.L1}"
+                                    BorderBrush="{ThemeResource Brush.Border.Hairline}"
+                                    BorderThickness="1"
+                                    CornerRadius="{StaticResource Radius.SM}"
+                                    MinHeight="260"
+                                    Padding="8">
+                                <Image x:Name="PreviewImage" Stretch="Uniform" MaxHeight="340" />
+                            </Border>
+
+                            <TextBlock x:Name="PreviewMetaText"
+                                       FontSize="11.5"
+                                       Foreground="{ThemeResource Brush.Text.Secondary}"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Border>
+                </layout:AsymmetricSplitView.SecondaryContent>
+            </layout:AsymmetricSplitView>
+        </shared:PageStatePresenter>
+    </layout:AdaptivePageShell>
+</Page>

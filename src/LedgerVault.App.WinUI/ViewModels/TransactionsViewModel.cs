@@ -28,6 +28,12 @@ public sealed record TransactionListItem(
     bool CanReverse,
     bool CanVoid);
 
+public sealed record TransactionLineDisplay(
+    string AccountName,
+    string DirectionLabel,
+    string FormattedAmount,
+    string Memo);
+
 public sealed partial class TransactionsViewModel : ObservableObject, IDisposable
 {
     private readonly ILedgerService _ledgerService;
@@ -42,6 +48,10 @@ public sealed partial class TransactionsViewModel : ObservableObject, IDisposabl
 
     public ObservableCollection<TransactionListItem> Entries { get; } = [];
     public ObservableCollection<AccountSummary> AvailableAccounts { get; } = [];
+    public ObservableCollection<TransactionLineDisplay> SelectedEntryLines { get; } = [];
+
+    [ObservableProperty] public partial TransactionListItem? SelectedEntry { get; set; }
+    [ObservableProperty] public partial bool HasSelectedEntry { get; set; }
 
     [ObservableProperty] public partial bool IsLoading { get; set; }
     [ObservableProperty] public partial bool IsEmpty { get; set; }
@@ -318,6 +328,35 @@ public sealed partial class TransactionsViewModel : ObservableObject, IDisposabl
         EntryStatus.Voided => _loc.GetString("Transactions.Status.Voided", "VOIDED"),
         _ => _loc.GetString("Transactions.Status.Draft", "DRAFT")
     };
+
+    public async Task SelectEntryAsync(TransactionListItem? item)
+    {
+        SelectedEntry = item;
+        HasSelectedEntry = item is not null;
+        SelectedEntryLines.Clear();
+        if (item is null)
+        {
+            return;
+        }
+
+        var linesRes = await _ledgerService.GetEntryLinesAsync(ActiveVaultId, item.Id);
+        if (!linesRes.IsSuccess || linesRes.Value is null)
+        {
+            return;
+        }
+
+        var accLookup = AvailableAccounts.ToDictionary(a => a.Account.Id, a => a.Account.Name, StringComparer.Ordinal);
+        var masked = _privacyMask.IsMasked;
+        var lang = _loc.CurrentLanguage;
+
+        foreach (var line in linesRes.Value)
+        {
+            var accName = accLookup.TryGetValue(line.AccountId, out var n) ? n : line.AccountId;
+            var dirLabel = line.Direction == LineDirection.Debit ? "DR" : "CR";
+            var amt = LocaleFormatter.FormatMoney(line.AmountMinor, line.Currency, lang, masked);
+            SelectedEntryLines.Add(new TransactionLineDisplay(accName, dirLabel, amt, line.Memo ?? string.Empty));
+        }
+    }
 
     private string GetEntryTypeLabel(EntryType type) => type switch
     {

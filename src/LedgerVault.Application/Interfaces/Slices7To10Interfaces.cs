@@ -1,0 +1,178 @@
+using LedgerVault.Application.Common;
+using LedgerVault.Domain.Entities;
+using LedgerVault.Domain.Enums;
+
+namespace LedgerVault.Application.Interfaces;
+
+// ── Slice 7: Credit Card, Installment & Debt Manager ──────────────────────────
+
+public sealed record DebtItemOverview(
+    string AccountId,
+    string AccountName,
+    AccountSubType SubType,
+    string Currency,
+    long CurrentBalanceMinor,
+    long CreditLimitMinor,
+    long AvailableCreditMinor,
+    int StatementDay,
+    int DueDay,
+    string NextStatementDate,
+    string NextDueDate,
+    decimal AnnualInterestRatePercent,
+    long MinimumPaymentMinor,
+    int TotalInstallments,
+    int PaidInstallments);
+
+public sealed record PayoffStrategyResult(
+    string StrategyName,
+    int MonthsToPayoff,
+    long TotalInterestMinor,
+    long TotalPaidMinor);
+
+public sealed record DebtPayoffComparison(
+    PayoffStrategyResult Snowball,
+    PayoffStrategyResult Avalanche,
+    long InterestSavedByAvalancheMinor,
+    int MonthsSavedByAvalanche);
+
+public sealed record DebtDashboardOverview(
+    string BaseCurrency,
+    long TotalDebtMinor,
+    long TotalMinimumPaymentMinor,
+    IReadOnlyList<DebtItemOverview> Debts,
+    DebtPayoffComparison Comparison);
+
+public sealed record UpsertDebtProfileRequest(
+    string VaultId,
+    string AccountId,
+    long CreditLimitMinor,
+    int StatementDay,
+    int DueDay,
+    decimal AnnualInterestRatePercent,
+    long MinimumPaymentMinor,
+    int TotalInstallments = 0,
+    int PaidInstallments = 0,
+    string? MaturityDate = null);
+
+public interface IDebtService
+{
+    Task<Result<DebtDashboardOverview>> GetOverviewAsync(
+        string vaultId,
+        long extraMonthlyPaymentMinor = 0,
+        CancellationToken ct = default);
+
+    Task<Result<Unit>> UpsertDebtProfileAsync(
+        UpsertDebtProfileRequest request,
+        CancellationToken ct = default);
+}
+
+// ── Slice 8: Net Worth & Asset Tracker ────────────────────────────────────────
+
+public sealed record AssetAllocationItem(
+    string CategoryLabel,
+    long TotalMinor,
+    decimal SharePercent,
+    string BrushKey);
+
+public sealed record AssetHoldingOverview(
+    string AccountId,
+    string AccountName,
+    AccountSubType SubType,
+    string Currency,
+    long BookValueMinor,
+    long LatestValuationMinor,
+    long UnrealizedPnlMinor,
+    string LastValuationDate,
+    string QuantityText,
+    long UnitPriceMinor);
+
+public sealed record AssetPortfolioOverview(
+    string BaseCurrency,
+    long TotalPortfolioMinor,
+    long TotalUnrealizedPnlMinor,
+    IReadOnlyList<AssetAllocationItem> Allocations,
+    IReadOnlyList<AssetHoldingOverview> Holdings);
+
+public interface IAssetService
+{
+    Task<Result<AssetPortfolioOverview>> GetPortfolioAsync(string vaultId, CancellationToken ct = default);
+
+    Task<Result<AssetValuation>> RecordValuationAsync(
+        string vaultId,
+        string accountId,
+        string valuationDate,
+        decimal quantity,
+        long unitPriceMinor,
+        ValuationSource source = ValuationSource.Manual,
+        CancellationToken ct = default);
+
+    long CalculateSavingsMaturityInterest(long principalMinor, decimal annualRatePercent, int termDays);
+}
+
+// ── Slice 9: Cashflow Forecast & What-If Simulator ────────────────────────────
+
+public sealed record ForecastMonthPoint(
+    string MonthKey,
+    long StartingBalanceMinor,
+    long ExpectedIncomeMinor,
+    long ExpectedExpenseMinor,
+    long WhatIfNetMinor,
+    long EndingBalanceMinor,
+    bool IsNegative,
+    bool IsBelowSafetyBuffer);
+
+public sealed record ForecastSimulationResult(
+    string ScenarioId,
+    string ScenarioName,
+    string BaseCurrency,
+    int HorizonMonths,
+    long SafetyBufferMinor,
+    long CurrentLiquidMinor,
+    int NegativeMonthsCount,
+    int BelowBufferMonthsCount,
+    IReadOnlyList<ScenarioItem> Items,
+    IReadOnlyList<ForecastMonthPoint> Months);
+
+public interface IForecastService
+{
+    Task<Result<ForecastSimulationResult>> SimulateAsync(
+        string vaultId,
+        int horizonMonths = 6,
+        long safetyBufferMinor = 0,
+        IReadOnlySet<string>? disabledItemIds = null,
+        CancellationToken ct = default);
+
+    Task<Result<ScenarioItem>> AddScenarioItemAsync(
+        string vaultId,
+        string name,
+        ScenarioItemKind kind,
+        long amountMinor,
+        string startMonth,
+        int durationMonths,
+        CancellationToken ct = default);
+
+    Task<Result<Unit>> DeleteScenarioItemAsync(string vaultId, string itemId, CancellationToken ct = default);
+}
+
+// ── Slice 10: Receipt Vault (Encrypted AES-256-GCM + LRU <= 20 MB) ───────────
+
+public interface IReceiptVaultService
+{
+    long CurrentCacheBytes { get; }
+
+    Task<Result<IReadOnlyList<Receipt>>> ListReceiptsAsync(string vaultId, string? entryId = null, CancellationToken ct = default);
+
+    Task<Result<Receipt>> StoreReceiptAsync(
+        string vaultId,
+        string entryId,
+        string sourceFilePath,
+        CancellationToken ct = default);
+
+    Task<Result<byte[]>> DecryptReceiptBytesAsync(
+        string vaultId,
+        string receiptId,
+        CancellationToken ct = default);
+
+    Task<Result<Unit>> DeleteReceiptAsync(string vaultId, string receiptId, CancellationToken ct = default);
+    void ClearMemoryCache();
+}

@@ -1,0 +1,156 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using LedgerVault.App.WinUI.Services;
+using LedgerVault.Application.Interfaces;
+using LedgerVault.Domain.Entities;
+
+namespace LedgerVault.App.WinUI.ViewModels;
+
+public sealed record BudgetEnvelopeDisplayItem(
+    string CategoryId,
+    string CategoryName,
+    long AllocatedMinor,
+    bool RolloverEnabled,
+    string AllocatedText,
+    string SpentText,
+    string RemainingText,
+    string DailyBurnText,
+    string ProjectedText,
+    double UsagePercent,
+    string AlertLevel);
+
+public sealed partial class BudgetsViewModel : ObservableObject
+{
+    private readonly IBudgetService _budgetService;
+    private readonly IVaultService _vaultService;
+    private readonly LocalizationService _loc;
+    private readonly PrivacyMaskService _privacyMask;
+    private DateOnly _currentMonth = new(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1);
+
+    public ObservableCollection<BudgetEnvelopeDisplayItem> Envelopes { get; } = [];
+    public ObservableCollection<Category> UnallocatedCategories { get; } = [];
+
+    [ObservableProperty] public partial string MonthKey { get; set; } = string.Empty;
+    [ObservableProperty] public partial string TotalAllocatedText { get; set; } = "0 ₫";
+    [ObservableProperty] public partial string TotalSpentText { get; set; } = "0 ₫";
+    [ObservableProperty] public partial string TotalRemainingText { get; set; } = "0 ₫";
+    [ObservableProperty] public partial string PaceSummaryText { get; set; } = string.Empty;
+    [ObservableProperty] public partial bool IsLoading { get; set; }
+    [ObservableProperty] public partial bool IsEmpty { get; set; }
+    [ObservableProperty] public partial bool HasError { get; set; }
+    [ObservableProperty] public partial string ErrorCode { get; set; } = string.Empty;
+    [ObservableProperty] public partial string ErrorMessage { get; set; } = string.Empty;
+    [ObservableProperty] public partial string StatusMessage { get; set; } = string.Empty;
+    [ObservableProperty] public partial bool HasStatusMessage { get; set; }
+
+    public BudgetsViewModel(
+        IBudgetService budgetService,
+        IVaultService vaultService,
+        LocalizationService loc,
+        PrivacyMaskService privacyMask)
+    {
+        _budgetService = budgetService;
+        _vaultService = vaultService;
+        _loc = loc;
+        _privacyMask = privacyMask;
+        MonthKey = _currentMonth.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+    }
+
+    private string ActiveVaultId => string.IsNullOrWhiteSpace(_vaultService.ActiveVaultId) ? "default" : _vaultService.ActiveVaultId;
+
+    [RelayCommand]
+    public async Task LoadAsync()
+    {
+        IsLoading = true;
+        HasError = false;
+        try
+        {
+            MonthKey = _currentMonth.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+            var res = await _budgetService.GetMonthOverviewAsync(ActiveVaultId, MonthKey);
+            if (!res.IsSuccess || res.Value is null)
+            {
+                ErrorCode = res.Error?.Code ?? "INTERNAL_UNEXPECTED";
+                ErrorMessage = res.Error is { } e ? _loc.GetErrorMessage(e) : "Failed to load budgets.";
+                HasError = true;
+                return;
+            }
+
+            var ov = res.Value;
+            var lang = _loc.CurrentLanguage;
+            var masked = _privacyMask.IsMasked;
+            string Fmt(long m) => LocaleFormatter.FormatMoney(m, ov.BaseCurrency, lang, masked);
+
+            TotalAllocatedText = Fmt(ov.TotalAllocatedMinor);
+            TotalSpentText = Fmt(ov.TotalSpentMinor);
+            TotalRemainingText = Fmt(ov.TotalRemainingMinor);
+            PaceSummaryText = $"Day {ov.DayOfMonth} / {ov.DaysInMonth}";
+
+            Envelopes.Clear();
+            foreach (var env in ov.Envelopes)
+            {
+                Envelopes.Add(new BudgetEnvelopeDisplayItem(
+                    env.CategoryId,
+                    env.CategoryName,
+                    env.AllocatedMinor,
+                    env.RolloverEnabled,
+                    Fmt(env.EffectiveBudgetMinor),
+                    Fmt(env.SpentMinor),
+                    Fmt(env.RemainingMinor),
+                    Fmt(env.DailyBurnRateMinor) + "/d",
+                    Fmt(env.ProjectedMonthEndMinor),
+                    Math.Clamp((double)env.UsagePercent, 0, 100),
+                    env.AlertLevel));
+            }
+
+            UnallocatedCategories.Clear();
+            foreach (var cat in ov.UnallocatedCategories)
+            {
+                UnallocatedCategories.Add(cat);
+            }
+
+            IsEmpty = Envelopes.Count == 0;
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    [RelayCommand]
+    public async Task PreviousMonthAsync()
+    {
+        _currentMonth = _currentMonth.AddMonths(-1);
+        await LoadAsync();
+    }
+
+    [RelayCommand]
+    public async Task NextMonthAsync()
+    {
+        _currentMonth = _currentMonth.AddMonths(1);
+        await LoadAsync();
+    }
+
+    [RelayCommand]
+    public async Task RolloverToNextMonthAsync()
+    {
+        var res = await _budgetService.RolloverMonthAsync(ActiveVaultId, MonthKey);
+        if (res.IsSuccess)
+        {
+            StatusMessage = $"Rolled over {res.Value} envelope(s) to {_currentMonth.AddMonths(1):yyyy-MM}.";
+            HasStatusMessage = true;
+        }
+    }
+
+    public async Task SaveEnvelopeAsync(string categoryId, long allocatedMinor, bool rolloverEnabled)
+    {
+        var res = await _budgetService.UpsertEnvelopeAsync(ActiveVaultId, MonthKey, categoryId, allocatedMinor, rolloverEnabled);
+        if (res.IsSuccess)
+        {
+            StatusMessage = _loc.GetString("Budgets.Saved", "Budget envelope saved.");
+            HasStatusMessage = true;
+            await LoadAsync();
+        }
+    }
+}

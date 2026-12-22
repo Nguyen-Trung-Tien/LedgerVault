@@ -6,7 +6,7 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace LedgerVault.App.WinUI.Views;
 
-public sealed partial class DashboardPage : Page
+public sealed partial class DashboardPage : Page, IPageShortcutTarget
 {
     public DashboardViewModel ViewModel { get; }
     private readonly ThemeService _themeService;
@@ -18,35 +18,90 @@ public sealed partial class DashboardPage : Page
         _themeService = App.Services.GetRequiredService<ThemeService>();
         _loc = App.Services.GetRequiredService<LocalizationService>();
         InitializeComponent();
+        ApplyLocalizedText();
+
+        _loc.LanguageChanged += OnLanguageChanged;
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
     }
 
-    private void OnUnloaded(object sender, RoutedEventArgs e)
+    public void OnRefreshShortcut() => _ = ViewModel.InitializeAsync();
+    public void OnQuickNewShortcut() => MainWindow.CurrentInstance?.NavigateToTag("transactions");
+
+    private void OnLanguageChanged(object? sender, string _)
     {
-        Loaded -= OnLoaded;
-        Unloaded -= OnUnloaded;
+        DispatcherQueue.TryEnqueue(ApplyLocalizedText);
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
-        if (ViewModel.Diagnostics is null)
-        {
-            await ViewModel.InitializeAsync();
-        }
+        await ViewModel.InitializeAsync();
+    }
+
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        _loc.LanguageChanged -= OnLanguageChanged;
+    }
+
+    private void ApplyLocalizedText()
+    {
+        PageShell.Title = _loc.GetString("Dashboard.Title", "Financial Health Dashboard");
+        PageShell.Subtitle = _loc.GetString("Dashboard.Subtitle", "Net Worth, Runway, Cashflow & Actionable Alerts · 100% Local-First");
+        RefreshText.Text = _loc.GetString("Common.Refresh", "Refresh");
+        ThemeToggleText.Text = _loc.GetString("Dashboard.ThemeToggle", "Light / Dark");
+        QuickAddText.Text = _loc.GetString("Transactions.NewEntry", "New Entry");
+        RecoveredInfoBar.Title = _loc.GetString("Dashboard.SettingsRecoveredTitle", "Settings Recovered");
+        RecoveredInfoBar.Message = _loc.GetString("Dashboard.SettingsRecoveredMessage", "Corrupt settings.json was backed up and defaults restored.");
+
+        NetWorthLabel.Text = _loc.GetString("Dashboard.NetWorth", "NET WORTH");
+        AssetsLabel.Text = _loc.GetString("Accounts.TotalAssets", "TOTAL ASSETS");
+        LiabilitiesLabel.Text = _loc.GetString("Accounts.TotalLiabilities", "TOTAL LIABILITIES");
+        IntegrityLabel.Text = _loc.GetString("Dashboard.Integrity", "DB INTEGRITY");
+        HealthMetricsTitle.Text = _loc.GetString("Dashboard.HealthMetrics", "Financial Health Ratios");
+        RunwayLabel.Text = _loc.GetString("Dashboard.Runway", "EMERGENCY RUNWAY");
+        SavingsRateLabel.Text = _loc.GetString("Dashboard.SavingsRate", "SAVINGS RATE");
+        DtiLabel.Text = _loc.GetString("Dashboard.Dti", "DEBT-TO-INCOME (DTI)");
+        MonthIncomeLabel.Text = _loc.GetString("Dashboard.MonthIncome", "THIS MONTH INCOME");
+        MonthExpenseLabel.Text = _loc.GetString("Dashboard.MonthExpense", "THIS MONTH EXPENSE");
+        CashflowChartTitle.Text = _loc.GetString("Dashboard.CashflowTrend", "6-Month Cashflow Trend");
+        LegendIncomeText.Text = _loc.GetString("Common.Income", "Income");
+        LegendExpenseText.Text = _loc.GetString("Common.Expense", "Expense");
+        ActionRailTitle.Text = _loc.GetString("Dashboard.ActionRail", "Action Rail");
+        IntegrityCheckText.Text = _loc.GetString("Dashboard.IntegrityCheck", "Verify DB");
+        ActionRailEmptyText.Text = _loc.GetString("Dashboard.ActionRailEmpty", "All caught up — no overdue bills, budget overruns, or unreconciled entries.");
     }
 
     private void OnToggleThemeClick(object sender, RoutedEventArgs e)
     {
+        var next = _themeService.CurrentThemeMode == "Dark" ? "Light" : "Dark";
         if (XamlRoot?.Content is FrameworkElement root)
         {
-            _themeService.ToggleLightDark(root);
+            _themeService.ApplyTheme(root, next);
         }
     }
 
-    private async void OnToggleLanguageClick(object sender, RoutedEventArgs e)
+    private void OnToggleLanguageClick(object sender, RoutedEventArgs e)
     {
-        await ViewModel.ToggleLanguageAsync();
-        _loc.SetLanguage(ViewModel.CurrentLanguage);
+        var next = _loc.CurrentLanguage == "vi" ? "en" : "vi";
+        _loc.SetLanguage(next);
+        ViewModel.CurrentLanguage = next;
+    }
+
+    private void OnQuickTransactionClick(object sender, RoutedEventArgs e)
+    {
+        MainWindow.CurrentInstance?.NavigateToTag("transactions");
+    }
+
+    private void OnActionRailItemClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string tag } && !string.IsNullOrWhiteSpace(tag))
+        {
+            MainWindow.CurrentInstance?.NavigateToTag(tag);
+        }
+    }
+
+    private void OnRetryClick(object sender, RoutedEventArgs e)
+    {
+        _ = ViewModel.InitializeAsync();
     }
 }

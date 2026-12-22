@@ -1,0 +1,116 @@
+<Page
+    x:Class="LedgerVault.App.WinUI.Views.DebtsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:layout="using:LedgerVault.App.WinUI.Controls.Layout"
+    xmlns:shared="using:LedgerVault.App.WinUI.Controls.Shared"
+    xmlns:vm="using:LedgerVault.App.WinUI.ViewModels"
+    Background="{ThemeResource Brush.Canvas}">
+
+    <layout:AdaptivePageShell x:Name="PageShell">
+        <layout:AdaptivePageShell.HeaderActions>
+            <layout:ResponsiveWrapPanel HorizontalSpacing="8" VerticalSpacing="8">
+                <Button Style="{StaticResource LedgerButtonStyle}" Command="{x:Bind ViewModel.LoadCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon Glyph="&#xE72C;" FontSize="13" />
+                        <TextBlock x:Name="RefreshText" />
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource LedgerPrimaryButtonStyle}" Click="OnConfigureDebtClick">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon Glyph="&#xE710;" FontSize="13" />
+                        <TextBlock x:Name="ConfigureDebtText" />
+                    </StackPanel>
+                </Button>
+            </layout:ResponsiveWrapPanel>
+        </layout:AdaptivePageShell.HeaderActions>
+
+        <shared:PageStatePresenter IsLoading="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
+                                   HasError="{x:Bind ViewModel.HasError, Mode=OneWay}"
+                                   ErrorCode="{x:Bind ViewModel.ErrorCode, Mode=OneWay}"
+                                   ErrorMessage="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
+                                   IsEmpty="{x:Bind ViewModel.IsEmpty, Mode=OneWay}"
+                                   EmptyGlyph="&#xE8C7;"
+                                   EmptyTitle="No credit cards or debt profiles"
+                                   EmptyDescription="Configure a credit card or loan account to track statement dates, due dates, and Snowball vs Avalanche payoff."
+                                   EmptyActionText="Configure Debt Profile"
+                                   EmptyActionClick="OnConfigureDebtClick"
+                                   RetryClick="OnRetryClick">
+            <!-- 55 : 45 Debts & Snowball vs Avalanche -->
+            <layout:AsymmetricSplitView PrimaryStar="55" SecondaryStar="45" CollapseWidth="920" CompactMode="StackVertically">
+                <layout:AsymmetricSplitView.PrimaryContent>
+                    <StackPanel Spacing="12">
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <shared:MetricKpiCard x:Name="TotalDebtCard" Grid.Column="0" Value="{x:Bind ViewModel.TotalDebtText, Mode=OneWay}" ValueTone="Expense" Glyph="&#xE8C7;" />
+                            <shared:MetricKpiCard x:Name="MinPayCard" Grid.Column="1" Value="{x:Bind ViewModel.TotalMinPaymentText, Mode=OneWay}" ValueTone="Warning" Glyph="&#xE823;" />
+                        </Grid>
+
+                        <Border Style="{StaticResource ObsidianCardStyle}">
+                            <StackPanel Spacing="10">
+                                <TextBlock x:Name="DebtsListHeading" Style="{StaticResource SectionTitleTextStyle}" />
+                                <ItemsRepeater ItemsSource="{x:Bind ViewModel.Debts}">
+                                    <ItemsRepeater.Layout>
+                                        <StackLayout Spacing="8" />
+                                    </ItemsRepeater.Layout>
+                                    <ItemsRepeater.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:DebtDisplayItem">
+                                            <Grid Padding="12,10" Background="{ThemeResource Brush.Surface.L1}" CornerRadius="{StaticResource Radius.SM}" ColumnSpacing="10">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0" Spacing="2">
+                                                    <TextBlock Text="{x:Bind AccountName}" FontWeight="SemiBold" FontSize="13.5" />
+                                                    <TextBlock Text="{x:Bind DatesSummary}" FontSize="11.5" Foreground="{ThemeResource Brush.Text.Secondary}" />
+                                                    <TextBlock FontSize="11" Foreground="{ThemeResource Brush.Accent.Signature}">
+                                                        <Run Text="{x:Bind AprText}" /><Run Text=" · " /><Run Text="{x:Bind InstallmentText}" />
+                                                    </TextBlock>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                                    <TextBlock Text="{x:Bind FormattedBalance}" Style="{StaticResource TabularValueTextStyle}" FontWeight="SemiBold" HorizontalAlignment="Right" Foreground="{ThemeResource Brush.Status.Expense}" />
+                                                    <TextBlock FontSize="11" Foreground="{ThemeResource Brush.Text.Secondary}" HorizontalAlignment="Right">
+                                                        <Run Text="Limit: " /><Run Text="{x:Bind FormattedLimit}" />
+                                                    </TextBlock>
+                                                </StackPanel>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsRepeater.ItemTemplate>
+                                </ItemsRepeater>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </layout:AsymmetricSplitView.PrimaryContent>
+
+                <layout:AsymmetricSplitView.SecondaryContent>
+                    <Border Style="{StaticResource ObsidianCardStyle}">
+                        <StackPanel Spacing="14">
+                            <TextBlock x:Name="SimulatorHeading" Style="{StaticResource SectionTitleTextStyle}" />
+                            <Grid ColumnSpacing="8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <NumberBox x:Name="ExtraPaymentBox"
+                                           Grid.Column="0"
+                                           Style="{StaticResource LedgerNumberBoxStyle}"
+                                           Minimum="0"
+                                           Value="{x:Bind ViewModel.ExtraMonthlyPayment, Mode=TwoWay}" />
+                                <Button Grid.Column="1" Style="{StaticResource LedgerPrimaryButtonStyle}" VerticalAlignment="Bottom" Command="{x:Bind ViewModel.LoadCommand}">
+                                    <TextBlock x:Name="SimulateBtnText" />
+                                </Button>
+                            </Grid>
+
+                            <shared:MetricKpiCard x:Name="SnowballCard" Value="{x:Bind ViewModel.SnowballSummaryText, Mode=OneWay}" Glyph="&#xE9D9;" />
+                            <shared:MetricKpiCard x:Name="AvalancheCard" Value="{x:Bind ViewModel.AvalancheSummaryText, Mode=OneWay}" ValueTone="Income" Glyph="&#xE930;" />
+                            <shared:MetricKpiCard x:Name="SavingsCard" Value="{x:Bind ViewModel.InterestSavingsText, Mode=OneWay}" ValueTone="Signature" Glyph="&#xE825;" />
+                        </StackPanel>
+                    </Border>
+                </layout:AsymmetricSplitView.SecondaryContent>
+            </layout:AsymmetricSplitView>
+        </shared:PageStatePresenter>
+    </layout:AdaptivePageShell>
+</Page>

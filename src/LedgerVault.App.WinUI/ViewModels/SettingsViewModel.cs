@@ -1,0 +1,241 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using LedgerVault.App.WinUI.Services;
+using LedgerVault.Application.Interfaces;
+using LedgerVault.Domain.Entities;
+
+namespace LedgerVault.App.WinUI.ViewModels;
+
+public sealed partial class SettingsViewModel : ObservableObject
+{
+    private readonly ISettingsService _settingsService;
+    private readonly IVaultService _vaultService;
+    private readonly IKeyStore _keyStore;
+    private readonly IVaultCryptoService _vaultCryptoService;
+    private readonly IBackupRestoreService _backupRestoreService;
+    private readonly IAuditLogService _auditLogService;
+    private readonly IAppPaths _appPaths;
+    private readonly LocalizationService _loc;
+    private readonly ThemeService _themeService;
+    private readonly PrivacyMaskService _privacyMask;
+
+    public ObservableCollection<VaultSummary> Vaults { get; } = [];
+    public ObservableCollection<AuditLog> RecentAudits { get; } = [];
+
+    [ObservableProperty] public partial string SelectedLanguage { get; set; } = "vi";
+    [ObservableProperty] public partial string SelectedThemeMode { get; set; } = "System";
+    [ObservableProperty] public partial int AutoLockMinutes { get; set; } = 5;
+    [ObservableProperty] public partial bool DefaultPrivacyMask { get; set; }
+    [ObservableProperty] public partial string ActiveVaultId { get; set; } = "default";
+    [ObservableProperty] public partial string DataDirectoryPath { get; set; } = string.Empty;
+    [ObservableProperty] public partial string StatusMessage { get; set; } = string.Empty;
+    [ObservableProperty] public partial bool HasStatusMessage { get; set; }
+    [ObservableProperty] public partial string ErrorMessage { get; set; } = string.Empty;
+    [ObservableProperty] public partial bool HasError { get; set; }
+    [ObservableProperty] public partial bool IsBusy { get; set; }
+
+    public SettingsViewModel(
+        ISettingsService settingsService,
+        IVaultService vaultService,
+        IKeyStore keyStore,
+        IVaultCryptoService vaultCryptoService,
+        IBackupRestoreService backupRestoreService,
+        IAuditLogService auditLogService,
+        IAppPaths appPaths,
+        LocalizationService loc,
+        ThemeService themeService,
+        PrivacyMaskService privacyMask)
+    {
+        _settingsService = settingsService;
+        _vaultService = vaultService;
+        _keyStore = keyStore;
+        _vaultCryptoService = vaultCryptoService;
+        _backupRestoreService = backupRestoreService;
+        _auditLogService = auditLogService;
+        _appPaths = appPaths;
+        _loc = loc;
+        _themeService = themeService;
+        _privacyMask = privacyMask;
+    }
+
+    [RelayCommand]
+    public async Task LoadAsync()
+    {
+        IsBusy = true;
+        HasError = false;
+        try
+        {
+            var cfg = _settingsService.Current;
+            SelectedLanguage = cfg.Language;
+            SelectedThemeMode = cfg.ThemeMode;
+            AutoLockMinutes = cfg.AutoLockMinutes;
+            DefaultPrivacyMask = cfg.PrivacyMaskEnabled;
+            ActiveVaultId = string.IsNullOrWhiteSpace(_vaultService.ActiveVaultId) ? "default" : _vaultService.ActiveVaultId;
+            DataDirectoryPath = _appPaths.BaseDirectory;
+
+            var vaultsRes = await _vaultService.ListVaultsAsync();
+            Vaults.Clear();
+            if (vaultsRes.IsSuccess && vaultsRes.Value is not null)
+            {
+                foreach (var v in vaultsRes.Value)
+                {
+                    Vaults.Add(v);
+                }
+            }
+
+            var auditsRes = await _auditLogService.GetRecentAsync(ActiveVaultId, 30);
+            RecentAudits.Clear();
+            if (auditsRes.IsSuccess && auditsRes.Value is not null)
+            {
+                foreach (var a in auditsRes.Value)
+                {
+                    RecentAudits.Add(a);
+                }
+            }
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    public async Task<bool> SaveGeneralSettingsAsync(Microsoft.UI.Xaml.FrameworkElement? themeRoot)
+    {
+        HasError = false;
+        var updated = _settingsService.Current with
+        {
+            Language = SelectedLanguage,
+            ThemeMode = SelectedThemeMode,
+            AutoLockMinutes = Math.Clamp(AutoLockMinutes, 0, 120),
+            PrivacyMaskEnabled = DefaultPrivacyMask
+        };
+
+        var res = await _settingsService.SaveAsync(updated);
+        if (!res.IsSuccess)
+        {
+            ErrorMessage = res.Error is { } e ? _loc.GetErrorMessage(e.I18nKey, e.Code) : "Failed to save settings.";
+            HasError = true;
+            return false;
+        }
+
+        _loc.SetLanguage(SelectedLanguage);
+        _privacyMask.SetMasked(DefaultPrivacyMask);
+        if (themeRoot is not null)
+        {
+            _themeService.ApplyTheme(themeRoot, SelectedThemeMode);
+        }
+
+        StatusMessage = _loc.GetString("Settings.SavedSuccess", "Settings saved.");
+        HasStatusMessage = true;
+        return true;
+    }
+
+    public async Task<string?> RotateRecoveryKeyAsync()
+    {
+        HasError = false;
+        var keyRes = await _keyStore.GetOrCreateVaultKeyAsync(ActiveVaultId);
+        if (!keyRes.IsSuccess || keyRes.Value is null)
+        {
+            ErrorMessage = keyRes.Error is { } e ? _loc.GetErrorMessage(e.I18nKey, e.Code) : "Key unavailable.";
+            HasError = true;
+            return null;
+        }
+
+        var rotRes = await _vaultCryptoService.RotateRecoveryKeyAsync(ActiveVaultId, keyRes.Value);
+        if (!rotRes.IsSuccess || rotRes.Value is null)
+        {
+            ErrorMessage = rotRes.Error is { } e ? _loc.GetErrorMessage(e.I18nKey, e.Code) : "Rotation failed.";
+            HasError = true;
+            return null;
+        }
+
+        StatusMessage = _loc.GetString("Settings.RecoveryRotated", "Recovery key rotated successfully. Store it offline.");
+        HasStatusMessage = true;
+        return rotRes.Value.RecoveryKeyFormatted;
+    }
+
+    public async Task<bool> SwitchVaultAsync(string vaultId)
+    {
+        var res = await _vaultService.SwitchVaultAsync(vaultId);
+        if (!res.IsSuccess)
+        {
+            ErrorMessage = res.Error is { } e ? _loc.GetErrorMessage(e.I18nKey, e.Code) : "Switch failed.";
+            HasError = true;
+            return false;
+        }
+
+        ActiveVaultId = vaultId;
+        await LoadAsync();
+        StatusMessage = _loc.GetString("Settings.VaultSwitched", "Active vault switched.");
+        HasStatusMessage = true;
+        return true;
+    }
+
+    public async Task<CreateVaultResult?> CreateVaultAsync(string name, string currency)
+    {
+        var res = await _vaultService.CreateVaultAsync(new CreateVaultRequest(name, currency));
+        if (!res.IsSuccess || res.Value is null)
+        {
+            ErrorMessage = res.Error is { } e ? _loc.GetErrorMessage(e.I18nKey, e.Code) : "Vault creation failed.";
+            HasError = true;
+            return null;
+        }
+
+        await LoadAsync();
+        return res.Value;
+    }
+
+    public async Task<bool> CreateBackupAsync(string password)
+    {
+        var backupsDir = _appPaths.GetVaultBackupsDirectory(ActiveVaultId);
+        Directory.CreateDirectory(backupsDir);
+        var path = Path.Combine(backupsDir, $"LedgerVault_{ActiveVaultId}_{DateTimeOffset.UtcNow:yyyyMMdd_HHmmss}.lvbackup");
+        var res = await _backupRestoreService.CreateEncryptedBackupAsync(ActiveVaultId, path, password);
+        if (!res.IsSuccess || res.Value is null)
+        {
+            ErrorMessage = res.Error is { } e ? _loc.GetErrorMessage(e.I18nKey, e.Code) : "Backup failed.";
+            HasError = true;
+            return false;
+        }
+
+        StatusMessage = $"{_loc.GetString("Settings.BackupCreated", "Encrypted backup created")}: {res.Value.BackupFilePath}";
+        HasStatusMessage = true;
+        await LoadAsync();
+        return true;
+    }
+
+    public async Task<bool> RestoreBackupAsync(string sourcePath, string password)
+    {
+        var res = await _backupRestoreService.RestoreEncryptedBackupAsync(ActiveVaultId, sourcePath, password);
+        if (!res.IsSuccess)
+        {
+            ErrorMessage = res.Error is { } e ? _loc.GetErrorMessage(e.I18nKey, e.Code) : "Restore failed.";
+            HasError = true;
+            return false;
+        }
+
+        StatusMessage = _loc.GetString("Settings.BackupRestored", "Vault restored from encrypted backup.");
+        HasStatusMessage = true;
+        await LoadAsync();
+        return true;
+    }
+
+    public async Task<bool> ExportCsvAsync()
+    {
+        var backupsDir = _appPaths.GetVaultBackupsDirectory(ActiveVaultId);
+        Directory.CreateDirectory(backupsDir);
+        var path = Path.Combine(backupsDir, $"LedgerVault_{ActiveVaultId}_{DateTimeOffset.UtcNow:yyyyMMdd_HHmmss}.csv");
+        var res = await _backupRestoreService.ExportLedgerCsvAsync(ActiveVaultId, path);
+        if (!res.IsSuccess)
+        {
+            ErrorMessage = res.Error is { } e ? _loc.GetErrorMessage(e.I18nKey, e.Code) : "Export failed.";
+            HasError = true;
+            return false;
+        }
+
+        StatusMessage = $"{_loc.GetString("Settings.CsvExported", "CSV exported")}: {res.Value}";
+        HasStatusMessage = true;
+        return true;
+    }
+}

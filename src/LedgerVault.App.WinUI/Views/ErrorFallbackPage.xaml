@@ -1,0 +1,88 @@
+<Page
+    x:Class="LedgerVault.App.WinUI.Views.ErrorFallbackPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:layout="using:LedgerVault.App.WinUI.Controls.Layout"
+    Background="{ThemeResource Brush.Canvas}">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <Grid Padding="24" MinHeight="520">
+            <Border Style="{StaticResource ObsidianCardElevatedStyle}"
+                    Translation="0,0,16"
+                    MaxWidth="560"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Padding="28">
+                <StackPanel Spacing="16">
+                    <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                        <Border Width="42" Height="42" CornerRadius="{StaticResource Radius.SM}"
+                                Background="{ThemeResource Brush.Badge.ExpenseBg}">
+                            <FontIcon Glyph="&#xE7BA;" FontSize="20"
+                                      Foreground="{ThemeResource Brush.Status.Expense}"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                            <TextBlock x:Name="TitleText" Style="{StaticResource PageTitleTextStyle}" />
+                            <TextBlock x:Name="ErrorCodeText"
+                                       FontFamily="{StaticResource Font.Mono}"
+                                       FontSize="12"
+                                       Foreground="{ThemeResource Brush.Status.Expense}" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <TextBlock x:Name="MessageText"
+                               FontSize="13.5"
+                               TextWrapping="Wrap"
+                               Foreground="{ThemeResource Brush.Text.Primary}" />
+
+                    <Border Background="{ThemeResource Brush.Surface.L1}"
+                            BorderBrush="{ThemeResource Brush.Border.Hairline}"
+                            BorderThickness="1"
+                            CornerRadius="{StaticResource Radius.SM}"
+                            Padding="12">
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="CORRELATION ID" Style="{StaticResource MicroLabelTextStyle}" />
+                            <TextBlock x:Name="CorrelationIdText"
+                                       FontFamily="{StaticResource Font.Mono}"
+                                       Style="{StaticResource TabularValueTextStyle}"
+                                       IsTextSelectionEnabled="True" />
+                        </StackPanel>
+                    </Border>
+
+                    <layout:ResponsiveWrapPanel HorizontalSpacing="8" VerticalSpacing="8">
+                        <Button Style="{StaticResource LedgerPrimaryButtonStyle}" Click="OnRetryClick">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE72C;" FontSize="13" />
+                                <TextBlock x:Name="RetryButtonText" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource LedgerButtonStyle}" Click="OnOpenRecoveryClick">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE72E;" FontSize="13" />
+                                <TextBlock x:Name="RecoveryKeyButtonText" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource LedgerButtonStyle}" Click="OnOpenDataFolderClick">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE8B7;" FontSize="13" />
+                                <TextBlock x:Name="OpenFolderButtonText" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource LedgerButtonStyle}" Click="OnCopyDetailsClick">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE8C8;" FontSize="13" />
+                                <TextBlock x:Name="CopyButtonText" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource LedgerButtonStyle}" Click="OnOpenLogsClick">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <FontIcon Glyph="&#xE9F9;" FontSize="13" />
+                                <TextBlock x:Name="OpenLogsButtonText" />
+                            </StackPanel>
+                        </Button>
+                    </layout:ResponsiveWrapPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </ScrollViewer>
+</Page>

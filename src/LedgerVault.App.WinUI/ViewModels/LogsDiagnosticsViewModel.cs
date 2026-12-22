@@ -7,21 +7,25 @@ namespace LedgerVault.App.WinUI.ViewModels;
 
 public sealed partial class LogsDiagnosticsViewModel(
     IAppPaths appPaths,
-    ICorrelationContext correlationContext) : ObservableObject
+    ICorrelationContext correlationContext,
+    IDatabaseBootstrapper bootstrapper,
+    IVaultService vaultService) : ObservableObject
 {
+    private List<string> _allLoadedLines = [];
+
     public ObservableCollection<string> RecentLogLines { get; } = [];
 
-    [ObservableProperty]
-    public partial string LogsDirectory { get; set; } = string.Empty;
+    [ObservableProperty] public partial string LogsDirectory { get; set; } = string.Empty;
+    [ObservableProperty] public partial string ActiveCorrelationId { get; set; } = string.Empty;
+    [ObservableProperty] public partial string WorkingSetText { get; set; } = string.Empty;
+    [ObservableProperty] public partial string IntegrityStatus { get; set; } = "—";
+    [ObservableProperty] public partial string SearchQuery { get; set; } = string.Empty;
+    [ObservableProperty] public partial string LevelFilter { get; set; } = "ALL";
+    [ObservableProperty] public partial bool IsLoading { get; set; }
+    [ObservableProperty] public partial bool IsEmpty { get; set; }
 
-    [ObservableProperty]
-    public partial string ActiveCorrelationId { get; set; } = string.Empty;
-
-    [ObservableProperty]
-    public partial string WorkingSetText { get; set; } = string.Empty;
-
-    [ObservableProperty]
-    public partial bool IsLoading { get; set; }
+    partial void OnSearchQueryChanged(string value) => ApplyFilter();
+    partial void OnLevelFilterChanged(string value) => ApplyFilter();
 
     [RelayCommand]
     public async Task RefreshAsync(CancellationToken ct = default)
@@ -35,17 +39,51 @@ public sealed partial class LogsDiagnosticsViewModel(
             var workingSetMb = Environment.WorkingSet / (1024m * 1024m);
             WorkingSetText = $"{workingSetMb:N1} MB";
 
-            var lines = await Task.Run(() => ReadLatestLines(appPaths.LogsDirectory, 80), ct);
-            RecentLogLines.Clear();
-            foreach (var line in lines)
-            {
-                RecentLogLines.Add(line);
-            }
+            _allLoadedLines = await Task.Run(() => ReadLatestLines(appPaths.LogsDirectory, 200), ct);
+            ApplyFilter();
         }
         finally
         {
             IsLoading = false;
         }
+    }
+
+    [RelayCommand]
+    public async Task RunIntegrityCheckAsync(CancellationToken ct = default)
+    {
+        var vaultId = string.IsNullOrWhiteSpace(vaultService.ActiveVaultId) ? "default" : vaultService.ActiveVaultId;
+        var res = await bootstrapper.RunIntegrityCheckAsync(vaultId, ct);
+        IntegrityStatus = res.IsSuccess ? (res.Value ?? "ok") : (res.Error?.Code ?? "FAILED");
+    }
+
+    private void ApplyFilter()
+    {
+        var q = SearchQuery.Trim();
+        var level = LevelFilter;
+
+        var filtered = _allLoadedLines.Where(line =>
+        {
+            if (!string.Equals(level, "ALL", StringComparison.OrdinalIgnoreCase)
+                && !line.Contains($"[{level}]", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            if (!string.IsNullOrEmpty(q) && !line.Contains(q, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            return true;
+        }).ToList();
+
+        RecentLogLines.Clear();
+        foreach (var line in filtered)
+        {
+            RecentLogLines.Add(line);
+        }
+
+        IsEmpty = RecentLogLines.Count == 0;
     }
 
     private static List<string> ReadLatestLines(string directory, int maxLines)
@@ -64,7 +102,7 @@ public sealed partial class LogsDiagnosticsViewModel(
             return [];
         }
 
-        const long maxTailBytes = 64 * 1024;
+        const long maxTailBytes = 128 * 1024;
         using var stream = new FileStream(latestFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
         if (stream.Length > maxTailBytes)
         {
@@ -74,7 +112,6 @@ public sealed partial class LogsDiagnosticsViewModel(
         using var reader = new StreamReader(stream);
         if (stream.Position > 0)
         {
-            // Discard potentially partial first line after seeking.
             _ = reader.ReadLine();
         }
 

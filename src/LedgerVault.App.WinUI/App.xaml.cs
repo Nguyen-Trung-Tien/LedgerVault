@@ -84,9 +84,20 @@ public partial class App : Microsoft.UI.Xaml.Application
         serviceCollection.AddSingleton<MotionPreferences>();
         serviceCollection.AddSingleton<PrivacyMaskService>();
         serviceCollection.AddSingleton<DialogService>();
+        serviceCollection.AddSingleton<WindowBreakpointService>();
+        serviceCollection.AddSingleton<DirtyStateService>();
+        serviceCollection.AddSingleton<InactivityLockService>();
         serviceCollection.AddTransient<AppLockViewModel>();
         serviceCollection.AddTransient<AccountsViewModel>();
         serviceCollection.AddTransient<TransactionsViewModel>();
+        serviceCollection.AddTransient<SettingsViewModel>();
+        serviceCollection.AddTransient<ImportWizardViewModel>();
+        serviceCollection.AddTransient<BudgetsViewModel>();
+        serviceCollection.AddTransient<RecurringViewModel>();
+        serviceCollection.AddTransient<DebtsViewModel>();
+        serviceCollection.AddTransient<AssetsViewModel>();
+        serviceCollection.AddTransient<ForecastViewModel>();
+        serviceCollection.AddTransient<ReceiptVaultViewModel>();
         serviceCollection.AddSingleton<DashboardViewModel>();
         serviceCollection.AddSingleton<LogsDiagnosticsViewModel>();
 

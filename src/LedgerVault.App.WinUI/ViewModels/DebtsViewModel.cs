@@ -1,0 +1,122 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using LedgerVault.App.WinUI.Services;
+using LedgerVault.Application.Interfaces;
+
+namespace LedgerVault.App.WinUI.ViewModels;
+
+public sealed record DebtDisplayItem(
+    string AccountId,
+    string AccountName,
+    string FormattedBalance,
+    string FormattedLimit,
+    string AprText,
+    string DatesSummary,
+    string InstallmentText);
+
+public sealed partial class DebtsViewModel : ObservableObject
+{
+    private readonly IDebtService _debtService;
+    private readonly IAccountService _accountService;
+    private readonly IVaultService _vaultService;
+    private readonly LocalizationService _loc;
+    private readonly PrivacyMaskService _privacyMask;
+
+    public ObservableCollection<DebtDisplayItem> Debts { get; } = [];
+    public ObservableCollection<AccountSummary> AllAccounts { get; } = [];
+
+    [ObservableProperty] public partial double ExtraMonthlyPayment { get; set; } = 1_000_000;
+    [ObservableProperty] public partial string TotalDebtText { get; set; } = "0 ₫";
+    [ObservableProperty] public partial string TotalMinPaymentText { get; set; } = "0 ₫";
+    [ObservableProperty] public partial string SnowballSummaryText { get; set; } = "—";
+    [ObservableProperty] public partial string AvalancheSummaryText { get; set; } = "—";
+    [ObservableProperty] public partial string InterestSavingsText { get; set; } = "0 ₫";
+    [ObservableProperty] public partial bool IsLoading { get; set; }
+    [ObservableProperty] public partial bool IsEmpty { get; set; }
+    [ObservableProperty] public partial bool HasError { get; set; }
+    [ObservableProperty] public partial string ErrorCode { get; set; } = string.Empty;
+    [ObservableProperty] public partial string ErrorMessage { get; set; } = string.Empty;
+
+    public DebtsViewModel(
+        IDebtService debtService,
+        IAccountService accountService,
+        IVaultService vaultService,
+        LocalizationService loc,
+        PrivacyMaskService privacyMask)
+    {
+        _debtService = debtService;
+        _accountService = accountService;
+        _vaultService = vaultService;
+        _loc = loc;
+        _privacyMask = privacyMask;
+    }
+
+    private string ActiveVaultId => string.IsNullOrWhiteSpace(_vaultService.ActiveVaultId) ? "default" : _vaultService.ActiveVaultId;
+
+    [RelayCommand]
+    public async Task LoadAsync()
+    {
+        IsLoading = true;
+        HasError = false;
+        try
+        {
+            var accRes = await _accountService.ListAccountsAsync(ActiveVaultId);
+            AllAccounts.Clear();
+            if (accRes.IsSuccess && accRes.Value is not null)
+            {
+                foreach (var a in accRes.Value) AllAccounts.Add(a);
+            }
+
+            var extra = double.IsNaN(ExtraMonthlyPayment) ? 0L : (long)Math.Max(0, Math.Round(ExtraMonthlyPayment));
+            var res = await _debtService.GetOverviewAsync(ActiveVaultId, extra);
+            if (!res.IsSuccess || res.Value is null)
+            {
+                ErrorCode = res.Error?.Code ?? "INTERNAL_UNEXPECTED";
+                ErrorMessage = res.Error is { } e ? _loc.GetErrorMessage(e) : "Failed to load debts.";
+                HasError = true;
+                return;
+            }
+
+            var ov = res.Value;
+            var lang = _loc.CurrentLanguage;
+            var masked = _privacyMask.IsMasked;
+            string Fmt(long m, string? curr = null) => LocaleFormatter.FormatMoney(m, curr ?? ov.BaseCurrency, lang, masked);
+
+            TotalDebtText = Fmt(ov.TotalDebtMinor);
+            TotalMinPaymentText = Fmt(ov.TotalMinimumPaymentMinor);
+            SnowballSummaryText = $"{ov.Comparison.Snowball.MonthsToPayoff} mo · Interest {Fmt(ov.Comparison.Snowball.TotalInterestMinor)}";
+            AvalancheSummaryText = $"{ov.Comparison.Avalanche.MonthsToPayoff} mo · Interest {Fmt(ov.Comparison.Avalanche.TotalInterestMinor)}";
+            InterestSavingsText = Fmt(Math.Max(0L, ov.Comparison.InterestSavedByAvalancheMinor));
+
+            Debts.Clear();
+            foreach (var d in ov.Debts)
+            {
+                var inst = d.TotalInstallments > 0 ? $"{d.PaidInstallments}/{d.TotalInstallments} inst." : "Revolving";
+                Debts.Add(new DebtDisplayItem(
+                    d.AccountId,
+                    d.AccountName,
+                    Fmt(d.CurrentBalanceMinor, d.Currency),
+                    d.CreditLimitMinor > 0 ? Fmt(d.CreditLimitMinor, d.Currency) : "—",
+                    $"{d.AnnualInterestRatePercent:0.##}% APR",
+                    $"Stmt {d.NextStatementDate} · Due {d.NextDueDate}",
+                    inst));
+            }
+
+            IsEmpty = Debts.Count == 0;
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    public async Task SaveProfileAsync(UpsertDebtProfileRequest req)
+    {
+        var res = await _debtService.UpsertDebtProfileAsync(req);
+        if (res.IsSuccess)
+        {
+            await LoadAsync();
+        }
+    }
+}

@@ -15,10 +15,18 @@ using Windows.UI.ViewManagement;
 
 namespace LedgerVault.App.WinUI;
 
+public interface IPageShortcutTarget
+{
+    void OnFocusSearchShortcut() { }
+    void OnRefreshShortcut() { }
+    void OnEscapeShortcut() { }
+    void OnQuickNewShortcut() { }
+}
+
 public sealed partial class MainWindow : Window
 {
-    private const int MinWindowWidth = 1024;
-    private const int MinWindowHeight = 680;
+    private const int MinLogicalWidth = 760;
+    private const int MinLogicalHeight = 600;
     private readonly AppWindow _appWindow;
     private readonly UISettings _uiSettings = new();
     private readonly ISettingsService _settingsService;
@@ -27,6 +35,11 @@ public sealed partial class MainWindow : Window
     private readonly PrivacyMaskService _privacyMask;
     private readonly IVaultService _vaultService;
     private readonly IAppLockService _appLockService;
+    private readonly WindowBreakpointService _breakpointService;
+    private readonly DirtyStateService _dirtyStateService;
+    private readonly InactivityLockService _inactivityLockService;
+    private string _currentTag = "dashboard";
+    private bool _suppressNavSelection;
 
     private static readonly (string Tag, string I18nKey, string FallbackTitle, string Glyph)[] CommandItems =
     [
@@ -46,8 +59,11 @@ public sealed partial class MainWindow : Window
         ("settings", "Nav.Settings", "Settings", "\uE713")
     ];
 
+    public static MainWindow? CurrentInstance { get; private set; }
+
     public MainWindow()
     {
+        CurrentInstance = this;
         InitializeComponent();
 
         _settingsService = App.Services.GetRequiredService<ISettingsService>();
@@ -56,6 +72,9 @@ public sealed partial class MainWindow : Window
         _privacyMask = App.Services.GetRequiredService<PrivacyMaskService>();
         _vaultService = App.Services.GetRequiredService<IVaultService>();
         _appLockService = App.Services.GetRequiredService<IAppLockService>();
+        _breakpointService = App.Services.GetRequiredService<WindowBreakpointService>();
+        _dirtyStateService = App.Services.GetRequiredService<DirtyStateService>();
+        _inactivityLockService = App.Services.GetRequiredService<InactivityLockService>();
 
         var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
         var windowId = Win32Interop.GetWindowIdFromWindow(hwnd);
@@ -74,14 +93,34 @@ public sealed partial class MainWindow : Window
         RestoreSafeWindowBounds();
         ApplyLocalizedLabels();
 
+        PrivacyMaskButton.IsChecked = _settingsService.Current.PrivacyMaskEnabled;
+        _privacyMask.SetMasked(_settingsService.Current.PrivacyMaskEnabled);
+
         _loc.LanguageChanged += OnLanguageChanged;
+        _vaultService.ActiveVaultChanged += OnActiveVaultChanged;
+        _inactivityLockService.LockRequested += OnInactivityLockRequested;
         Activated += OnWindowActivated;
         Closed += OnWindowClosed;
         _appWindow.Changed += OnAppWindowChanged;
 
-        NavView.SelectedItem = NavView.MenuItems[0];
+        _inactivityLockService.Start(DispatcherQueue);
+        _ = RefreshActiveVaultBadgeAsync();
+
         NavigateTo("dashboard");
         _ = EnforceStartupLockIfPinConfiguredAsync();
+    }
+
+    public void NavigateToTag(string tag)
+    {
+        DispatcherQueue.TryEnqueue(async () => await TryNavigateToAsync(tag));
+    }
+
+    public void ShowCriticalFallback(ErrorFallbackArgs args)
+    {
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            ContentFrame.Navigate(typeof(ErrorFallbackPage), args);
+        });
     }
 
     private async Task EnforceStartupLockIfPinConfiguredAsync()
@@ -102,9 +141,103 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private async void OnInactivityLockRequested(object? sender, EventArgs e)
+    {
+        try
+        {
+            var activeVaultId = string.IsNullOrWhiteSpace(_vaultService.ActiveVaultId) ? "default" : _vaultService.ActiveVaultId;
+            var state = await _appLockService.GetStateAsync(activeVaultId);
+            if (state.HasPinConfigured && !state.IsLocked)
+            {
+                await _appLockService.LockAsync(activeVaultId);
+                DispatcherQueue.TryEnqueue(() => NavigateTo("lock"));
+            }
+        }
+        catch
+        {
+            // Non-fatal background lock check.
+        }
+    }
+
+    private void OnActiveVaultChanged(object? sender, string vaultId)
+    {
+        _ = RefreshActiveVaultBadgeAsync();
+    }
+
+    private async Task RefreshActiveVaultBadgeAsync()
+    {
+        try
+        {
+            var vaultsRes = await _vaultService.ListVaultsAsync();
+            var activeId = string.IsNullOrWhiteSpace(_vaultService.ActiveVaultId) ? "default" : _vaultService.ActiveVaultId;
+            var activeName = vaultsRes.IsSuccess && vaultsRes.Value is not null
+                ? vaultsRes.Value.FirstOrDefault(v => string.Equals(v.Id, activeId, StringComparison.OrdinalIgnoreCase))?.Name ?? activeId
+                : activeId;
+
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                ActiveVaultBadgeText.Text = activeName;
+            });
+        }
+        catch
+        {
+            // Keep existing label on transient error.
+        }
+    }
+
     private void OnLanguageChanged(object? sender, string language)
     {
         DispatcherQueue.TryEnqueue(ApplyLocalizedLabels);
+    }
+
+    private void OnUserActivityPointer(object sender, PointerRoutedEventArgs e) => _inactivityLockService.RecordActivity();
+    private void OnUserActivityKey(object sender, KeyRoutedEventArgs e) => _inactivityLockService.RecordActivity();
+
+    private void OnRootSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        var logicalW = e.NewSize.Width;
+        _breakpointService.UpdateWidth(logicalW);
+        ApplyResponsiveChrome(logicalW);
+    }
+
+    private void ApplyResponsiveChrome(double logicalW)
+    {
+        var bp = WindowBreakpointService.Resolve(logicalW);
+
+        switch (bp)
+        {
+            case WindowBreakpoint.Narrow:
+                NavView.PaneDisplayMode = NavigationViewPaneDisplayMode.LeftCompact;
+                NavView.IsPaneOpen = false;
+                BrandTitleText.Visibility = Visibility.Collapsed;
+                CommandPaletteTrigger.MinWidth = 42;
+                CommandPaletteTriggerText.Visibility = Visibility.Collapsed;
+                break;
+
+            case WindowBreakpoint.Compact:
+                NavView.PaneDisplayMode = NavigationViewPaneDisplayMode.LeftCompact;
+                NavView.IsPaneOpen = false;
+                BrandTitleText.Visibility = Visibility.Visible;
+                CommandPaletteTrigger.MinWidth = 170;
+                CommandPaletteTriggerText.Visibility = Visibility.Visible;
+                break;
+
+            case WindowBreakpoint.Medium:
+                NavView.PaneDisplayMode = NavigationViewPaneDisplayMode.Left;
+                NavView.OpenPaneLength = 220;
+                BrandTitleText.Visibility = Visibility.Visible;
+                CommandPaletteTrigger.MinWidth = 220;
+                CommandPaletteTriggerText.Visibility = Visibility.Visible;
+                break;
+
+            default:
+                NavView.PaneDisplayMode = NavigationViewPaneDisplayMode.Left;
+                NavView.OpenPaneLength = 240;
+                BrandTitleText.Visibility = Visibility.Visible;
+                CommandPaletteTrigger.MinWidth = 260;
+                CommandPaletteTriggerText.Visibility = Visibility.Visible;
+                break;
+        }
     }
 
     private void OnWindowActivated(object sender, WindowActivatedEventArgs args)
@@ -124,9 +257,12 @@ public sealed partial class MainWindow : Window
     {
         if (args.DidSizeChange)
         {
+            var scale = RootGrid.XamlRoot?.RasterizationScale ?? 1.0;
+            var minPhysicalW = (int)Math.Round(MinLogicalWidth * scale);
+            var minPhysicalH = (int)Math.Round(MinLogicalHeight * scale);
             var size = sender.Size;
-            var clampedW = Math.Max(size.Width, MinWindowWidth);
-            var clampedH = Math.Max(size.Height, MinWindowHeight);
+            var clampedW = Math.Max(size.Width, minPhysicalW);
+            var clampedH = Math.Max(size.Height, minPhysicalH);
             if (clampedW != size.Width || clampedH != size.Height)
             {
                 sender.Resize(new SizeInt32(clampedW, clampedH));
@@ -138,6 +274,9 @@ public sealed partial class MainWindow : Window
     {
         Closed -= OnWindowClosed;
         _loc.LanguageChanged -= OnLanguageChanged;
+        _vaultService.ActiveVaultChanged -= OnActiveVaultChanged;
+        _inactivityLockService.LockRequested -= OnInactivityLockRequested;
+        _inactivityLockService.Stop();
         Activated -= OnWindowActivated;
         _appWindow.Changed -= OnAppWindowChanged;
         PersistWindowBounds();
@@ -158,17 +297,16 @@ public sealed partial class MainWindow : Window
     private void RestoreSafeWindowBounds()
     {
         var saved = _settingsService.Current.Window;
-        var targetWidth = Math.Max(MinWindowWidth, saved.Width);
-        var targetHeight = Math.Max(MinWindowHeight, saved.Height);
+        var targetWidth = Math.Max(MinLogicalWidth, saved.Width);
+        var targetHeight = Math.Max(MinLogicalHeight, saved.Height);
         var candidate = new RectInt32(saved.X, saved.Y, targetWidth, targetHeight);
 
         var displayArea = DisplayArea.GetFromRect(candidate, DisplayAreaFallback.Primary);
         var workArea = displayArea.WorkArea;
 
-        var width = Math.Clamp(targetWidth, MinWindowWidth, Math.Max(MinWindowWidth, workArea.Width - 40));
-        var height = Math.Clamp(targetHeight, MinWindowHeight, Math.Max(MinWindowHeight, workArea.Height - 40));
+        var width = Math.Clamp(targetWidth, MinLogicalWidth, Math.Max(MinLogicalWidth, workArea.Width - 32));
+        var height = Math.Clamp(targetHeight, MinLogicalHeight, Math.Max(MinLogicalHeight, workArea.Height - 32));
 
-        // Verify saved top-left is inside the resolved display workArea; otherwise re-center on Primary.
         var isVisible = saved.X >= workArea.X
             && saved.Y >= workArea.Y
             && saved.X + 120 <= workArea.X + workArea.Width
@@ -192,17 +330,17 @@ public sealed partial class MainWindow : Window
             {
                 Language = _loc.CurrentLanguage,
                 ThemeMode = _themeService.CurrentThemeMode,
+                PrivacyMaskEnabled = _privacyMask.IsMasked,
                 Window = new WindowSettings
                 {
                     X = pos.X,
                     Y = pos.Y,
-                    Width = Math.Max(MinWindowWidth, size.Width),
-                    Height = Math.Max(MinWindowHeight, size.Height),
+                    Width = Math.Max(MinLogicalWidth, size.Width),
+                    Height = Math.Max(MinLogicalHeight, size.Height),
                     IsMaximized = _appWindow.Presenter is OverlappedPresenter p && p.State == OverlappedPresenterState.Maximized
                 }
             };
 
-            // Fire-and-forget async save (never block the UI thread).
             _ = _settingsService.SaveAsync(updated);
         }
         catch
@@ -213,6 +351,10 @@ public sealed partial class MainWindow : Window
 
     private void ApplyLocalizedLabels()
     {
+        CommandPaletteTriggerText.Text = _loc.GetString("TitleBar.QuickSearch", "Quick search (Ctrl+K)");
+        ToolTipService.SetToolTip(PrivacyMaskButton, _loc.GetString("TitleBar.PrivacyMaskTooltip", "Privacy Mask (Ctrl+Shift+M)"));
+        ToolTipService.SetToolTip(VaultBadgeButton, _loc.GetString("TitleBar.SwitchVaultTooltip", "Switch or manage Vaults"));
+
         foreach (var item in NavView.MenuItems.OfType<NavigationViewItem>())
         {
             if (item.Tag is string tag)
@@ -238,22 +380,51 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    private void OnNavigationSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
+    private async void OnNavigationSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
-        if (args.IsSettingsSelected)
+        if (_suppressNavSelection)
         {
-            NavigateTo("settings");
             return;
         }
 
-        if (args.SelectedItemContainer?.Tag is string tag)
+        var targetTag = args.IsSettingsSelected
+            ? "settings"
+            : args.SelectedItemContainer?.Tag as string;
+
+        if (string.IsNullOrWhiteSpace(targetTag) || string.Equals(targetTag, _currentTag, StringComparison.Ordinal))
         {
-            NavigateTo(tag);
+            return;
         }
+
+        var allowed = await _dirtyStateService.CanLeaveCurrentPageAsync(RootGrid.XamlRoot);
+        if (!allowed)
+        {
+            SyncNavSelection(_currentTag);
+            return;
+        }
+
+        NavigateTo(targetTag);
+    }
+
+    private async Task TryNavigateToAsync(string tag)
+    {
+        if (!string.Equals(tag, _currentTag, StringComparison.Ordinal))
+        {
+            var allowed = await _dirtyStateService.CanLeaveCurrentPageAsync(RootGrid.XamlRoot);
+            if (!allowed)
+            {
+                return;
+            }
+        }
+
+        NavigateTo(tag);
     }
 
     private void NavigateTo(string tag)
     {
+        _currentTag = tag;
+        SyncNavSelection(tag);
+
         switch (tag)
         {
             case "dashboard":
@@ -264,6 +435,30 @@ public sealed partial class MainWindow : Window
                 break;
             case "accounts":
                 ContentFrame.Navigate(typeof(AccountsPage));
+                break;
+            case "budgets":
+                ContentFrame.Navigate(typeof(BudgetsPage));
+                break;
+            case "forecast":
+                ContentFrame.Navigate(typeof(ForecastPage));
+                break;
+            case "debts":
+                ContentFrame.Navigate(typeof(DebtsPage));
+                break;
+            case "recurring":
+                ContentFrame.Navigate(typeof(RecurringPage));
+                break;
+            case "assets":
+                ContentFrame.Navigate(typeof(AssetsPage));
+                break;
+            case "import":
+                ContentFrame.Navigate(typeof(ImportWizardPage));
+                break;
+            case "receipts":
+                ContentFrame.Navigate(typeof(ReceiptVaultPage));
+                break;
+            case "settings":
+                ContentFrame.Navigate(typeof(SettingsPage));
                 break;
             case "lock":
                 ContentFrame.Navigate(typeof(AppLockPage));
@@ -285,6 +480,37 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private void SyncNavSelection(string tag)
+    {
+        _suppressNavSelection = true;
+        try
+        {
+            if (string.Equals(tag, "settings", StringComparison.Ordinal))
+            {
+                NavView.SelectedItem = NavView.SettingsItem;
+                return;
+            }
+
+            var match = NavView.MenuItems.OfType<NavigationViewItem>()
+                .Concat(NavView.FooterMenuItems.OfType<NavigationViewItem>())
+                .FirstOrDefault(i => string.Equals(i.Tag as string, tag, StringComparison.Ordinal));
+
+            if (match is not null)
+            {
+                NavView.SelectedItem = match;
+            }
+        }
+        finally
+        {
+            _suppressNavSelection = false;
+        }
+    }
+
+    private async void OnVaultBadgeClick(object sender, RoutedEventArgs e)
+    {
+        await TryNavigateToAsync("settings");
+    }
+
     private async void OnCommandPaletteClick(object sender, RoutedEventArgs e)
     {
         await ShowCommandPaletteAsync();
@@ -296,12 +522,53 @@ public sealed partial class MainWindow : Window
         await ShowCommandPaletteAsync();
     }
 
+    private async void OnQuickNewTransactionShortcut(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        args.Handled = true;
+        if (ContentFrame.Content is IPageShortcutTarget target)
+        {
+            target.OnQuickNewShortcut();
+            return;
+        }
+
+        await TryNavigateToAsync("transactions");
+        if (ContentFrame.Content is IPageShortcutTarget txTarget)
+        {
+            txTarget.OnQuickNewShortcut();
+        }
+    }
+
+    private void OnFocusSearchShortcut(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        if (ContentFrame.Content is IPageShortcutTarget target)
+        {
+            args.Handled = true;
+            target.OnFocusSearchShortcut();
+        }
+    }
+
+    private void OnRefreshShortcut(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        if (ContentFrame.Content is IPageShortcutTarget target)
+        {
+            args.Handled = true;
+            target.OnRefreshShortcut();
+        }
+    }
+
+    private void OnEscapeShortcut(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        if (ContentFrame.Content is IPageShortcutTarget target)
+        {
+            args.Handled = true;
+            target.OnEscapeShortcut();
+        }
+    }
+
     private async void OnLockShortcut(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
         args.Handled = true;
-        var vaultService = App.Services.GetRequiredService<IVaultService>();
-        var lockService = App.Services.GetRequiredService<IAppLockService>();
-        await lockService.LockAsync(vaultService.ActiveVaultId);
+        await _appLockService.LockAsync(_vaultService.ActiveVaultId);
         NavigateTo("lock");
     }
 
@@ -368,7 +635,7 @@ public sealed partial class MainWindow : Window
             var match = localizedItems.FirstOrDefault(i => i.Title == selectedTitle);
             if (!string.IsNullOrEmpty(match.Tag))
             {
-                NavigateTo(match.Tag);
+                await TryNavigateToAsync(match.Tag);
             }
         }
     }

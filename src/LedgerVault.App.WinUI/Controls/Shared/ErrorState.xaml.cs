@@ -47,6 +47,17 @@ public sealed partial class ErrorState : UserControl
         RetryButton.Visibility = error.IsRetryable ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    public void SetRawError(string errorCode, string message, bool isRetryable = true)
+    {
+        var loc = App.Services.GetService<LocalizationService>();
+        MessageBlock.Text = string.IsNullOrWhiteSpace(message) ? errorCode : message;
+        CodeBlock.Text = string.IsNullOrWhiteSpace(errorCode) ? string.Empty : $"Code: {errorCode}";
+        CorrelationBlock.Text = string.Empty;
+        RetryLabel.Text = loc?.GetString("Common.Retry", "Retry") ?? "Retry";
+        CopyLabel.Text = loc?.GetString("Common.CopyDetails", "Copy details") ?? "Copy details";
+        RetryButton.Visibility = isRetryable ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     private void OnRetryClick(object sender, RoutedEventArgs e)
     {
         RetryClick?.Invoke(this, e);

@@ -1,0 +1,177 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using LedgerVault.App.WinUI.Services;
+using LedgerVault.Application.Interfaces;
+using LedgerVault.Domain.Entities;
+
+namespace LedgerVault.App.WinUI.ViewModels;
+
+public sealed partial class ImportWizardViewModel : ObservableObject
+{
+    private readonly IStatementImportService _importService;
+    private readonly IAccountService _accountService;
+    private readonly ICategoryService _categoryService;
+    private readonly IVaultService _vaultService;
+    private readonly IBackgroundTaskRunner _taskRunner;
+    private readonly LocalizationService _loc;
+    private ImportPreviewResult? _lastPreview;
+
+    public ObservableCollection<ImportPreviewRow> PreviewRows { get; } = [];
+    public ObservableCollection<AutoRule> AutoRules { get; } = [];
+    public ObservableCollection<AccountSummary> Accounts { get; } = [];
+    public ObservableCollection<Category> Categories { get; } = [];
+
+    [ObservableProperty] public partial string FilePath { get; set; } = string.Empty;
+    [ObservableProperty] public partial string Delimiter { get; set; } = ",";
+    [ObservableProperty] public partial int DateColumnIndex { get; set; }
+    [ObservableProperty] public partial int DescriptionColumnIndex { get; set; } = 1;
+    [ObservableProperty] public partial int AmountColumnIndex { get; set; } = 2;
+    [ObservableProperty] public partial int SkipHeaderRows { get; set; } = 1;
+    [ObservableProperty] public partial string SummaryText { get; set; } = string.Empty;
+    [ObservableProperty] public partial bool HasPreview { get; set; }
+    [ObservableProperty] public partial bool IsBusy { get; set; }
+    [ObservableProperty] public partial int ProgressPercent { get; set; }
+    [ObservableProperty] public partial string StatusMessage { get; set; } = string.Empty;
+    [ObservableProperty] public partial bool HasStatusMessage { get; set; }
+    [ObservableProperty] public partial string ErrorCode { get; set; } = string.Empty;
+    [ObservableProperty] public partial string ErrorMessage { get; set; } = string.Empty;
+    [ObservableProperty] public partial bool HasError { get; set; }
+    [ObservableProperty] public partial bool IsFileLockedError { get; set; }
+
+    public ImportWizardViewModel(
+        IStatementImportService importService,
+        IAccountService accountService,
+        ICategoryService categoryService,
+        IVaultService vaultService,
+        IBackgroundTaskRunner taskRunner,
+        LocalizationService loc)
+    {
+        _importService = importService;
+        _accountService = accountService;
+        _categoryService = categoryService;
+        _vaultService = vaultService;
+        _taskRunner = taskRunner;
+        _loc = loc;
+    }
+
+    private string ActiveVaultId => string.IsNullOrWhiteSpace(_vaultService.ActiveVaultId) ? "default" : _vaultService.ActiveVaultId;
+
+    [RelayCommand]
+    public async Task LoadMetadataAsync()
+    {
+        var accRes = await _accountService.ListAccountsAsync(ActiveVaultId);
+        Accounts.Clear();
+        if (accRes.IsSuccess && accRes.Value is not null)
+        {
+            foreach (var a in accRes.Value) Accounts.Add(a);
+        }
+
+        var catRes = await _categoryService.ListCategoriesAsync(ActiveVaultId);
+        Categories.Clear();
+        if (catRes.IsSuccess && catRes.Value is not null)
+        {
+            foreach (var c in catRes.Value) Categories.Add(c);
+        }
+
+        var rulesRes = await _importService.ListAutoRulesAsync(ActiveVaultId);
+        AutoRules.Clear();
+        if (rulesRes.IsSuccess && rulesRes.Value is not null)
+        {
+            foreach (var r in rulesRes.Value) AutoRules.Add(r);
+        }
+    }
+
+    [RelayCommand]
+    public async Task PreviewAsync()
+    {
+        HasError = false;
+        IsFileLockedError = false;
+        HasStatusMessage = false;
+        IsBusy = true;
+        try
+        {
+            var mapping = new CsvColumnMapping(Delimiter, DateColumnIndex, DescriptionColumnIndex, AmountColumnIndex, SkipHeaderRows);
+            var res = await _importService.PreviewCsvAsync(ActiveVaultId, FilePath.Trim(), mapping);
+            if (!res.IsSuccess || res.Value is null)
+            {
+                ErrorCode = res.Error?.Code ?? "IMPORT_SCHEMA_INVALID";
+                ErrorMessage = res.Error is { } e ? _loc.GetErrorMessage(e) : "Preview failed.";
+                IsFileLockedError = ErrorCode == "IO_FILE_LOCKED";
+                HasError = true;
+                return;
+            }
+
+            _lastPreview = res.Value;
+            PreviewRows.Clear();
+            foreach (var row in res.Value.Rows)
+            {
+                PreviewRows.Add(row);
+            }
+
+            HasPreview = PreviewRows.Count > 0;
+            SummaryText = $"{res.Value.TotalRows} rows · {res.Value.ValidRows} ready · {res.Value.DuplicateRows} duplicates · {res.Value.ErrorRows} errors";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    public async Task CommitAsync(string targetAccountId, string offsetAccountId)
+    {
+        if (_lastPreview is null)
+        {
+            return;
+        }
+
+        HasError = false;
+        IsBusy = true;
+        ProgressPercent = 0;
+        try
+        {
+            var progress = new Progress<TaskProgress>(p => ProgressPercent = p.Percent);
+            var res = await _importService.CommitImportAsync(ActiveVaultId, targetAccountId, offsetAccountId, _lastPreview, progress);
+            if (!res.IsSuccess || res.Value is null)
+            {
+                ErrorCode = res.Error?.Code ?? "INTERNAL_UNEXPECTED";
+                ErrorMessage = res.Error is { } e ? _loc.GetErrorMessage(e) : "Import failed.";
+                HasError = true;
+                return;
+            }
+
+            StatusMessage = $"Imported {res.Value.ImportedRows} entries ({res.Value.SkippedDuplicates} duplicates skipped, {res.Value.ErrorRows} errors).";
+            HasStatusMessage = true;
+            _lastPreview = null;
+            PreviewRows.Clear();
+            HasPreview = false;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    public void CancelImport() => _taskRunner.Cancel($"import_{ActiveVaultId}");
+
+    public async Task SaveRuleAsync(SaveAutoRuleRequest req)
+    {
+        var res = await _importService.SaveAutoRuleAsync(req);
+        if (!res.IsSuccess)
+        {
+            ErrorCode = res.Error?.Code ?? "VALIDATION_REQUIRED";
+            ErrorMessage = res.Error is { } e ? _loc.GetErrorMessage(e) : "Failed to save rule.";
+            HasError = true;
+            return;
+        }
+
+        await LoadMetadataAsync();
+    }
+
+    public async Task DeleteRuleAsync(string ruleId)
+    {
+        await _importService.DeleteAutoRuleAsync(ActiveVaultId, ruleId);
+        await LoadMetadataAsync();
+    }
+}

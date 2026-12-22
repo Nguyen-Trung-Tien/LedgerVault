@@ -71,6 +71,9 @@ public sealed class LocalizationService
     public string GetErrorMessage(AppError error) =>
         GetString(error.I18nKey, error.Code);
 
+    public string GetErrorMessage(string i18nKey, string fallback) =>
+        GetString(i18nKey, fallback);
+
     private void ApplyLanguage(string normalized, bool notify)
     {
         _currentLanguage = normalized;

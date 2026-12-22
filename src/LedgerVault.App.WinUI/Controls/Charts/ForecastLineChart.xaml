@@ -1,0 +1,17 @@
+<UserControl
+    x:Class="LedgerVault.App.WinUI.Controls.Charts.ForecastLineChart"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    SizeChanged="OnChartSizeChanged"
+    ActualThemeChanged="OnThemeChanged">
+
+    <Grid MinHeight="220">
+        <Canvas x:Name="PlotCanvas" />
+        <TextBlock x:Name="EmptyHint"
+                   FontSize="12"
+                   Foreground="{ThemeResource Brush.Text.Secondary}"
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Center"
+                   Visibility="Collapsed" />
+    </Grid>
+</UserControl>

@@ -13,7 +13,7 @@ using Windows.System;
 
 namespace LedgerVault.App.WinUI.Views;
 
-public sealed partial class TransactionsPage : Page
+public sealed partial class TransactionsPage : Page, IPageShortcutTarget
 {
     public TransactionsViewModel ViewModel { get; }
     private readonly LocalizationService _loc;
@@ -64,10 +64,28 @@ public sealed partial class TransactionsPage : Page
         DispatcherQueue.TryEnqueue(() => ErrorStateView.SetError(error, _correlationContext.CorrelationId));
     }
 
+    public void OnFocusSearchShortcut() => SearchBox.Focus(FocusState.Programmatic);
+    public void OnRefreshShortcut() => _ = ViewModel.LoadAsync();
+    public void OnEscapeShortcut() => MasterDetailSplit.CloseDrawer();
+    public void OnQuickNewShortcut() => OnNewTransferClick(this, new RoutedEventArgs());
+
+    private async void OnEntrySelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (EntriesListView.SelectedItem is TransactionListItem item)
+        {
+            await ViewModel.SelectEntryAsync(item);
+            MasterDetailSplit.OpenDrawerIfCompact();
+        }
+    }
+
     private void ApplyLocalizedText()
     {
-        PageTitleText.Text = _loc.GetString("Transactions.Title", "Transactions & Ledger");
-        PageSubtitleText.Text = _loc.GetString("Transactions.Subtitle", "Double-entry journal entries with transfer, reconcile lock, reversal, and optimistic locking.");
+        PageShell.Title = _loc.GetString("Transactions.Title", "Transactions & Ledger");
+        PageShell.Subtitle = _loc.GetString("Transactions.Subtitle", "Double-entry journal entries with transfer, reconcile lock, reversal, and optimistic locking.");
+        MasterDetailSplit.DrawerTitle = _loc.GetString("Transactions.InspectorTitle", "Journal Entry Details");
+        InspectorTitleText.Text = _loc.GetString("Transactions.InspectorTitle", "Journal Entry Details");
+        InspectorEmptyHint.Text = _loc.GetString("Transactions.InspectorEmpty", "Select a journal entry to inspect balanced Debit/Credit lines.");
+        LinesHeadingText.Text = _loc.GetString("Transactions.LinesHeading", "DOUBLE-ENTRY LINES");
         SearchBox.PlaceholderText = _loc.GetString("Transactions.SearchPlaceholder", "Search description or notes...");
         RefreshText.Text = _loc.GetString("Accounts.Refresh", "Refresh");
         NewTransferText.Text = _loc.GetString("Transactions.NewTransfer", "New Transfer");

@@ -1,0 +1,80 @@
+<UserControl
+    x:Class="LedgerVault.App.WinUI.Controls.Layout.AsymmetricSplitView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    SizeChanged="OnSplitSizeChanged">
+
+    <Grid x:Name="RootContainer">
+        <!-- Main 2-pane / stacked layout -->
+        <Grid x:Name="SplitGrid" ColumnSpacing="16" RowSpacing="16">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="PrimaryColumn" Width="60*" />
+                <ColumnDefinition x:Name="SecondaryColumn" Width="40*" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition x:Name="PrimaryRow" Height="*" />
+                <RowDefinition x:Name="SecondaryRow" Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <ContentPresenter x:Name="PrimaryPresenter"
+                              Grid.Row="0"
+                              Grid.Column="0" />
+
+            <ContentPresenter x:Name="SecondaryInlinePresenter"
+                              Grid.Row="0"
+                              Grid.Column="1" />
+        </Grid>
+
+        <!-- Overlay Drawer (used in Compact/Narrow when CompactMode == OverlayDrawer) -->
+        <Grid x:Name="OverlayHost" Visibility="Collapsed">
+            <Border x:Name="OverlayBackdrop"
+                    Background="#66000000"
+                    Tapped="OnOverlayBackdropTapped" />
+
+            <Border x:Name="OverlayDrawerBorder"
+                    Style="{StaticResource ObsidianSurfaceL3Style}"
+                    Translation="0,0,24"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Stretch"
+                    Width="380"
+                    MaxWidth="440"
+                    Margin="12"
+                    Padding="0">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <Grid Grid.Row="0"
+                          Padding="16,12"
+                          BorderBrush="{ThemeResource Brush.Border.Hairline}"
+                          BorderThickness="0,0,0,1">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="DrawerTitleBlock"
+                                   Style="{StaticResource SectionTitleTextStyle}"
+                                   VerticalAlignment="Center" />
+                        <Button Grid.Column="1"
+                                Style="{StaticResource LedgerButtonStyle}"
+                                MinHeight="28"
+                                Padding="8,2"
+                                Click="OnCloseDrawerClick"
+                                AutomationProperties.Name="Close detail panel">
+                            <FontIcon Glyph="&#xE711;" FontSize="12" />
+                        </Button>
+                    </Grid>
+
+                    <ScrollViewer Grid.Row="1"
+                                  VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled"
+                                  Padding="16">
+                        <ContentPresenter x:Name="SecondaryDrawerPresenter" />
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

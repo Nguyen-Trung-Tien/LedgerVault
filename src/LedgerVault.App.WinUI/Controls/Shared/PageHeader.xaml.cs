@@ -5,6 +5,9 @@ namespace LedgerVault.App.WinUI.Controls.Shared;
 
 public sealed partial class PageHeader : UserControl
 {
+    private const double StackThreshold = 740.0;
+    private bool _isStacked;
+
     public static readonly DependencyProperty TitleProperty = DependencyProperty.Register(
         nameof(Title), typeof(string), typeof(PageHeader), new PropertyMetadata(string.Empty, OnTitleChanged));
 
@@ -35,6 +38,31 @@ public sealed partial class PageHeader : UserControl
     {
         get => GetValue(ActionsProperty);
         set => SetValue(ActionsProperty, value);
+    }
+
+    private void OnHeaderSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        var shouldStack = e.NewSize.Width < StackThreshold;
+        if (shouldStack == _isStacked)
+        {
+            return;
+        }
+
+        _isStacked = shouldStack;
+        if (shouldStack)
+        {
+            Grid.SetRow(ActionsPresenter, 1);
+            Grid.SetColumn(ActionsPresenter, 0);
+            Grid.SetColumnSpan(ActionsPresenter, 2);
+            ActionsPresenter.HorizontalAlignment = HorizontalAlignment.Left;
+        }
+        else
+        {
+            Grid.SetRow(ActionsPresenter, 0);
+            Grid.SetColumn(ActionsPresenter, 1);
+            Grid.SetColumnSpan(ActionsPresenter, 1);
+            ActionsPresenter.HorizontalAlignment = HorizontalAlignment.Right;
+        }
     }
 
     private static void OnTitleChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)

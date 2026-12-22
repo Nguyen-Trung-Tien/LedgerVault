@@ -1,0 +1,257 @@
+using System.Globalization;
+using LedgerVault.Application.Common;
+using LedgerVault.Application.Interfaces;
+using LedgerVault.Domain.Enums;
+using Microsoft.Extensions.Logging;
+
+namespace LedgerVault.Infrastructure.Database;
+
+public sealed class DebtService(
+    ISqliteConnectionFactory connectionFactory,
+    IAccountService accountService,
+    ILogger<DebtService> logger) : IDebtService
+{
+    public async Task<Result<DebtDashboardOverview>> GetOverviewAsync(
+        string vaultId,
+        long extraMonthlyPaymentMinor = 0,
+        CancellationToken ct = default)
+    {
+        var accRes = await accountService.ListAccountsAsync(vaultId, includeArchived: false, ct).ConfigureAwait(false);
+        if (!accRes.IsSuccess || accRes.Value is null)
+        {
+            return Result<DebtDashboardOverview>.Fail(
+                accRes.Error ?? new AppError(ErrorCodes.InternalUnexpected, ErrorI18nKeys.InternalUnexpected));
+        }
+
+        var connRes = await connectionFactory.OpenVaultConnectionAsync(vaultId, ct).ConfigureAwait(false);
+        if (!connRes.IsSuccess || connRes.Value is null)
+        {
+            return Result<DebtDashboardOverview>.Fail(
+                connRes.Error ?? new AppError(ErrorCodes.InternalUnexpected, ErrorI18nKeys.InternalUnexpected));
+        }
+
+        await using var conn = connRes.Value;
+        try
+        {
+            var baseCurrency = "VND";
+            await using (var mCmd = conn.CreateCommand())
+            {
+                mCmd.CommandText = "SELECT base_currency FROM vault_metadata LIMIT 1;";
+                if (await mCmd.ExecuteScalarAsync(ct).ConfigureAwait(false) is string c) baseCurrency = c;
+            }
+
+            var profiles = new Dictionary<string, (long Limit, int StmtDay, int DueDay, decimal Apr, long MinPay, int TotalInst, int PaidInst)>(StringComparer.Ordinal);
+            await using (var pCmd = conn.CreateCommand())
+            {
+                pCmd.CommandText = """
+                    SELECT account_id, credit_limit_minor, statement_day, due_day, annual_interest_rate_text,
+                           minimum_payment_minor, total_installments, paid_installments
+                    FROM debt_profiles;
+                    """;
+                await using var r = await pCmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                while (await r.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    var apr = decimal.TryParse(r.GetString(4), NumberStyles.Number, CultureInfo.InvariantCulture, out var parsed) ? parsed : 0m;
+                    profiles[r.GetString(0)] = (r.GetInt64(1), r.GetInt32(2), r.GetInt32(3), apr, r.GetInt64(5), r.GetInt32(6), r.GetInt32(7));
+                }
+            }
+
+            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var debts = new List<DebtItemOverview>();
+            var liabilityAccounts = accRes.Value.Where(a =>
+                a.Account.Type == AccountType.Liability
+                || a.Account.SubType is AccountSubType.CreditCard or AccountSubType.Loan
+                || profiles.ContainsKey(a.Account.Id));
+
+            foreach (var acc in liabilityAccounts)
+            {
+                var bal = Math.Abs(acc.CurrentBalanceMinor);
+                var hasProf = profiles.TryGetValue(acc.Account.Id, out var prof);
+                var limit = hasProf ? prof.Limit : 0L;
+                var stmtDay = hasProf ? prof.StmtDay : 20;
+                var dueDay = hasProf ? prof.DueDay : 5;
+                var apr = hasProf ? prof.Apr : 18m;
+                var minPay = hasProf && prof.MinPay > 0 ? prof.MinPay : Math.Max(100_000L, bal / 20);
+
+                debts.Add(new DebtItemOverview(
+                    AccountId: acc.Account.Id,
+                    AccountName: acc.Account.Name,
+                    SubType: acc.Account.SubType,
+                    Currency: acc.Account.Currency,
+                    CurrentBalanceMinor: bal,
+                    CreditLimitMinor: limit,
+                    AvailableCreditMinor: Math.Max(0L, limit - bal),
+                    StatementDay: stmtDay,
+                    DueDay: dueDay,
+                    NextStatementDate: ResolveNextMonthlyDate(today, stmtDay),
+                    NextDueDate: ResolveNextMonthlyDate(today, dueDay),
+                    AnnualInterestRatePercent: apr,
+                    MinimumPaymentMinor: minPay,
+                    TotalInstallments: hasProf ? prof.TotalInst : 0,
+                    PaidInstallments: hasProf ? prof.PaidInst : 0));
+            }
+
+            var comparison = SimulatePayoffComparison(debts, Math.Max(0L, extraMonthlyPaymentMinor));
+            return Result<DebtDashboardOverview>.Ok(new DebtDashboardOverview(
+                BaseCurrency: baseCurrency,
+                TotalDebtMinor: debts.Sum(d => d.CurrentBalanceMinor),
+                TotalMinimumPaymentMinor: debts.Sum(d => d.MinimumPaymentMinor),
+                Debts: debts,
+                Comparison: comparison));
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Failed to load debt overview.");
+            return Result<DebtDashboardOverview>.Fail(ErrorCodes.InternalUnexpected, ErrorI18nKeys.InternalUnexpected);
+        }
+    }
+
+    public async Task<Result<Unit>> UpsertDebtProfileAsync(UpsertDebtProfileRequest request, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(request.AccountId))
+        {
+            return Result<Unit>.Fail(ErrorCodes.ValidationRequired, ErrorI18nKeys.ValidationRequired);
+        }
+
+        await connectionFactory.WriteGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var connRes = await connectionFactory.OpenVaultConnectionAsync(request.VaultId, ct).ConfigureAwait(false);
+            if (!connRes.IsSuccess || connRes.Value is null)
+            {
+                return Result<Unit>.Fail(
+                    connRes.Error ?? new AppError(ErrorCodes.InternalUnexpected, ErrorI18nKeys.InternalUnexpected));
+            }
+
+            await using var conn = connRes.Value;
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = """
+                INSERT INTO debt_profiles (account_id, credit_limit_minor, statement_day, due_day, annual_interest_rate_text, minimum_payment_minor, total_installments, paid_installments, maturity_date)
+                VALUES (@accId, @limit, @stmt, @due, @apr, @minPay, @tot, @paid, @mat)
+                ON CONFLICT(account_id) DO UPDATE SET
+                    credit_limit_minor = excluded.credit_limit_minor,
+                    statement_day = excluded.statement_day,
+                    due_day = excluded.due_day,
+                    annual_interest_rate_text = excluded.annual_interest_rate_text,
+                    minimum_payment_minor = excluded.minimum_payment_minor,
+                    total_installments = excluded.total_installments,
+                    paid_installments = excluded.paid_installments,
+                    maturity_date = excluded.maturity_date;
+                """;
+            cmd.Parameters.AddWithValue("@accId", request.AccountId);
+            cmd.Parameters.AddWithValue("@limit", Math.Max(0L, request.CreditLimitMinor));
+            cmd.Parameters.AddWithValue("@stmt", Math.Clamp(request.StatementDay, 1, 28));
+            cmd.Parameters.AddWithValue("@due", Math.Clamp(request.DueDay, 1, 28));
+            cmd.Parameters.AddWithValue("@apr", request.AnnualInterestRatePercent.ToString("0.####", CultureInfo.InvariantCulture));
+            cmd.Parameters.AddWithValue("@minPay", Math.Max(0L, request.MinimumPaymentMinor));
+            cmd.Parameters.AddWithValue("@tot", Math.Max(0, request.TotalInstallments));
+            cmd.Parameters.AddWithValue("@paid", Math.Max(0, request.PaidInstallments));
+            cmd.Parameters.AddWithValue("@mat", (object?)request.MaturityDate ?? DBNull.Value);
+            await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+
+            return Result<Unit>.Ok(Unit.Value);
+        }
+        finally
+        {
+            connectionFactory.WriteGate.Release();
+        }
+    }
+
+    public static DebtPayoffComparison SimulatePayoffComparison(IReadOnlyList<DebtItemOverview> debts, long extraMonthlyMinor)
+    {
+        var active = debts.Where(d => d.CurrentBalanceMinor > 0).ToList();
+        if (active.Count == 0)
+        {
+            var zero = new PayoffStrategyResult("None", 0, 0, 0);
+            return new DebtPayoffComparison(zero with { StrategyName = "Snowball" }, zero with { StrategyName = "Avalanche" }, 0, 0);
+        }
+
+        var snowball = RunPayoff("Snowball", active, extraMonthlyMinor, avalanche: false);
+        var avalanche = RunPayoff("Avalanche", active, extraMonthlyMinor, avalanche: true);
+        return new DebtPayoffComparison(
+            Snowball: snowball,
+            Avalanche: avalanche,
+            InterestSavedByAvalancheMinor: snowball.TotalInterestMinor - avalanche.TotalInterestMinor,
+            MonthsSavedByAvalanche: snowball.MonthsToPayoff - avalanche.MonthsToPayoff);
+    }
+
+    private static PayoffStrategyResult RunPayoff(string name, List<DebtItemOverview> source, long extraMonthlyMinor, bool avalanche)
+    {
+        var balances = source.Select(d => (decimal)d.CurrentBalanceMinor).ToArray();
+        var monthlyRates = source.Select(d => d.AnnualInterestRatePercent / 100m / 12m).ToArray();
+        var mins = source.Select(d => (decimal)Math.Max(1L, d.MinimumPaymentMinor)).ToArray();
+
+        decimal totalInterest = 0m;
+        decimal totalPaid = 0m;
+        var month = 0;
+        const int maxMonths = 360;
+
+        while (month < maxMonths && balances.Any(b => b > 0.5m))
+        {
+            month++;
+            decimal freedMinPool = extraMonthlyMinor;
+
+            // Accrue monthly interest
+            for (var i = 0; i < balances.Length; i++)
+            {
+                if (balances[i] <= 0m) continue;
+                var interest = Math.Round(balances[i] * monthlyRates[i], 0, MidpointRounding.AwayFromZero);
+                balances[i] += interest;
+                totalInterest += interest;
+            }
+
+            // Pay minimums first
+            for (var i = 0; i < balances.Length; i++)
+            {
+                if (balances[i] <= 0m)
+                {
+                    freedMinPool += mins[i];
+                    continue;
+                }
+
+                var pay = Math.Min(balances[i], mins[i]);
+                balances[i] -= pay;
+                totalPaid += pay;
+                if (pay < mins[i])
+                {
+                    freedMinPool += mins[i] - pay;
+                }
+            }
+
+            // Apply snowball/avalanche surplus to priority target(s)
+            var order = Enumerable.Range(0, balances.Length)
+                .Where(i => balances[i] > 0m)
+                .OrderBy(i => avalanche ? -monthlyRates[i] : balances[i])
+                .ToList();
+
+            foreach (var idx in order)
+            {
+                if (freedMinPool <= 0m) break;
+                var extraPay = Math.Min(balances[idx], freedMinPool);
+                balances[idx] -= extraPay;
+                freedMinPool -= extraPay;
+                totalPaid += extraPay;
+            }
+        }
+
+        return new PayoffStrategyResult(
+            name,
+            month,
+            (long)Math.Round(totalInterest, MidpointRounding.AwayFromZero),
+            (long)Math.Round(totalPaid, MidpointRounding.AwayFromZero));
+    }
+
+    public static string ResolveNextMonthlyDate(DateOnly today, int targetDay)
+    {
+        var dayInThisMonth = Math.Clamp(targetDay, 1, DateTime.DaysInMonth(today.Year, today.Month));
+        var candidate = new DateOnly(today.Year, today.Month, dayInThisMonth);
+        if (candidate < today)
+        {
+            var nextMonth = today.AddMonths(1);
+            var dayInNext = Math.Clamp(targetDay, 1, DateTime.DaysInMonth(nextMonth.Year, nextMonth.Month));
+            candidate = new DateOnly(nextMonth.Year, nextMonth.Month, dayInNext);
+        }
+
+        return candidate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    }
+}

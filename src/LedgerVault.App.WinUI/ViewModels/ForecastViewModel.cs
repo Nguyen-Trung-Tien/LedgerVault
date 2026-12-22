@@ -1,0 +1,158 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using LedgerVault.App.WinUI.Controls.Charts;
+using LedgerVault.App.WinUI.Services;
+using LedgerVault.Application.Interfaces;
+using LedgerVault.Domain.Enums;
+
+namespace LedgerVault.App.WinUI.ViewModels;
+
+public sealed record ForecastItemToggle(
+    string Id,
+    string Name,
+    string KindLabel,
+    string AmountText,
+    string ScheduleText,
+    bool IsEnabled);
+
+public sealed record ForecastMonthDisplay(
+    string MonthKey,
+    string IncomeText,
+    string ExpenseText,
+    string WhatIfText,
+    string EndingBalanceText,
+    bool IsNegative);
+
+public sealed partial class ForecastViewModel : ObservableObject
+{
+    private readonly IForecastService _forecastService;
+    private readonly IVaultService _vaultService;
+    private readonly LocalizationService _loc;
+    private readonly PrivacyMaskService _privacyMask;
+    private readonly HashSet<string> _disabledIds = new(StringComparer.Ordinal);
+
+    public ObservableCollection<ForecastItemToggle> WhatIfItems { get; } = [];
+    public ObservableCollection<ForecastMonthDisplay> MonthRows { get; } = [];
+
+    [ObservableProperty] public partial int HorizonMonths { get; set; } = 6;
+    [ObservableProperty] public partial double SafetyBuffer { get; set; } = 10_000_000;
+    [ObservableProperty] public partial decimal SafetyBufferDecimal { get; set; } = 10_000_000m;
+    [ObservableProperty] public partial string CurrentLiquidText { get; set; } = "0 ₫";
+    [ObservableProperty] public partial string RiskAlertText { get; set; } = string.Empty;
+    [ObservableProperty] public partial bool HasRiskAlert { get; set; }
+    [ObservableProperty] public partial IReadOnlyList<ForecastChartPoint> ChartPoints { get; set; } = [];
+    [ObservableProperty] public partial bool IsLoading { get; set; }
+    [ObservableProperty] public partial bool HasError { get; set; }
+    [ObservableProperty] public partial string ErrorCode { get; set; } = string.Empty;
+    [ObservableProperty] public partial string ErrorMessage { get; set; } = string.Empty;
+
+    public ForecastViewModel(
+        IForecastService forecastService,
+        IVaultService vaultService,
+        LocalizationService loc,
+        PrivacyMaskService privacyMask)
+    {
+        _forecastService = forecastService;
+        _vaultService = vaultService;
+        _loc = loc;
+        _privacyMask = privacyMask;
+    }
+
+    private string ActiveVaultId => string.IsNullOrWhiteSpace(_vaultService.ActiveVaultId) ? "default" : _vaultService.ActiveVaultId;
+
+    [RelayCommand]
+    public async Task SimulateAsync()
+    {
+        IsLoading = true;
+        HasError = false;
+        try
+        {
+            var bufMinor = double.IsNaN(SafetyBuffer) ? 0L : (long)Math.Max(0, Math.Round(SafetyBuffer));
+            var res = await _forecastService.SimulateAsync(ActiveVaultId, HorizonMonths, bufMinor, _disabledIds);
+            if (!res.IsSuccess || res.Value is null)
+            {
+                ErrorCode = res.Error?.Code ?? "INTERNAL_UNEXPECTED";
+                ErrorMessage = res.Error is { } e ? _loc.GetErrorMessage(e) : "Simulation failed.";
+                HasError = true;
+                return;
+            }
+
+            var sim = res.Value;
+            var lang = _loc.CurrentLanguage;
+            var masked = _privacyMask.IsMasked;
+            var divisor = string.Equals(sim.BaseCurrency, "USD", StringComparison.OrdinalIgnoreCase) ? 100m : 1m;
+            string Fmt(long m) => LocaleFormatter.FormatMoney(m, sim.BaseCurrency, lang, masked);
+
+            CurrentLiquidText = Fmt(sim.CurrentLiquidMinor);
+            SafetyBufferDecimal = bufMinor / divisor;
+            HasRiskAlert = sim.NegativeMonthsCount > 0 || sim.BelowBufferMonthsCount > 0;
+            RiskAlertText = sim.NegativeMonthsCount > 0
+                ? $"Cashflow alert: {sim.NegativeMonthsCount} month(s) projected negative balance!"
+                : sim.BelowBufferMonthsCount > 0
+                    ? $"Warning: {sim.BelowBufferMonthsCount} month(s) drop below safety buffer."
+                    : string.Empty;
+
+            ChartPoints = sim.Months.Select(m => new ForecastChartPoint(
+                Label: m.MonthKey.Length >= 7 ? m.MonthKey[5..7] + "/" + m.MonthKey[2..4] : m.MonthKey,
+                Balance: m.EndingBalanceMinor / divisor,
+                TooltipText: $"{m.MonthKey}: {Fmt(m.EndingBalanceMinor)}")).ToList();
+
+            WhatIfItems.Clear();
+            foreach (var it in sim.Items)
+            {
+                WhatIfItems.Add(new ForecastItemToggle(
+                    it.Id,
+                    it.Name,
+                    it.Kind.ToString(),
+                    (it.Kind == ScenarioItemKind.Income ? "+" : "-") + Fmt(it.AmountMinor),
+                    $"{it.StartMonth} · {it.DurationMonths} mo",
+                    !_disabledIds.Contains(it.Id)));
+            }
+
+            MonthRows.Clear();
+            foreach (var m in sim.Months)
+            {
+                MonthRows.Add(new ForecastMonthDisplay(
+                    m.MonthKey,
+                    Fmt(m.ExpectedIncomeMinor),
+                    Fmt(m.ExpectedExpenseMinor),
+                    (m.WhatIfNetMinor >= 0 ? "+" : "") + Fmt(m.WhatIfNetMinor),
+                    Fmt(m.EndingBalanceMinor),
+                    m.IsNegative));
+            }
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    public async Task ToggleItemAsync(string itemId, bool enabled)
+    {
+        if (enabled) _disabledIds.Remove(itemId);
+        else _disabledIds.Add(itemId);
+        await SimulateAsync();
+    }
+
+    public async Task ResetWhatIfAsync()
+    {
+        _disabledIds.Clear();
+        await SimulateAsync();
+    }
+
+    public async Task AddWhatIfItemAsync(string name, ScenarioItemKind kind, long amountMinor, string startMonth, int durationMonths)
+    {
+        var res = await _forecastService.AddScenarioItemAsync(ActiveVaultId, name, kind, amountMinor, startMonth, durationMonths);
+        if (res.IsSuccess)
+        {
+            await SimulateAsync();
+        }
+    }
+
+    public async Task DeleteWhatIfItemAsync(string itemId)
+    {
+        await _forecastService.DeleteScenarioItemAsync(ActiveVaultId, itemId);
+        await SimulateAsync();
+    }
+}

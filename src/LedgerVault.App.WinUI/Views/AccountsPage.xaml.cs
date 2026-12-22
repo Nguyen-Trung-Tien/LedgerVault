@@ -67,8 +67,8 @@ public sealed partial class AccountsPage : Page
 
     private void ApplyLocalizedText()
     {
-        PageTitleText.Text = _loc.GetString("Accounts.Title", "Accounts & Wallets");
-        PageSubtitleText.Text = _loc.GetString("Accounts.Subtitle", "Manage cash, bank accounts, savings, cards, and opening balances.");
+        PageShell.Title = _loc.GetString("Accounts.Title", "Accounts & Wallets");
+        PageShell.Subtitle = _loc.GetString("Accounts.Subtitle", "Manage cash, bank accounts, savings, cards, and opening balances.");
         AddAccountText.Text = _loc.GetString("Accounts.AddButton", "Add Wallet");
         RefreshText.Text = _loc.GetString("Accounts.Refresh", "Refresh");
         TotalAssetsLabel.Text = _loc.GetString("Accounts.TotalAssets", "TOTAL ASSETS (VND)");

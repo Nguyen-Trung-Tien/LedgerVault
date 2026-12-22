@@ -1,0 +1,60 @@
+<UserControl
+    x:Class="LedgerVault.App.WinUI.Controls.Shared.MetricKpiCard"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Border Style="{StaticResource ObsidianCardStyle}" Padding="16">
+        <StackPanel Spacing="8">
+            <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <Border x:Name="IconBadge"
+                        Grid.Column="0"
+                        Style="{StaticResource TactileIconBadgeStyle}"
+                        Visibility="Collapsed">
+                    <FontIcon x:Name="IconGlyphBlock"
+                              FontSize="13"
+                              Foreground="{ThemeResource Brush.Accent.Signature}"
+                              HorizontalAlignment="Center"
+                              VerticalAlignment="Center" />
+                </Border>
+
+                <TextBlock x:Name="LabelBlock"
+                           Grid.Column="1"
+                           Style="{StaticResource MicroLabelTextStyle}"
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" />
+
+                <Border x:Name="BadgeBorder"
+                        Grid.Column="2"
+                        Background="{ThemeResource Brush.Badge.BrassBg}"
+                        CornerRadius="{StaticResource Radius.XS}"
+                        Padding="6,2"
+                        Visibility="Collapsed">
+                    <TextBlock x:Name="BadgeBlock"
+                               FontSize="10.5"
+                               FontWeight="SemiBold"
+                               Typography.NumeralAlignment="Tabular"
+                               Typography.NumeralStyle="Lining"
+                               Foreground="{ThemeResource Brush.Accent.Signature}" />
+                </Border>
+            </Grid>
+
+            <TextBlock x:Name="ValueBlock"
+                       Style="{StaticResource HeroMetricTextStyle}"
+                       FontSize="22"
+                       LineHeight="28"
+                       TextTrimming="CharacterEllipsis" />
+
+            <TextBlock x:Name="CaptionBlock"
+                       FontSize="11.5"
+                       Foreground="{ThemeResource Brush.Text.Secondary}"
+                       TextWrapping="Wrap"
+                       Visibility="Collapsed" />
+        </StackPanel>
+    </Border>
+</UserControl>

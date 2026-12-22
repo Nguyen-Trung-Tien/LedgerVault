@@ -1,5 +1,8 @@
+using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using LedgerVault.App.WinUI.Controls.Charts;
+using LedgerVault.App.WinUI.Services;
 using LedgerVault.Application.Interfaces;
 using LedgerVault.Application.Models;
 using Microsoft.Extensions.Logging;
@@ -9,110 +12,171 @@ namespace LedgerVault.App.WinUI.ViewModels;
 public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 {
     private readonly IDatabaseBootstrapper _bootstrapper;
+    private readonly IFinancialHealthService _financialHealthService;
     private readonly ISettingsService _settingsService;
     private readonly IVaultService _vaultService;
+    private readonly LocalizationService _loc;
+    private readonly PrivacyMaskService _privacyMask;
     private readonly ILogger<DashboardViewModel> _logger;
+    private CancellationTokenSource? _cts;
+    private bool _disposed;
+
+    public ObservableCollection<ActionRailItem> ActionItems { get; } = [];
+
+    [ObservableProperty] public partial bool IsLoading { get; set; }
+    [ObservableProperty] public partial bool HasError { get; set; }
+    [ObservableProperty] public partial string ErrorCode { get; set; } = string.Empty;
+    [ObservableProperty] public partial string ErrorMessage { get; set; } = string.Empty;
+    [ObservableProperty] public partial bool SettingsRecovered { get; set; }
+    [ObservableProperty] public partial bool HasPartialHistoryNotice { get; set; }
+    [ObservableProperty] public partial string PartialHistoryText { get; set; } = string.Empty;
+    [ObservableProperty] public partial bool HasActionItems { get; set; }
+
+    // Financial Health KPIs
+    [ObservableProperty] public partial string NetWorthText { get; set; } = "0 ₫";
+    [ObservableProperty] public partial string AssetsSummaryText { get; set; } = "0 ₫";
+    [ObservableProperty] public partial string LiabilitiesSummaryText { get; set; } = "0 ₫";
+    [ObservableProperty] public partial string MonthlyIncomeText { get; set; } = "0 ₫";
+    [ObservableProperty] public partial string MonthlyExpenseText { get; set; } = "0 ₫";
+    [ObservableProperty] public partial string RunwayText { get; set; } = "0.0";
+    [ObservableProperty] public partial double RunwayProgress { get; set; }
+    [ObservableProperty] public partial string SavingsRateText { get; set; } = "0.0%";
+    [ObservableProperty] public partial double SavingsRateProgress { get; set; }
+    [ObservableProperty] public partial string DtiText { get; set; } = "0.0%";
+    [ObservableProperty] public partial double DtiProgress { get; set; }
+
+    // Native Vector Chart Series
+    [ObservableProperty] public partial IReadOnlyList<decimal> NetWorthSparkline { get; set; } = [];
+    [ObservableProperty] public partial IReadOnlyList<CashflowChartPoint> CashflowPoints { get; set; } = [];
+
+    // System Health Compact Summary
+    [ObservableProperty] public partial StartupDiagnostics? Diagnostics { get; set; }
+    [ObservableProperty] public partial string EncryptionBadgeText { get; set; } = "AES-256";
+    [ObservableProperty] public partial string IntegrityStatus { get; set; } = "OK";
+    [ObservableProperty] public partial string CurrentLanguage { get; set; } = "vi";
 
     public DashboardViewModel(
         IDatabaseBootstrapper bootstrapper,
+        IFinancialHealthService financialHealthService,
         ISettingsService settingsService,
         IVaultService vaultService,
+        LocalizationService loc,
+        PrivacyMaskService privacyMask,
         ILogger<DashboardViewModel> logger)
     {
         _bootstrapper = bootstrapper;
+        _financialHealthService = financialHealthService;
         _settingsService = settingsService;
         _vaultService = vaultService;
+        _loc = loc;
+        _privacyMask = privacyMask;
         _logger = logger;
-        _vaultService.ActiveVaultChanged += OnActiveVaultChanged;
-    }
 
-    private void OnActiveVaultChanged(object? sender, string vaultId)
-    {
-        _ = InitializeAsync();
+        _vaultService.ActiveVaultChanged += OnExternalRefreshTrigger;
+        _loc.LanguageChanged += OnExternalRefreshTrigger;
+        _privacyMask.MaskChanged += OnMaskChanged;
     }
 
     private string ResolveVaultId() =>
         string.IsNullOrWhiteSpace(_vaultService.ActiveVaultId) ? "default" : _vaultService.ActiveVaultId;
 
-    [ObservableProperty]
-    public partial bool IsLoading { get; set; }
+    private void OnExternalRefreshTrigger(object? sender, string _) => TriggerReload();
+    private void OnMaskChanged(object? sender, bool _) => TriggerReload();
 
-    [ObservableProperty]
-    public partial bool HasError { get; set; }
-
-    [ObservableProperty]
-    public partial string? ErrorMessage { get; set; }
-
-    [ObservableProperty]
-    public partial StartupDiagnostics? Diagnostics { get; set; }
-
-    [ObservableProperty]
-    public partial string IntegrityStatus { get; set; } = "Pending";
-
-    [ObservableProperty]
-    public partial string EncryptionBadgeText { get; set; } = "Checking...";
-
-    [ObservableProperty]
-    public partial string SchemaVersionText { get; set; } = "v-";
-
-    [ObservableProperty]
-    public partial string JournalModeText { get; set; } = "-";
-
-    [ObservableProperty]
-    public partial string SeedSummaryText { get; set; } = "-";
-
-    [ObservableProperty]
-    public partial string DatabaseSizeText { get; set; } = "-";
-
-    [ObservableProperty]
-    public partial string CorrelationIdText { get; set; } = "-";
-
-    [ObservableProperty]
-    public partial string LogsDirectoryText { get; set; } = "-";
-
-    [ObservableProperty]
-    public partial string DatabasePathText { get; set; } = "-";
-
-    [ObservableProperty]
-    public partial string CurrentLanguage { get; set; } = "vi";
-
-    [ObservableProperty]
-    public partial bool SettingsRecovered { get; set; }
+    private void TriggerReload()
+    {
+        if (!_disposed)
+        {
+            _ = InitializeAsync();
+        }
+    }
 
     [RelayCommand]
-    public async Task InitializeAsync(CancellationToken ct = default)
+    public async Task InitializeAsync()
     {
-        if (IsLoading)
+        if (_disposed)
         {
             return;
         }
 
+        _cts?.Cancel();
+        _cts?.Dispose();
+        _cts = new CancellationTokenSource();
+        var ct = _cts.Token;
+
         IsLoading = true;
         HasError = false;
-        ErrorMessage = null;
+        ErrorCode = string.Empty;
+        ErrorMessage = string.Empty;
 
         try
         {
-            var result = await _bootstrapper.BootstrapAsync(ResolveVaultId(), ct);
-            if (!result.IsSuccess || result.Value is null)
+            var vaultId = ResolveVaultId();
+            var bootResult = await _bootstrapper.BootstrapAsync(vaultId, ct);
+            if (!bootResult.IsSuccess || bootResult.Value is null)
             {
-                ErrorMessage = result.Error is { } err ? $"{err.Code} ({err.I18nKey})" : "Bootstrap failed.";
+                ErrorCode = bootResult.Error?.Code ?? "INTERNAL_UNEXPECTED";
+                ErrorMessage = bootResult.Error is { } err ? _loc.GetErrorMessage(err.I18nKey, err.Code) : "Bootstrap failed.";
                 HasError = true;
                 return;
             }
 
-            var d = result.Value;
+            var d = bootResult.Value;
             Diagnostics = d;
             EncryptionBadgeText = d.IsSqlCipherEncrypted ? "AES-256 SQLCipher" : "Unencrypted";
-            SchemaVersionText = $"v{d.SchemaVersion} (+{d.AppliedMigrationsCount})";
-            JournalModeText = d.JournalMode.ToUpperInvariant();
-            SeedSummaryText = $"{d.SeededCategoriesCount} categories / {d.SeededScenariosCount} baseline";
-            DatabaseSizeText = $"{d.DatabaseSizeBytes:N0} B";
-            CorrelationIdText = d.CorrelationId;
-            LogsDirectoryText = d.LogsDirectory;
-            DatabasePathText = d.DatabasePath;
             SettingsRecovered = d.SettingsRecoveredFromCorruption;
-            CurrentLanguage = _settingsService.Current.Language;
+            CurrentLanguage = _loc.CurrentLanguage;
+
+            var healthRes = await _financialHealthService.GetSnapshotAsync(vaultId, months: 6, ct);
+            if (!healthRes.IsSuccess || healthRes.Value is null)
+            {
+                ErrorCode = healthRes.Error?.Code ?? "INTERNAL_UNEXPECTED";
+                ErrorMessage = healthRes.Error is { } err ? _loc.GetErrorMessage(err.I18nKey, err.Code) : "Failed to load financial health.";
+                HasError = true;
+                return;
+            }
+
+            var h = healthRes.Value;
+            var masked = _privacyMask.IsMasked;
+            var lang = _loc.CurrentLanguage;
+
+            string Fmt(long minor) => LocaleFormatter.FormatMoney(minor, h.BaseCurrency, lang, masked);
+
+            NetWorthText = Fmt(h.NetWorthMinor);
+            AssetsSummaryText = Fmt(h.TotalAssetsMinor);
+            LiabilitiesSummaryText = Fmt(h.TotalLiabilitiesMinor);
+            MonthlyIncomeText = Fmt(h.MonthlyIncomeMinor);
+            MonthlyExpenseText = Fmt(h.MonthlyExpenseMinor);
+
+            var monthsUnit = _loc.GetString("Dashboard.MonthsUnit", "months");
+            RunwayText = masked ? "•••" : $"{h.RunwayMonths:0.0} {monthsUnit}";
+            RunwayProgress = Math.Clamp((double)(h.RunwayMonths / 12m * 100m), 0, 100);
+
+            SavingsRateText = masked ? "•••" : $"{h.SavingsRatePercent:0.0}%";
+            SavingsRateProgress = Math.Clamp((double)h.SavingsRatePercent, 0, 100);
+
+            DtiText = masked ? "•••" : $"{h.DebtToIncomePercent:0.0}%";
+            DtiProgress = Math.Clamp((double)h.DebtToIncomePercent, 0, 100);
+
+            HasPartialHistoryNotice = !h.HasSufficientHistory;
+            PartialHistoryText = _loc.GetString(
+                "Dashboard.PartialHistoryNotice",
+                "Less than 3 months of transaction history available. Emergency Runway will become more accurate as you record more months.");
+
+            var divisor = h.BaseCurrencyExponent == 2 ? 100m : 1m;
+            NetWorthSparkline = h.MonthlySeries.Select(m => m.CumulativeNetWorthMinor / divisor).ToList();
+            CashflowPoints = h.MonthlySeries.Select(m => new CashflowChartPoint(
+                Label: m.MonthKey.Length >= 7 ? m.MonthKey[5..7] + "/" + m.MonthKey[2..4] : m.MonthKey,
+                Income: m.IncomeMinor / divisor,
+                Expense: m.ExpenseMinor / divisor,
+                TooltipText: $"{m.MonthKey} — +{(masked ? "•••" : Fmt(m.IncomeMinor))} / -{(masked ? "•••" : Fmt(m.ExpenseMinor))}")).ToList();
+
+            ActionItems.Clear();
+            foreach (var item in h.ActionItems)
+            {
+                ActionItems.Add(item);
+            }
+            HasActionItems = ActionItems.Count > 0;
         }
         catch (OperationCanceledException)
         {
@@ -120,8 +184,9 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Unexpected error initializing dashboard diagnostics.");
-            ErrorMessage = "INTERNAL_UNEXPECTED";
+            _logger.LogError(ex, "Dashboard initialization failed.");
+            ErrorCode = "INTERNAL_UNEXPECTED";
+            ErrorMessage = _loc.GetErrorMessage("Error.Internal.Unexpected", "Unexpected error.");
             HasError = true;
         }
         finally
@@ -133,21 +198,20 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
     [RelayCommand]
     public async Task RunIntegrityCheckAsync(CancellationToken ct = default)
     {
-        IntegrityStatus = "Checking...";
         var result = await _bootstrapper.RunIntegrityCheckAsync(ResolveVaultId(), ct);
-        IntegrityStatus = result.IsSuccess ? (result.Value ?? "unknown").ToUpperInvariant() : (result.Error?.Code ?? "FAILED");
-    }
-
-    public async Task ToggleLanguageAsync()
-    {
-        var next = string.Equals(_settingsService.Current.Language, "vi", StringComparison.OrdinalIgnoreCase) ? "en" : "vi";
-        var updated = _settingsService.Current with { Language = next };
-        await _settingsService.SaveAsync(updated);
-        CurrentLanguage = next;
+        IntegrityStatus = result.IsSuccess ? (result.Value ?? "ok") : (result.Error?.Code ?? "FAILED");
     }
 
     public void Dispose()
     {
-        _vaultService.ActiveVaultChanged -= OnActiveVaultChanged;
+        if (!_disposed)
+        {
+            _disposed = true;
+            _vaultService.ActiveVaultChanged -= OnExternalRefreshTrigger;
+            _loc.LanguageChanged -= OnExternalRefreshTrigger;
+            _privacyMask.MaskChanged -= OnMaskChanged;
+            _cts?.Cancel();
+            _cts?.Dispose();
+        }
     }
 }

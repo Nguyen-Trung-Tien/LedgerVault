@@ -1,0 +1,46 @@
+<UserControl
+    x:Class="LedgerVault.App.WinUI.Controls.Layout.AdaptivePageShell"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:shared="using:LedgerVault.App.WinUI.Controls.Shared"
+    SizeChanged="OnShellSizeChanged">
+
+    <!-- Mode A: Scrollable Page (default) -->
+    <Grid x:Name="RootHost">
+        <ScrollViewer x:Name="MainScrollViewer"
+                      VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled">
+            <Grid x:Name="ScrollInnerGrid"
+                  Padding="24"
+                  RowSpacing="16"
+                  MaxWidth="1440"
+                  HorizontalAlignment="Stretch">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <shared:PageHeader x:Name="ScrollHeader" Grid.Row="0" />
+                <ContentPresenter x:Name="ScrollBannerPresenter" Grid.Row="1" />
+                <ContentPresenter x:Name="ScrollBodyPresenter" Grid.Row="2" />
+            </Grid>
+        </ScrollViewer>
+
+        <!-- Mode B: Viewport-filling Page (for virtualized ListView / SplitView — zero double vertical scroll) -->
+        <Grid x:Name="ViewportGrid"
+              Visibility="Collapsed"
+              Padding="24"
+              RowSpacing="14">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <shared:PageHeader x:Name="ViewportHeader" Grid.Row="0" />
+            <ContentPresenter x:Name="ViewportBannerPresenter" Grid.Row="1" />
+            <ContentPresenter x:Name="ViewportBodyPresenter" Grid.Row="2" />
+        </Grid>
+    </Grid>
+</UserControl>

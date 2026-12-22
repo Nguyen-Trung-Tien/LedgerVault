@@ -4,11 +4,19 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Title="LedgerVault">
 
-    <Grid x:Name="RootGrid" Background="{ThemeResource Brush.Canvas}">
+    <Grid x:Name="RootGrid"
+          Background="{ThemeResource Brush.Canvas}"
+          SizeChanged="OnRootSizeChanged"
+          PointerMoved="OnUserActivityPointer"
+          KeyDown="OnUserActivityKey">
         <Grid.KeyboardAccelerators>
             <KeyboardAccelerator Key="K" Modifiers="Control" Invoked="OnCommandPaletteShortcut" />
+            <KeyboardAccelerator Key="N" Modifiers="Control" Invoked="OnQuickNewTransactionShortcut" />
+            <KeyboardAccelerator Key="F" Modifiers="Control" Invoked="OnFocusSearchShortcut" />
             <KeyboardAccelerator Key="L" Modifiers="Control" Invoked="OnLockShortcut" />
             <KeyboardAccelerator Key="M" Modifiers="Control,Shift" Invoked="OnPrivacyMaskShortcut" />
+            <KeyboardAccelerator Key="F5" Invoked="OnRefreshShortcut" />
+            <KeyboardAccelerator Key="Escape" Invoked="OnEscapeShortcut" />
         </Grid.KeyboardAccelerators>
 
         <Grid.RowDefinitions>
@@ -16,13 +24,14 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <!-- Custom TitleBar (40px) -->
+        <!-- Custom TitleBar (40px, responsive at 760px+) -->
         <Grid x:Name="AppTitleBar"
               Grid.Row="0"
               Background="{ThemeResource Brush.Surface.L1}"
               BorderBrush="{ThemeResource Brush.Border.Hairline}"
               BorderThickness="0,0,0,1"
-              Padding="14,0,140,0">
+              Padding="12,0,140,0"
+              ColumnSpacing="8">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
@@ -43,20 +52,31 @@
                                      DecodePixelHeight="20" />
                     </Image.Source>
                 </Image>
-                <TextBlock Text="LedgerVault"
+                <TextBlock x:Name="BrandTitleText"
+                           Text="LedgerVault"
                            FontSize="13"
                            FontWeight="SemiBold"
                            VerticalAlignment="Center"
                            Foreground="{ThemeResource Brush.Text.Primary}" />
-                <Border Background="{ThemeResource Brush.Badge.BrassBg}"
+                <Button x:Name="VaultBadgeButton"
+                        Background="{ThemeResource Brush.Badge.BrassBg}"
+                        BorderThickness="0"
                         CornerRadius="{StaticResource Radius.XS}"
-                        Padding="6,1"
-                        VerticalAlignment="Center">
-                    <TextBlock Text="Default Vault"
-                               FontSize="10.5"
-                               FontWeight="SemiBold"
-                               Foreground="{ThemeResource Brush.Accent.Signature}" />
-                </Border>
+                        Padding="8,2"
+                        MinHeight="22"
+                        VerticalAlignment="Center"
+                        Click="OnVaultBadgeClick">
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                        <FontIcon Glyph="&#xE72E;" FontSize="10" Foreground="{ThemeResource Brush.Accent.Signature}" />
+                        <TextBlock x:Name="ActiveVaultBadgeText"
+                                   Text="Default Vault"
+                                   FontSize="10.5"
+                                   FontWeight="SemiBold"
+                                   MaxWidth="140"
+                                   TextTrimming="CharacterEllipsis"
+                                   Foreground="{ThemeResource Brush.Accent.Signature}" />
+                    </StackPanel>
+                </Button>
             </StackPanel>
 
             <Button x:Name="CommandPaletteTrigger"
@@ -67,35 +87,42 @@
                     Height="28"
                     MinHeight="28"
                     Padding="12,0"
-                    MinWidth="260"
+                    MinWidth="180"
+                    MaxWidth="320"
                     Click="OnCommandPaletteClick">
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <FontIcon Glyph="&#xE721;" FontSize="12" Foreground="{ThemeResource Brush.Text.Secondary}" />
-                    <TextBlock Text="Quick search (Ctrl+K)" FontSize="12" Foreground="{ThemeResource Brush.Text.Secondary}" />
+                    <TextBlock x:Name="CommandPaletteTriggerText"
+                               Text="Quick search (Ctrl+K)"
+                               FontSize="12"
+                               TextTrimming="CharacterEllipsis"
+                               Foreground="{ThemeResource Brush.Text.Secondary}" />
                 </StackPanel>
             </Button>
 
-            <ToggleButton x:Name="PrivacyMaskButton"
-                          Grid.Column="2"
-                          VerticalAlignment="Center"
-                          Height="28"
-                          Width="32"
-                          Padding="0"
-                          ToolTipService.ToolTip="Privacy Mask (Ctrl+Shift+M)"
-                          AutomationProperties.Name="Toggle Privacy Mask"
-                          Click="OnPrivacyMaskClick">
-                <FontIcon Glyph="&#xE7B3;" FontSize="13" />
-            </ToggleButton>
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <ToggleButton x:Name="PrivacyMaskButton"
+                              VerticalAlignment="Center"
+                              Height="28"
+                              Width="32"
+                              Padding="0"
+                              AutomationProperties.Name="Toggle Privacy Mask"
+                              Click="OnPrivacyMaskClick">
+                    <FontIcon Glyph="&#xE7B3;" FontSize="13" />
+                </ToggleButton>
+            </StackPanel>
         </Grid>
 
-        <!-- Main NavigationView Shell -->
+        <!-- Main NavigationView Shell (4-tier responsive) -->
         <NavigationView x:Name="NavView"
                         Grid.Row="1"
-                        PaneDisplayMode="Auto"
+                        PaneDisplayMode="Left"
                         IsBackButtonVisible="Collapsed"
                         IsSettingsVisible="True"
                         OpenPaneLength="232"
                         CompactPaneLength="48"
+                        CompactModeThresholdWidth="1024"
+                        ExpandedModeThresholdWidth="1200"
                         SelectionChanged="OnNavigationSelectionChanged">
             <NavigationView.MenuItems>
                 <NavigationViewItem Content="Dashboard" Tag="dashboard">
