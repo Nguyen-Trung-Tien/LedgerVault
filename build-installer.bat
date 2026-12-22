@@ -203,7 +203,7 @@ echo.
 
 for /l %%I in (%COUNTDOWN_SEC%,-1,1) do (
     echo   Cua so se tu dong dong sau %%I giay...
-    timeout /t 1 /nobreak >nul
+    ping -n 2 127.0.0.1 >nul
 )
 
 echo.
