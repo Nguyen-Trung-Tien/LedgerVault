@@ -24,7 +24,6 @@ public sealed partial class MainWindow : Window
     private readonly ISettingsService _settingsService;
     private readonly LocalizationService _loc;
     private readonly ThemeService _themeService;
-    private readonly MotionPreferences _motion;
 
     private static readonly (string Tag, string I18nKey, string FallbackTitle, string Glyph)[] CommandItems =
     [
@@ -51,7 +50,6 @@ public sealed partial class MainWindow : Window
         _settingsService = App.Services.GetRequiredService<ISettingsService>();
         _loc = App.Services.GetRequiredService<LocalizationService>();
         _themeService = App.Services.GetRequiredService<ThemeService>();
-        _motion = App.Services.GetRequiredService<MotionPreferences>();
 
         var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
         var windowId = Win32Interop.GetWindowIdFromWindow(hwnd);
@@ -107,6 +105,7 @@ public sealed partial class MainWindow : Window
 
     private void OnWindowClosed(object sender, WindowEventArgs args)
     {
+        Closed -= OnWindowClosed;
         _loc.LanguageChanged -= OnLanguageChanged;
         Activated -= OnWindowActivated;
         _appWindow.Changed -= OnAppWindowChanged;
@@ -224,7 +223,6 @@ public sealed partial class MainWindow : Window
 
     private void NavigateTo(string tag)
     {
-        _ = _motion.StateSwapDuration;
         switch (tag)
         {
             case "dashboard":
@@ -319,6 +317,7 @@ public sealed partial class MainWindow : Window
             DefaultButton = ContentDialogButton.Primary,
             XamlRoot = RootGrid.XamlRoot
         };
+        Controls.Shared.DialogService.ApplyObsidianDialogStyle(dialog);
 
         listView.DoubleTapped += (_, _) => dialog.Hide();
 

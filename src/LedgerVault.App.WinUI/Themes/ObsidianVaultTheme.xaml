@@ -193,6 +193,51 @@
         <Setter Property="FontFamily" Value="{StaticResource Font.UI}" />
     </Style>
 
+    <!-- Standard PasswordBox (1px border, Radius.SM) -->
+    <Style x:Key="LedgerPasswordBoxStyle" TargetType="PasswordBox">
+        <Setter Property="MinHeight" Value="32" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="BorderBrush" Value="{ThemeResource Brush.Border.Hairline}" />
+        <Setter Property="Background" Value="{ThemeResource Brush.Surface.L2}" />
+        <Setter Property="Foreground" Value="{ThemeResource Brush.Text.Primary}" />
+        <Setter Property="CornerRadius" Value="{StaticResource Radius.SM}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontFamily" Value="{StaticResource Font.UI}" />
+    </Style>
+
+    <!-- Standard ComboBox (1px border, Radius.SM) -->
+    <Style x:Key="LedgerComboBoxStyle" TargetType="ComboBox">
+        <Setter Property="MinHeight" Value="32" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="BorderBrush" Value="{ThemeResource Brush.Border.Hairline}" />
+        <Setter Property="Background" Value="{ThemeResource Brush.Surface.L2}" />
+        <Setter Property="Foreground" Value="{ThemeResource Brush.Text.Primary}" />
+        <Setter Property="CornerRadius" Value="{StaticResource Radius.SM}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontFamily" Value="{StaticResource Font.UI}" />
+    </Style>
+
+    <!-- Standard NumberBox (1px border, Radius.SM, tabular-nums) -->
+    <Style x:Key="LedgerNumberBoxStyle" TargetType="NumberBox">
+        <Setter Property="MinHeight" Value="32" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="BorderBrush" Value="{ThemeResource Brush.Border.Hairline}" />
+        <Setter Property="Background" Value="{ThemeResource Brush.Surface.L2}" />
+        <Setter Property="Foreground" Value="{ThemeResource Brush.Text.Primary}" />
+        <Setter Property="CornerRadius" Value="{StaticResource Radius.SM}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="FontFamily" Value="{StaticResource Font.UI}" />
+    </Style>
+
+    <!-- Synchronized ContentDialog Style (Light/Dark L3 surface, 1px border, Radius.LG) -->
+    <Style x:Key="ObsidianContentDialogStyle" TargetType="ContentDialog">
+        <Setter Property="Background" Value="{ThemeResource Brush.Surface.L3}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource Brush.Border.Strong}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Foreground" Value="{ThemeResource Brush.Text.Primary}" />
+        <Setter Property="CornerRadius" Value="{StaticResource Radius.LG}" />
+    </Style>
+
     <!-- Typography Styles (tabular-nums lining for all numeric columns & metrics) -->
     <Style x:Key="HeroMetricTextStyle" TargetType="TextBlock">
         <Setter Property="FontFamily" Value="{StaticResource Font.Display}" />

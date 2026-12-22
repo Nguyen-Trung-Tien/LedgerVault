@@ -23,7 +23,7 @@ public sealed class VaultService(
     IVaultCryptoService vaultCrypto,
     IAppLockService appLockService,
     IAuditLogService auditLogService,
-    ILogger<VaultService> logger) : IVaultService
+    ILogger<VaultService> logger) : IVaultService, IDisposable
 {
     private const string DefaultVaultId = "default";
     private readonly SemaphoreSlim _registryGate = new(1, 1);
@@ -309,6 +309,11 @@ public sealed class VaultService(
             }
 
             entries.Remove(target);
+            if (entries.Count == 0)
+            {
+                return ErrorCatalog.Fail<Unit>(ErrorCodes.ValidationRequired);
+            }
+
             await SaveRegistryAsync(entries, ct).ConfigureAwait(false);
 
             _ = await secretStore.DeleteSecretAsync($"applock::{vaultId}", "pin.v1", ct).ConfigureAwait(false);
@@ -319,10 +324,13 @@ public sealed class VaultService(
                 Directory.Delete(vaultDir, recursive: true);
             }
 
-            if (string.Equals(ActiveVaultId, vaultId, StringComparison.Ordinal) && entries.Count > 0)
+            if (string.Equals(ActiveVaultId, vaultId, StringComparison.Ordinal))
             {
-                Volatile.Write(ref _activeVaultId, entries[0].Id);
-                ActiveVaultChanged?.Invoke(this, entries[0].Id);
+                var fallbackId = entries[0].Id;
+                Volatile.Write(ref _activeVaultId, fallbackId);
+                var updatedSettings = settingsService.Current with { LastVaultId = fallbackId };
+                _ = await settingsService.SaveAsync(updatedSettings, ct).ConfigureAwait(false);
+                ActiveVaultChanged?.Invoke(this, fallbackId);
             }
 
             return Result<Unit>.Ok(Unit.Value);
@@ -407,6 +415,11 @@ public sealed class VaultService(
         var json = JsonSerializer.Serialize(entries, JsonOptions);
         await File.WriteAllTextAsync(temp, json, ct).ConfigureAwait(false);
         File.Move(temp, RegistryPath, overwrite: true);
+    }
+
+    public void Dispose()
+    {
+        _registryGate.Dispose();
     }
 
     private sealed record VaultRegistryEntry(

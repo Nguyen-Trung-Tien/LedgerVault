@@ -14,11 +14,35 @@ public enum DialogVariant
 }
 
 /// <summary>
-/// Async modal dialog service supporting Standard / Danger / Alert / Success variants
-/// and Dirty State Guard confirmations (0 emoji, 100% Fluent icons).
+/// Async modal dialog and feedback service supporting all 4 Obsidian Vault variants:
+/// 1) ConfirmDialog (Standard / Danger)
+/// 2) AlertDialog (Warning / Error acknowledgement)
+/// 3) SuccessFeedback (Success modal acknowledgement)
+/// 4) InfoBar / Toast helper (non-blocking inline banner)
 /// </summary>
 public sealed class DialogService(LocalizationService loc)
 {
+    public static void ApplyObsidianDialogStyle(ContentDialog dialog)
+    {
+        var resources = global::Microsoft.UI.Xaml.Application.Current.Resources;
+        if (resources.TryGetValue("ObsidianContentDialogStyle", out var styleObj) && styleObj is Style style)
+        {
+            dialog.Style = style;
+        }
+        if (resources.TryGetValue("Radius.LG", out var radiusObj) && radiusObj is CornerRadius radius)
+        {
+            dialog.CornerRadius = radius;
+        }
+        if (resources.TryGetValue("LedgerButtonStyle", out var closeStyleObj) && closeStyleObj is Style closeStyle)
+        {
+            dialog.CloseButtonStyle = closeStyle;
+        }
+        if (resources.TryGetValue("LedgerPrimaryButtonStyle", out var primaryStyleObj) && primaryStyleObj is Style primaryStyle)
+        {
+            dialog.PrimaryButtonStyle = primaryStyle;
+        }
+    }
+
     public async Task<bool> ConfirmAsync(
         XamlRoot xamlRoot,
         string title,
@@ -35,6 +59,93 @@ public sealed class DialogService(LocalizationService loc)
             _ => ("\uE946", "Brush.Accent.Brand", ContentDialogButton.Primary)
         };
 
+        var body = BuildDialogBody(glyph, accentKey, message);
+
+        var dialog = new ContentDialog
+        {
+            Title = title,
+            Content = body,
+            PrimaryButtonText = confirmText ?? loc.GetString("Common.Confirm", "Confirm"),
+            CloseButtonText = cancelText ?? loc.GetString("Common.Cancel", "Cancel"),
+            DefaultButton = defaultBtn,
+            XamlRoot = xamlRoot
+        };
+
+        ApplyObsidianDialogStyle(dialog);
+
+        if (variant == DialogVariant.Danger
+            && global::Microsoft.UI.Xaml.Application.Current.Resources.TryGetValue("LedgerDangerButtonStyle", out var dangerStyleObj)
+            && dangerStyleObj is Style dangerStyle)
+        {
+            dialog.PrimaryButtonStyle = dangerStyle;
+        }
+
+        return await dialog.ShowAsync() == ContentDialogResult.Primary;
+    }
+
+    public async Task AlertAsync(
+        XamlRoot xamlRoot,
+        string title,
+        string message,
+        string? closeText = null)
+    {
+        var dialog = new ContentDialog
+        {
+            Title = title,
+            Content = BuildDialogBody("\uE7BA", "Brush.Status.Warning", message),
+            CloseButtonText = closeText ?? loc.GetString("Common.Close", "Close"),
+            DefaultButton = ContentDialogButton.Close,
+            XamlRoot = xamlRoot
+        };
+
+        ApplyObsidianDialogStyle(dialog);
+        await dialog.ShowAsync();
+    }
+
+    public async Task ShowSuccessAsync(
+        XamlRoot xamlRoot,
+        string title,
+        string message,
+        string? closeText = null)
+    {
+        var dialog = new ContentDialog
+        {
+            Title = title,
+            Content = BuildDialogBody("\uE930", "Brush.Status.Income", message),
+            PrimaryButtonText = closeText ?? loc.GetString("Common.Close", "Close"),
+            DefaultButton = ContentDialogButton.Primary,
+            XamlRoot = xamlRoot
+        };
+
+        ApplyObsidianDialogStyle(dialog);
+        await dialog.ShowAsync();
+    }
+
+    public static void ShowInfoBar(
+        InfoBar bar,
+        InfoBarSeverity severity,
+        string title,
+        string message,
+        bool isClosable = true)
+    {
+        bar.Severity = severity;
+        bar.Title = title;
+        bar.Message = message;
+        bar.IsClosable = isClosable;
+        bar.IsOpen = true;
+    }
+
+    public async Task<bool> ConfirmDiscardDirtyAsync(XamlRoot xamlRoot) =>
+        await ConfirmAsync(
+            xamlRoot,
+            loc.GetString("Dialog.DirtyTitle", "Unsaved Changes"),
+            loc.GetString("Dialog.DirtyMessage", "You have unsaved changes. Discard them and continue?"),
+            DialogVariant.Danger,
+            loc.GetString("Dialog.Discard", "Discard"),
+            loc.GetString("Dialog.KeepEditing", "Keep Editing"));
+
+    private static StackPanel BuildDialogBody(string glyph, string accentKey, string message)
+    {
         var icon = new FontIcon
         {
             Glyph = glyph,
@@ -48,6 +159,19 @@ public sealed class DialogService(LocalizationService loc)
             icon.Foreground = brush;
         }
 
+        var text = new TextBlock
+        {
+            Text = message,
+            TextWrapping = TextWrapping.Wrap,
+            FontSize = 13,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        if (global::Microsoft.UI.Xaml.Application.Current.Resources.TryGetValue("Brush.Text.Primary", out var textBrushObj)
+            && textBrushObj is Brush textBrush)
+        {
+            text.Foreground = textBrush;
+        }
+
         var body = new StackPanel
         {
             Orientation = Orientation.Horizontal,
@@ -55,40 +179,7 @@ public sealed class DialogService(LocalizationService loc)
             MaxWidth = 420
         };
         body.Children.Add(icon);
-        body.Children.Add(new TextBlock
-        {
-            Text = message,
-            TextWrapping = TextWrapping.Wrap,
-            FontSize = 13,
-            VerticalAlignment = VerticalAlignment.Center
-        });
-
-        var dialog = new ContentDialog
-        {
-            Title = title,
-            Content = body,
-            PrimaryButtonText = confirmText ?? loc.GetString("Common.Confirm", "Confirm"),
-            CloseButtonText = cancelText ?? loc.GetString("Common.Cancel", "Cancel"),
-            DefaultButton = defaultBtn,
-            XamlRoot = xamlRoot
-        };
-
-        if (variant == DialogVariant.Danger
-            && global::Microsoft.UI.Xaml.Application.Current.Resources.TryGetValue("LedgerDangerButtonStyle", out var dangerStyleObj)
-            && dangerStyleObj is Style dangerStyle)
-        {
-            dialog.PrimaryButtonStyle = dangerStyle;
-        }
-
-        return await dialog.ShowAsync() == ContentDialogResult.Primary;
+        body.Children.Add(text);
+        return body;
     }
-
-    public async Task<bool> ConfirmDiscardDirtyAsync(XamlRoot xamlRoot) =>
-        await ConfirmAsync(
-            xamlRoot,
-            loc.GetString("Dialog.DirtyTitle", "Unsaved Changes"),
-            loc.GetString("Dialog.DirtyMessage", "You have unsaved changes. Discard them and continue?"),
-            DialogVariant.Danger,
-            loc.GetString("Dialog.Discard", "Discard"),
-            loc.GetString("Dialog.KeepEditing", "Keep Editing"));
 }

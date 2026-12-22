@@ -26,6 +26,15 @@ public sealed partial class AppLockPage : Page
 
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
+        ViewModel.VaultUnlocked += OnVaultUnlocked;
+    }
+
+    private void OnVaultUnlocked(object? sender, EventArgs e)
+    {
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            Frame?.Navigate(typeof(DashboardPage));
+        });
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
@@ -43,6 +52,7 @@ public sealed partial class AppLockPage : Page
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
         base.OnNavigatedFrom(e);
+        ViewModel.VaultUnlocked -= OnVaultUnlocked;
         ViewModel.Dispose();
     }
 
@@ -125,6 +135,7 @@ public sealed partial class AppLockPage : Page
             DefaultButton = ContentDialogButton.Primary,
             XamlRoot = XamlRoot
         };
+        DialogService.ApplyObsidianDialogStyle(dialog);
 
         if (await dialog.ShowAsync() != ContentDialogResult.Primary)
         {
@@ -186,6 +197,7 @@ public sealed partial class AppLockPage : Page
             IsPrimaryButtonEnabled = false,
             XamlRoot = XamlRoot
         };
+        DialogService.ApplyObsidianDialogStyle(dialog);
 
         confirmCheck.Checked += (_, _) => dialog.IsPrimaryButtonEnabled = true;
         confirmCheck.Unchecked += (_, _) => dialog.IsPrimaryButtonEnabled = false;
@@ -225,6 +237,7 @@ public sealed partial class AppLockPage : Page
             DefaultButton = ContentDialogButton.Primary,
             XamlRoot = XamlRoot
         };
+        DialogService.ApplyObsidianDialogStyle(dialog);
 
         if (await dialog.ShowAsync() == ContentDialogResult.Primary)
         {

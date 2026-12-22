@@ -508,6 +508,12 @@ public sealed class LedgerService(
                 return ErrorCatalog.Fail<JournalEntry>(ErrorCodes.LedgerReconciledLocked);
             }
 
+            if (existing.Status == EntryStatus.Reversed || existing.Status == EntryStatus.Voided)
+            {
+                await transaction.RollbackAsync(ct).ConfigureAwait(false);
+                return ErrorCatalog.Fail<JournalEntry>(ErrorCodes.LedgerAlreadyReversed);
+            }
+
             var now = DateTimeOffset.UtcNow.ToString("O");
             await using (var cmd = connection.CreateCommand())
             {

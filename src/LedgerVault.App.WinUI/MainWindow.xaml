@@ -45,9 +45,12 @@
 
             <Button x:Name="CommandPaletteTrigger"
                     Grid.Column="1"
+                    Style="{StaticResource LedgerButtonStyle}"
                     HorizontalAlignment="Center"
                     VerticalAlignment="Center"
                     Height="28"
+                    MinHeight="28"
+                    Padding="12,0"
                     MinWidth="260"
                     Click="OnCommandPaletteClick">
                 <StackPanel Orientation="Horizontal" Spacing="8">

@@ -14,6 +14,8 @@ public sealed partial class AppLockViewModel : ObservableObject, IDisposable
     private readonly LocalizationService _loc;
     private readonly ICorrelationContext _correlation;
     private CancellationTokenSource? _cts;
+    private CancellationTokenSource? _lockStateCts;
+    private CancellationTokenSource? _lockoutCts;
     private PeriodicTimer? _lockoutTimer;
 
     public ObservableCollection<VaultSummary> Vaults { get; } = [];
@@ -91,9 +93,29 @@ public sealed partial class AppLockViewModel : ObservableObject, IDisposable
 
     partial void OnSelectedVaultChanged(VaultSummary? value)
     {
-        if (value is not null)
+        _lockStateCts?.Cancel();
+        _lockStateCts?.Dispose();
+        _lockStateCts = null;
+
+        if (value is null)
         {
-            _ = RefreshLockStateAsync(value.Id, CancellationToken.None);
+            return;
+        }
+
+        _lockStateCts = new CancellationTokenSource();
+        var ct = _lockStateCts.Token;
+        _ = SafeRefreshLockStateAsync(value.Id, ct);
+    }
+
+    private async Task SafeRefreshLockStateAsync(string vaultId, CancellationToken ct)
+    {
+        try
+        {
+            await RefreshLockStateAsync(vaultId, ct);
+        }
+        catch (OperationCanceledException)
+        {
+            // Cancelled cleanly on vault switch or navigation away.
         }
     }
 
@@ -265,16 +287,26 @@ public sealed partial class AppLockViewModel : ObservableObject, IDisposable
 
     private void StartLockoutCountdown()
     {
-        _lockoutTimer?.Dispose();
+        StopLockoutCountdown();
+        _lockoutCts = new CancellationTokenSource();
         _lockoutTimer = new PeriodicTimer(TimeSpan.FromSeconds(1));
-        _ = RunCountdownAsync(_lockoutTimer);
+        _ = RunCountdownAsync(_lockoutTimer, _lockoutCts.Token);
     }
 
-    private async Task RunCountdownAsync(PeriodicTimer timer)
+    private void StopLockoutCountdown()
+    {
+        _lockoutCts?.Cancel();
+        _lockoutCts?.Dispose();
+        _lockoutCts = null;
+        _lockoutTimer?.Dispose();
+        _lockoutTimer = null;
+    }
+
+    private async Task RunCountdownAsync(PeriodicTimer timer, CancellationToken ct)
     {
         try
         {
-            while (await timer.WaitForNextTickAsync())
+            while (await timer.WaitForNextTickAsync(ct))
             {
                 if (RemainingLockoutSeconds <= 1)
                 {
@@ -287,9 +319,9 @@ public sealed partial class AppLockViewModel : ObservableObject, IDisposable
                 RemainingLockoutSeconds--;
             }
         }
-        catch (ObjectDisposedException)
+        catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)
         {
-            // Disposed cleanly on teardown.
+            // Cancelled or disposed cleanly on teardown.
         }
     }
 
@@ -320,7 +352,9 @@ public sealed partial class AppLockViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         CancelPending();
-        _lockoutTimer?.Dispose();
-        _lockoutTimer = null;
+        _lockStateCts?.Cancel();
+        _lockStateCts?.Dispose();
+        _lockStateCts = null;
+        StopLockoutCountdown();
     }
 }

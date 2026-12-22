@@ -117,6 +117,11 @@ public sealed class LedgerTransactionAndLockingTests : IDisposable
         Assert.False(doubleReverse.IsSuccess);
         Assert.Equal(ErrorCodes.LedgerAlreadyReversed, doubleReverse.Error?.Code);
 
+        // Voiding an already-reversed entry must be rejected to preserve audit state
+        var voidAfterReverse = await ledger.VoidEntryAsync(vaultId, posted.Value.Id, expectedVersion: 4);
+        Assert.False(voidAfterReverse.IsSuccess);
+        Assert.Equal(ErrorCodes.LedgerAlreadyReversed, voidAfterReverse.Error?.Code);
+
         // 6. Verify sensitive operations were appended to audit_logs
         var logs = await auditLog.GetRecentAsync(vaultId, 50);
         Assert.True(logs.IsSuccess);

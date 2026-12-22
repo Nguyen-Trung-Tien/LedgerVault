@@ -14,6 +14,13 @@ public sealed partial class LogsDiagnosticsPage : Page
         ViewModel = App.Services.GetRequiredService<LogsDiagnosticsViewModel>();
         InitializeComponent();
         Loaded += OnLoaded;
+        Unloaded += OnUnloaded;
+    }
+
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        Loaded -= OnLoaded;
+        Unloaded -= OnUnloaded;
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)

@@ -19,6 +19,13 @@ public sealed partial class DashboardPage : Page
         _loc = App.Services.GetRequiredService<LocalizationService>();
         InitializeComponent();
         Loaded += OnLoaded;
+        Unloaded += OnUnloaded;
+    }
+
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        Loaded -= OnLoaded;
+        Unloaded -= OnUnloaded;
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)

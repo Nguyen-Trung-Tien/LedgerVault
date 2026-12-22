@@ -19,7 +19,8 @@
                            Text="Module"
                            Style="{StaticResource PageTitleTextStyle}"
                            HorizontalAlignment="Center" />
-                <TextBlock Text="Navigation shell is ready for this module and full vertical slice implementation will land in Phase 4."
+                <TextBlock x:Name="ModuleDescription"
+                           Text="Navigation shell is ready for this module and full vertical slice implementation will land in Phase 4."
                            FontSize="13"
                            TextWrapping="Wrap"
                            TextAlignment="Center"

@@ -46,6 +46,7 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
                             <ComboBox Grid.Column="0"
+                                      Style="{StaticResource LedgerComboBoxStyle}"
                                       HorizontalAlignment="Stretch"
                                       ItemsSource="{x:Bind ViewModel.Vaults}"
                                       SelectedItem="{x:Bind ViewModel.SelectedVault, Mode=TwoWay}"
@@ -82,6 +83,7 @@
                     <StackPanel Spacing="6">
                         <TextBlock x:Name="PinLabel" Style="{StaticResource MicroLabelTextStyle}" />
                         <PasswordBox x:Name="PinBox"
+                                     Style="{StaticResource LedgerPasswordBoxStyle}"
                                      MaxLength="6"
                                      IsEnabled="{x:Bind ViewModel.IsLockedOut, Mode=OneWay, Converter={StaticResource InverseBoolConverter}}"
                                      PasswordChanged="OnPinChanged"

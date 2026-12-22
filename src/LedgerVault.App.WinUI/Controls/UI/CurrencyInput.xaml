@@ -15,6 +15,7 @@
             <TextBox x:Name="AmountBox"
                      Grid.Column="0"
                      Style="{StaticResource LedgerTextBoxStyle}"
+                     CornerRadius="6,0,0,6"
                      Typography.NumeralAlignment="Tabular"
                      Typography.NumeralStyle="Lining"
                      TextAlignment="Right"
@@ -24,9 +25,8 @@
                     Background="{ThemeResource Brush.Surface.L1}"
                     BorderBrush="{ThemeResource Brush.Border.Hairline}"
                     BorderThickness="0,1,1,1"
-                    CornerRadius="{StaticResource Radius.SM}"
+                    CornerRadius="0,6,6,0"
                     Padding="10,0"
-                    Margin="-4,0,0,0"
                     VerticalAlignment="Stretch">
                 <TextBlock x:Name="CurrencyLabel"
                            Text="VND"
