@@ -1,0 +1,114 @@
+<Page
+    x:Class="LedgerVault.App.WinUI.Views.CategoriesPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:layout="using:LedgerVault.App.WinUI.Controls.Layout"
+    xmlns:shared="using:LedgerVault.App.WinUI.Controls.Shared"
+    xmlns:ui="using:LedgerVault.App.WinUI.Controls.UI"
+    xmlns:vm="using:LedgerVault.App.WinUI.ViewModels"
+    Background="{ThemeResource Brush.Canvas}">
+
+    <layout:AdaptivePageShell x:Name="PageShell">
+        <layout:AdaptivePageShell.HeaderActions>
+            <layout:ResponsiveWrapPanel HorizontalSpacing="8" VerticalSpacing="8">
+                <TextBox x:Name="SearchBox"
+                         Style="{StaticResource LedgerTextBoxStyle}"
+                         Width="190"
+                         Text="{x:Bind ViewModel.SearchQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                <Button Style="{StaticResource LedgerButtonStyle}" Command="{x:Bind ViewModel.LoadCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon Glyph="&#xE72C;" FontSize="13" />
+                        <TextBlock x:Name="RefreshText" />
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource LedgerPrimaryButtonStyle}" Click="OnAddCategoryClick">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon Glyph="&#xE710;" FontSize="13" />
+                        <TextBlock x:Name="AddCategoryText" />
+                    </StackPanel>
+                </Button>
+            </layout:ResponsiveWrapPanel>
+        </layout:AdaptivePageShell.HeaderActions>
+
+        <layout:AdaptivePageShell.Banners>
+            <StackPanel Spacing="0" />
+        </layout:AdaptivePageShell.Banners>
+
+        <StackPanel Spacing="14">
+            <layout:ResponsiveFormGrid Columns="2" CollapseWidth="540" ColumnSpacing="12" RowSpacing="12">
+                <shared:MetricKpiCard x:Name="ExpenseCountCard"
+                                      Value="{x:Bind ViewModel.ExpenseCountText, Mode=OneWay}"
+                                      ValueTone="Expense"
+                                      Glyph="&#xE74B;" />
+                <shared:MetricKpiCard x:Name="IncomeCountCard"
+                                      Value="{x:Bind ViewModel.IncomeCountText, Mode=OneWay}"
+                                      ValueTone="Income"
+                                      Glyph="&#xE74A;" />
+            </layout:ResponsiveFormGrid>
+
+            <shared:FilterChipBar x:Name="KindFilterBar" SelectedKeyChanged="OnKindFilterChanged" />
+
+            <shared:PageStatePresenter IsLoading="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
+                                       HasError="False"
+                                       IsEmpty="{x:Bind ViewModel.IsEmpty, Mode=OneWay}"
+                                       EmptyGlyph="&#xE8EC;"
+                                       EmptyTitle="Chưa có danh mục nào"
+                                       EmptyDescription="Tạo danh mục Thu nhập và Chi tiêu để phân loại giao dịch và ngân sách."
+                                       EmptyActionText="Thêm danh mục"
+                                       EmptyActionClick="OnAddCategoryClick">
+                <ItemsRepeater ItemsSource="{x:Bind ViewModel.Categories}">
+                    <ItemsRepeater.Layout>
+                        <StackLayout Spacing="8" />
+                    </ItemsRepeater.Layout>
+                    <ItemsRepeater.ItemTemplate>
+                        <DataTemplate x:DataType="vm:CategoryListItem">
+                            <shared:ActionListItemCard WrapWidth="460">
+                                <shared:ActionListItemCard.MainContent>
+                                    <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                        <Border Style="{StaticResource TactileIconBadgeStyle}">
+                                            <FontIcon Glyph="{x:Bind IconGlyph}"
+                                                      FontSize="13"
+                                                      Foreground="{ThemeResource Brush.Accent.Signature}"
+                                                      HorizontalAlignment="Center"
+                                                      VerticalAlignment="Center" />
+                                        </Border>
+                                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                                            <TextBlock Text="{x:Bind Name}" FontSize="13.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                <ui:StatusBadge Text="{x:Bind KindLabel}" Tone="Brass" />
+                                                <ui:StatusBadge Text="{x:Bind EssentialLabel}" Tone="Warning" />
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </shared:ActionListItemCard.MainContent>
+                                <shared:ActionListItemCard.TrailingContent>
+                                    <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" HorizontalAlignment="Right">
+                                        <Button Style="{StaticResource LedgerButtonStyle}"
+                                                MinHeight="30" Height="30" MinWidth="32" Padding="0"
+                                                Tag="{x:Bind}" Click="OnEditCategoryClick"
+                                                ToolTipService.ToolTip="Sửa danh mục">
+                                            <FontIcon Glyph="&#xE70F;" FontSize="12" />
+                                        </Button>
+                                        <Button Style="{StaticResource LedgerDangerButtonStyle}"
+                                                MinHeight="30" Height="30" MinWidth="32" Padding="0"
+                                                Tag="{x:Bind}" Click="OnDeleteCategoryClick"
+                                                ToolTipService.ToolTip="Xóa danh mục">
+                                            <FontIcon Glyph="&#xE74D;" FontSize="12" />
+                                        </Button>
+                                    </StackPanel>
+                                </shared:ActionListItemCard.TrailingContent>
+                            </shared:ActionListItemCard>
+                        </DataTemplate>
+                    </ItemsRepeater.ItemTemplate>
+                </ItemsRepeater>
+            </shared:PageStatePresenter>
+
+            <shared:PaginationBar UnitLabel="danh mục"
+                                  CurrentPage="{x:Bind ViewModel.CurrentPage, Mode=OneWay}"
+                                  PageSize="{x:Bind ViewModel.PageSize, Mode=OneWay}"
+                                  TotalItems="{x:Bind ViewModel.TotalFilteredCount, Mode=OneWay}"
+                                  PageChanged="OnPageChanged"
+                                  PageSizeChanged="OnPageSizeChanged" />
+        </StackPanel>
+    </layout:AdaptivePageShell>
+</Page>

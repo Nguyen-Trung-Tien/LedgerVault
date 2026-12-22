@@ -1,0 +1,89 @@
+<UserControl
+    x:Class="LedgerVault.App.WinUI.Controls.Shared.PaginationBar"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:layout="using:LedgerVault.App.WinUI.Controls.Layout">
+
+    <Border x:Name="BarBorder"
+            Background="{ThemeResource Brush.Surface.L1}"
+            BorderBrush="{ThemeResource Brush.Border.Hairline}"
+            BorderThickness="1"
+            CornerRadius="{StaticResource Radius.SM}"
+            Padding="12,8"
+            Visibility="Collapsed">
+        <layout:ResponsiveWrapPanel HorizontalSpacing="12" VerticalSpacing="8">
+            <!-- Range summary -->
+            <TextBlock x:Name="SummaryText"
+                       Style="{StaticResource TabularValueTextStyle}"
+                       FontSize="12"
+                       Foreground="{ThemeResource Brush.Text.Secondary}"
+                       VerticalAlignment="Center" />
+
+            <!-- Page size selector -->
+            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <TextBlock x:Name="PerPageLabel"
+                           FontSize="12"
+                           Foreground="{ThemeResource Brush.Text.Secondary}"
+                           VerticalAlignment="Center" />
+                <ComboBox x:Name="PageSizeCombo"
+                          Style="{StaticResource LedgerComboBoxStyle}"
+                          MinWidth="72"
+                          MinHeight="28"
+                          Padding="8,2"
+                          FontSize="12"
+                          SelectionChanged="OnPageSizeChanged">
+                    <ComboBoxItem Content="10" Tag="10" />
+                    <ComboBoxItem Content="20" Tag="20" IsSelected="True" />
+                    <ComboBoxItem Content="50" Tag="50" />
+                    <ComboBoxItem Content="100" Tag="100" />
+                </ComboBox>
+            </StackPanel>
+
+            <!-- Navigation controls -->
+            <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                <Button x:Name="FirstButton"
+                        Style="{StaticResource LedgerButtonStyle}"
+                        MinHeight="28"
+                        Padding="7,2"
+                        Click="OnFirstClick"
+                        ToolTipService.ToolTip="Trang đầu">
+                    <FontIcon Glyph="&#xE892;" FontSize="11" />
+                </Button>
+                <Button x:Name="PrevButton"
+                        Style="{StaticResource LedgerButtonStyle}"
+                        MinHeight="28"
+                        Padding="7,2"
+                        Click="OnPrevClick"
+                        ToolTipService.ToolTip="Trang trước">
+                    <FontIcon Glyph="&#xE76B;" FontSize="11" />
+                </Button>
+                <Border Background="{ThemeResource Brush.Badge.BrassBg}"
+                        CornerRadius="{StaticResource Radius.XS}"
+                        Padding="10,4"
+                        VerticalAlignment="Center">
+                    <TextBlock x:Name="PageIndicatorText"
+                               Style="{StaticResource TabularValueTextStyle}"
+                               FontSize="12"
+                               FontWeight="SemiBold"
+                               Foreground="{ThemeResource Brush.Accent.Signature}" />
+                </Border>
+                <Button x:Name="NextButton"
+                        Style="{StaticResource LedgerButtonStyle}"
+                        MinHeight="28"
+                        Padding="7,2"
+                        Click="OnNextClick"
+                        ToolTipService.ToolTip="Trang sau">
+                    <FontIcon Glyph="&#xE76C;" FontSize="11" />
+                </Button>
+                <Button x:Name="LastButton"
+                        Style="{StaticResource LedgerButtonStyle}"
+                        MinHeight="28"
+                        Padding="7,2"
+                        Click="OnLastClick"
+                        ToolTipService.ToolTip="Trang cuối">
+                    <FontIcon Glyph="&#xE893;" FontSize="11" />
+                </Button>
+            </StackPanel>
+        </layout:ResponsiveWrapPanel>
+    </Border>
+</UserControl>

@@ -480,6 +480,94 @@ public sealed class AccountService(
         }
     }
 
+    public async Task<Result<Unit>> DeleteAccountAsync(
+        string vaultId,
+        string accountId,
+        int expectedVersion,
+        CancellationToken ct = default)
+    {
+        var guard = Guards.Required(vaultId, "vaultId")
+            ?? Guards.Required(accountId, "accountId")
+            ?? Guards.NonNegativeVersion(expectedVersion, "expectedVersion");
+        if (guard is { } guardErr)
+        {
+            return Result<Unit>.Fail(guardErr);
+        }
+
+        await connectionFactory.WriteGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var connResult = await connectionFactory.OpenVaultConnectionAsync(vaultId, ct).ConfigureAwait(false);
+            if (!connResult.IsSuccess || connResult.Value is null)
+            {
+                return Result<Unit>.Fail(connResult.Error ?? ErrorCatalog.Create(ErrorCodes.InternalUnexpected));
+            }
+
+            await using var connection = connResult.Value;
+            await using var tx = (SqliteTransaction)await connection.BeginTransactionAsync(ct).ConfigureAwait(false);
+
+            var existing = await ReadAccountByIdAsync(connection, tx, accountId, ct).ConfigureAwait(false);
+            if (existing is null)
+            {
+                await tx.RollbackAsync(ct).ConfigureAwait(false);
+                return ErrorCatalog.Fail<Unit>(ErrorCodes.IoFileNotFound);
+            }
+
+            await using (var refCmd = connection.CreateCommand())
+            {
+                refCmd.Transaction = tx;
+                refCmd.CommandText = "SELECT COUNT(*) FROM journal_lines WHERE account_id = @id;";
+                refCmd.Parameters.AddWithValue("@id", accountId);
+                var usageCount = Convert.ToInt64(await refCmd.ExecuteScalarAsync(ct).ConfigureAwait(false));
+                if (usageCount > 0)
+                {
+                    await tx.RollbackAsync(ct).ConfigureAwait(false);
+                    return Result<Unit>.Fail(new AppError(ErrorCodes.DbConstraintViolation, "Accounts.Error.InUse"));
+                }
+            }
+
+            await using (var delCmd = connection.CreateCommand())
+            {
+                delCmd.Transaction = tx;
+                delCmd.CommandText = "DELETE FROM accounts WHERE id = @id AND version = @expected_version;";
+                delCmd.Parameters.AddWithValue("@id", accountId);
+                delCmd.Parameters.AddWithValue("@expected_version", expectedVersion);
+
+                var rows = await delCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                if (rows == 0)
+                {
+                    await tx.RollbackAsync(ct).ConfigureAwait(false);
+                    return ErrorCatalog.Fail<Unit>(ErrorCodes.ConflictOptimisticLock);
+                }
+            }
+
+            await InsertAuditLogAsync(
+                connection,
+                tx,
+                AuditEventCodes.AccountArchived,
+                "account",
+                accountId,
+                "{\"deleted\":true}",
+                ct).ConfigureAwait(false);
+
+            await tx.CommitAsync(ct).ConfigureAwait(false);
+            return Result<Unit>.Ok(Unit.Value);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (SqliteException ex)
+        {
+            logger.LogError(ex, "SQLite failure deleting account (code {Code}).", ex.SqliteErrorCode);
+            return MapSqliteError<Unit>(ex);
+        }
+        finally
+        {
+            connectionFactory.WriteGate.Release();
+        }
+    }
+
     private static async Task<Account?> ReadAccountByIdAsync(
         SqliteConnection connection,
         SqliteTransaction tx,

@@ -64,6 +64,20 @@ public interface ICategoryService
         bool isEssential = false,
         string? iconKey = null,
         CancellationToken ct = default);
+
+    Task<Result<Category>> UpdateCategoryAsync(
+        string vaultId,
+        string categoryId,
+        string name,
+        CategoryKind kind,
+        bool isEssential = false,
+        string? iconKey = null,
+        CancellationToken ct = default);
+
+    Task<Result<Unit>> DeleteCategoryAsync(
+        string vaultId,
+        string categoryId,
+        CancellationToken ct = default);
 }
 
 public sealed record BackupResult(

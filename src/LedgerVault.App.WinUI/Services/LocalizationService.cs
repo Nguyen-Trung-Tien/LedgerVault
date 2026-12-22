@@ -1,16 +1,19 @@
+using System.Collections.Concurrent;
+using System.Globalization;
 using LedgerVault.Application.Common;
 using Microsoft.Windows.ApplicationModel.Resources;
 
 namespace LedgerVault.App.WinUI.Services;
 
 /// <summary>
-/// Runtime i18n lookup backed by Strings/{vi|en}/Resources.resw.
-/// Supports instant language switching without restarting the app.
+/// Runtime i18n lookup backed by Strings/{vi|en}/Resources.resw with per-language in-memory caching.
+/// Supports instant language switching without restarting the app and eliminates repeated WinRT PRI lookups.
 /// </summary>
 public sealed class LocalizationService
 {
     private readonly ResourceManager _resourceManager = new();
     private readonly ResourceContext _resourceContext;
+    private readonly ConcurrentDictionary<string, string> _cache = new(StringComparer.Ordinal);
     private string _currentLanguage = "vi";
 
     public event EventHandler<string>? LanguageChanged;
@@ -22,6 +25,11 @@ public sealed class LocalizationService
     }
 
     public string CurrentLanguage => _currentLanguage;
+
+    public CultureInfo CurrentCulture =>
+        string.Equals(_currentLanguage, "en", StringComparison.Ordinal)
+            ? CultureInfo.GetCultureInfo("en-US")
+            : CultureInfo.GetCultureInfo("vi-VN");
 
     public void SetLanguage(string language)
     {
@@ -41,6 +49,43 @@ public sealed class LocalizationService
             return fallback ?? string.Empty;
         }
 
+        var cacheKey = $"{_currentLanguage}|{resourceKey}";
+        if (_cache.TryGetValue(cacheKey, out var cached))
+        {
+            return cached;
+        }
+
+        var resolved = ResolveFromPri(resourceKey);
+        if (!string.IsNullOrEmpty(resolved))
+        {
+            _cache[cacheKey] = resolved;
+            return resolved;
+        }
+
+        return fallback ?? resourceKey;
+    }
+
+    public string Format(string resourceKey, string fallback, params object[] args)
+    {
+        var template = GetString(resourceKey, fallback);
+        try
+        {
+            return string.Format(CurrentCulture, template, args);
+        }
+        catch (FormatException)
+        {
+            return template;
+        }
+    }
+
+    public string GetErrorMessage(AppError error) =>
+        GetString(error.I18nKey, error.Code);
+
+    public string GetErrorMessage(string i18nKey, string fallback) =>
+        GetString(i18nKey, fallback);
+
+    private string? ResolveFromPri(string resourceKey)
+    {
         try
         {
             var candidate = _resourceManager.MainResourceMap.TryGetValue(
@@ -62,22 +107,17 @@ public sealed class LocalizationService
         }
         catch
         {
-            // Never crash UI on missing resource key; fall back to key name.
+            // Never crash UI on missing resource key; fall back to caller fallback or key name.
         }
 
-        return fallback ?? resourceKey;
+        return null;
     }
-
-    public string GetErrorMessage(AppError error) =>
-        GetString(error.I18nKey, error.Code);
-
-    public string GetErrorMessage(string i18nKey, string fallback) =>
-        GetString(i18nKey, fallback);
 
     private void ApplyLanguage(string normalized, bool notify)
     {
         _currentLanguage = normalized;
         _resourceContext.QualifierValues["Language"] = normalized;
+        _cache.Clear();
         if (notify)
         {
             LanguageChanged?.Invoke(this, normalized);

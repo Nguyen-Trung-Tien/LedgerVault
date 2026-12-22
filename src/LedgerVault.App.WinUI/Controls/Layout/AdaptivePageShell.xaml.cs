@@ -7,7 +7,8 @@ namespace LedgerVault.App.WinUI.Controls.Layout;
 [ContentProperty(Name = nameof(Body))]
 public sealed partial class AdaptivePageShell : UserControl
 {
-    private const double CompactWidthThreshold = 1040.0;
+    private const double UltraCompactWidthThreshold = 700.0;
+    private const double CompactWidthThreshold = 1100.0;
 
     public static readonly DependencyProperty TitleProperty = DependencyProperty.Register(
         nameof(Title), typeof(string), typeof(AdaptivePageShell), new PropertyMetadata(string.Empty, OnHeaderPropertyChanged));
@@ -75,8 +76,11 @@ public sealed partial class AdaptivePageShell : UserControl
 
     private void OnShellSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        var pad = e.NewSize.Width < CompactWidthThreshold ? new Thickness(16) : new Thickness(24);
-        var spacing = e.NewSize.Width < CompactWidthThreshold ? 12.0 : 16.0;
+        var w = e.NewSize.Width;
+        var pad = w < UltraCompactWidthThreshold
+            ? new Thickness(12)
+            : (w < CompactWidthThreshold ? new Thickness(16) : new Thickness(24));
+        var spacing = w < UltraCompactWidthThreshold ? 10.0 : (w < CompactWidthThreshold ? 12.0 : 16.0);
         ScrollInnerGrid.Padding = pad;
         ScrollInnerGrid.RowSpacing = spacing;
         ViewportGrid.Padding = pad;

@@ -5,7 +5,7 @@ namespace LedgerVault.App.WinUI.Controls.Shared;
 
 public sealed partial class PageHeader : UserControl
 {
-    private const double StackThreshold = 740.0;
+    private const double StackThreshold = 820.0;
     private bool _isStacked;
 
     public static readonly DependencyProperty TitleProperty = DependencyProperty.Register(

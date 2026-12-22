@@ -1,12 +1,15 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Markup;
+using Microsoft.UI.Xaml.Media.Animation;
 
 namespace LedgerVault.App.WinUI.Controls.Shared;
 
 [ContentProperty(Name = nameof(PopulatedContent))]
 public sealed partial class PageStatePresenter : UserControl
 {
+    private bool _hasShownPopulated;
+    private UIElement? _activeElement;
     public static readonly DependencyProperty IsLoadingProperty = DependencyProperty.Register(
         nameof(IsLoading), typeof(bool), typeof(PageStatePresenter), new PropertyMetadata(false, OnStateChanged));
 
@@ -170,10 +173,67 @@ public sealed partial class PageStatePresenter : UserControl
 
     private void UpdateVisualStates()
     {
-        LoadingView.Visibility = IsLoading ? Visibility.Visible : Visibility.Collapsed;
-        ErrorView.Visibility = !IsLoading && HasError ? Visibility.Visible : Visibility.Collapsed;
-        EmptyView.Visibility = !IsLoading && !HasError && IsEmpty ? Visibility.Visible : Visibility.Collapsed;
-        PopulatedPresenter.Visibility = !IsLoading && !HasError && !IsEmpty ? Visibility.Visible : Visibility.Collapsed;
+        // On subsequent reloads after content is already shown, keep content visible and show
+        // only the non-destructive 2px top ProgressBar (zero flicker / zero layout jump).
+        var isBackgroundRefresh = IsLoading && _hasShownPopulated && !HasError;
+        var showSkeleton = IsLoading && !_hasShownPopulated;
+
+        RefreshProgressBar.Visibility = isBackgroundRefresh ? Visibility.Visible : Visibility.Collapsed;
+
+        UIElement? next;
+        if (showSkeleton)
+        {
+            next = LoadingView;
+        }
+        else if (isBackgroundRefresh)
+        {
+            next = PopulatedPresenter;
+        }
+        else if (HasError)
+        {
+            next = ErrorView;
+        }
+        else if (IsEmpty)
+        {
+            next = EmptyView;
+        }
+        else
+        {
+            next = PopulatedPresenter;
+            _hasShownPopulated = true;
+        }
+
+        if (ReferenceEquals(next, _activeElement))
+        {
+            return;
+        }
+
+        LoadingView.Visibility = ReferenceEquals(next, LoadingView) ? Visibility.Visible : Visibility.Collapsed;
+        ErrorView.Visibility = ReferenceEquals(next, ErrorView) ? Visibility.Visible : Visibility.Collapsed;
+        EmptyView.Visibility = ReferenceEquals(next, EmptyView) ? Visibility.Visible : Visibility.Collapsed;
+        PopulatedPresenter.Visibility = ReferenceEquals(next, PopulatedPresenter) ? Visibility.Visible : Visibility.Collapsed;
+
+        _activeElement = next;
+        if (next is not null)
+        {
+            FadeIn(next);
+        }
+    }
+
+    private static void FadeIn(UIElement element)
+    {
+        var sb = new Storyboard();
+        var anim = new DoubleAnimation
+        {
+            From = 0.0,
+            To = 1.0,
+            Duration = new Duration(TimeSpan.FromMilliseconds(160)),
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+        };
+        Storyboard.SetTarget(anim, element);
+        Storyboard.SetTargetProperty(anim, "Opacity");
+        sb.Children.Add(anim);
+        sb.Begin();
     }
 
     private void OnEmptyActionClick(object sender, RoutedEventArgs e) => EmptyActionClick?.Invoke(this, e);

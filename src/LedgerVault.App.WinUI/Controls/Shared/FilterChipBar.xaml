@@ -1,0 +1,10 @@
+<UserControl
+    x:Class="LedgerVault.App.WinUI.Controls.Shared.FilterChipBar"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:layout="using:LedgerVault.App.WinUI.Controls.Layout">
+
+    <layout:ResponsiveWrapPanel x:Name="ChipHost"
+                                HorizontalSpacing="6"
+                                VerticalSpacing="6" />
+</UserControl>

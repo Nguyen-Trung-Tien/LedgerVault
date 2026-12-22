@@ -58,25 +58,25 @@
                                     </ItemsRepeater.Layout>
                                     <ItemsRepeater.ItemTemplate>
                                         <DataTemplate x:DataType="vm:DebtDisplayItem">
-                                            <Grid Padding="12,10" Background="{ThemeResource Brush.Surface.L1}" CornerRadius="{StaticResource Radius.SM}" ColumnSpacing="10">
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="Auto" />
-                                                </Grid.ColumnDefinitions>
-                                                <StackPanel Grid.Column="0" Spacing="2">
-                                                    <TextBlock Text="{x:Bind AccountName}" FontWeight="SemiBold" FontSize="13.5" />
-                                                    <TextBlock Text="{x:Bind DatesSummary}" FontSize="11.5" Foreground="{ThemeResource Brush.Text.Secondary}" />
-                                                    <TextBlock FontSize="11" Foreground="{ThemeResource Brush.Accent.Signature}">
-                                                        <Run Text="{x:Bind AprText}" /><Run Text=" · " /><Run Text="{x:Bind InstallmentText}" />
-                                                    </TextBlock>
-                                                </StackPanel>
-                                                <StackPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                                    <TextBlock Text="{x:Bind FormattedBalance}" Style="{StaticResource TabularValueTextStyle}" FontWeight="SemiBold" HorizontalAlignment="Right" Foreground="{ThemeResource Brush.Status.Expense}" />
-                                                    <TextBlock FontSize="11" Foreground="{ThemeResource Brush.Text.Secondary}" HorizontalAlignment="Right">
-                                                        <Run Text="Limit: " /><Run Text="{x:Bind FormattedLimit}" />
-                                                    </TextBlock>
-                                                </StackPanel>
-                                            </Grid>
+                                            <shared:ActionListItemCard WrapWidth="460">
+                                                <shared:ActionListItemCard.MainContent>
+                                                    <StackPanel Spacing="2">
+                                                        <TextBlock Text="{x:Bind AccountName}" FontWeight="SemiBold" FontSize="13.5" TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Text="{x:Bind DatesSummary}" FontSize="11.5" Foreground="{ThemeResource Brush.Text.Secondary}" TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock FontSize="11" Foreground="{ThemeResource Brush.Accent.Signature}">
+                                                            <Run Text="{x:Bind AprText}" /><Run Text=" · " /><Run Text="{x:Bind InstallmentText}" />
+                                                        </TextBlock>
+                                                    </StackPanel>
+                                                </shared:ActionListItemCard.MainContent>
+                                                <shared:ActionListItemCard.TrailingContent>
+                                                    <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center">
+                                                        <TextBlock Text="{x:Bind FormattedBalance}" Style="{StaticResource TabularValueTextStyle}" FontWeight="SemiBold" HorizontalAlignment="Right" Foreground="{ThemeResource Brush.Status.Expense}" />
+                                                        <TextBlock FontSize="11" Foreground="{ThemeResource Brush.Text.Secondary}" HorizontalAlignment="Right">
+                                                            <Run Text="{x:Bind FormattedLimit}" />
+                                                        </TextBlock>
+                                                    </StackPanel>
+                                                </shared:ActionListItemCard.TrailingContent>
+                                            </shared:ActionListItemCard>
                                         </DataTemplate>
                                     </ItemsRepeater.ItemTemplate>
                                 </ItemsRepeater>

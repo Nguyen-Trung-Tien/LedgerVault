@@ -1,8 +1,9 @@
-using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using LedgerVault.App.WinUI.Controls.Shared;
 using LedgerVault.App.WinUI.Services;
 using LedgerVault.Application.Interfaces;
+using LedgerVault.Domain.Enums;
 
 namespace LedgerVault.App.WinUI.ViewModels;
 
@@ -20,15 +21,23 @@ public sealed partial class RecurringViewModel : ObservableObject
     private readonly IRecurringService _recurringService;
     private readonly IAccountService _accountService;
     private readonly IVaultService _vaultService;
+    private readonly IDatabaseBootstrapper _bootstrapper;
     private readonly LocalizationService _loc;
     private readonly PrivacyMaskService _privacyMask;
+    private readonly ToastNotificationService _toast;
+    private string? _bootstrappedVaultId;
+    private bool _hasLoadedOnce;
+    private List<RecurringDisplayItem> _allRules = [];
 
-    public ObservableCollection<RecurringDisplayItem> Rules { get; } = [];
-    public ObservableCollection<AccountSummary> Accounts { get; } = [];
+    public BatchObservableCollection<RecurringDisplayItem> Rules { get; } = [];
+    public BatchObservableCollection<AccountSummary> Accounts { get; } = [];
 
     [ObservableProperty] public partial string MonthlyTotalText { get; set; } = "0 ₫";
     [ObservableProperty] public partial string YearlyTotalText { get; set; } = "0 ₫";
     [ObservableProperty] public partial string OverdueCountText { get; set; } = "0";
+    [ObservableProperty] public partial int CurrentPage { get; set; } = 1;
+    [ObservableProperty] public partial int PageSize { get; set; } = 20;
+    [ObservableProperty] public partial int TotalRulesCount { get; set; }
     [ObservableProperty] public partial bool IsLoading { get; set; }
     [ObservableProperty] public partial bool IsEmpty { get; set; }
     [ObservableProperty] public partial bool HasError { get; set; }
@@ -41,14 +50,18 @@ public sealed partial class RecurringViewModel : ObservableObject
         IRecurringService recurringService,
         IAccountService accountService,
         IVaultService vaultService,
+        IDatabaseBootstrapper bootstrapper,
         LocalizationService loc,
-        PrivacyMaskService privacyMask)
+        PrivacyMaskService privacyMask,
+        ToastNotificationService toast)
     {
         _recurringService = recurringService;
         _accountService = accountService;
         _vaultService = vaultService;
+        _bootstrapper = bootstrapper;
         _loc = loc;
         _privacyMask = privacyMask;
+        _toast = toast;
     }
 
     private string ActiveVaultId => string.IsNullOrWhiteSpace(_vaultService.ActiveVaultId) ? "default" : _vaultService.ActiveVaultId;
@@ -56,22 +69,39 @@ public sealed partial class RecurringViewModel : ObservableObject
     [RelayCommand]
     public async Task LoadAsync()
     {
-        IsLoading = true;
+        if (!_hasLoadedOnce)
+        {
+            IsLoading = true;
+        }
         HasError = false;
+
         try
         {
-            var accRes = await _accountService.ListAccountsAsync(ActiveVaultId);
-            Accounts.Clear();
-            if (accRes.IsSuccess && accRes.Value is not null)
+            var vaultId = ActiveVaultId;
+            if (!string.Equals(_bootstrappedVaultId, vaultId, StringComparison.Ordinal))
             {
-                foreach (var a in accRes.Value) Accounts.Add(a);
+                var bootRes = await _bootstrapper.BootstrapAsync(vaultId);
+                if (!bootRes.IsSuccess)
+                {
+                    ErrorCode = bootRes.Error?.Code ?? "INTERNAL_UNEXPECTED";
+                    ErrorMessage = bootRes.Error is { } be ? _loc.GetErrorMessage(be) : _loc.GetString("Error.Internal.Unexpected", "Không thể khởi tạo dữ liệu.");
+                    HasError = true;
+                    return;
+                }
+                _bootstrappedVaultId = vaultId;
             }
 
-            var res = await _recurringService.GetSummaryAsync(ActiveVaultId);
+            var accRes = await _accountService.ListAccountsAsync(vaultId);
+            if (accRes.IsSuccess && accRes.Value is not null)
+            {
+                Accounts.ReplaceAll(accRes.Value);
+            }
+
+            var res = await _recurringService.GetSummaryAsync(vaultId);
             if (!res.IsSuccess || res.Value is null)
             {
                 ErrorCode = res.Error?.Code ?? "INTERNAL_UNEXPECTED";
-                ErrorMessage = res.Error is { } e ? _loc.GetErrorMessage(e) : "Failed to load recurring rules.";
+                ErrorMessage = res.Error is { } e ? _loc.GetErrorMessage(e) : _loc.GetString("Error.Internal.Unexpected", "Không thể tải danh sách định kỳ.");
                 HasError = true;
                 return;
             }
@@ -84,20 +114,39 @@ public sealed partial class RecurringViewModel : ObservableObject
             YearlyTotalText = LocaleFormatter.FormatMoney(s.AnnualizedYearlyMinor, s.BaseCurrency, lang, masked);
             OverdueCountText = (s.OverdueCount + s.DueSoonCount).ToString();
 
-            Rules.Clear();
+            var items = new List<RecurringDisplayItem>(s.Rules.Count);
             foreach (var r in s.Rules)
             {
-                Rules.Add(new RecurringDisplayItem(
+                var freqLabel = r.Rule.Frequency switch
+                {
+                    RecurringFrequency.Weekly => _loc.GetString("Recurring.Freq.Weekly", "Hằng tuần"),
+                    RecurringFrequency.Quarterly => _loc.GetString("Recurring.Freq.Quarterly", "Hằng quý"),
+                    RecurringFrequency.Yearly => _loc.GetString("Recurring.Freq.Yearly", "Hằng năm"),
+                    _ => _loc.GetString("Recurring.Freq.Monthly", "Hằng tháng")
+                };
+
+                var bucketLabel = r.DueBucket switch
+                {
+                    "Overdue" => _loc.GetString("Recurring.Bucket.Overdue", "Quá hạn"),
+                    "DueSoon" => _loc.GetString("Recurring.Bucket.DueSoon", "Sắp đến hạn"),
+                    "Paused" => _loc.GetString("Recurring.Bucket.Paused", "Tạm dừng"),
+                    _ => _loc.GetString("Recurring.Bucket.Active", "Đang hoạt động")
+                };
+
+                items.Add(new RecurringDisplayItem(
                     r.Rule.Id,
                     r.Rule.Name,
-                    $"{r.Rule.Frequency} (x{r.Rule.IntervalCount})",
+                    r.Rule.IntervalCount > 1 ? $"{freqLabel} (x{r.Rule.IntervalCount})" : freqLabel,
                     r.Rule.NextDueDate,
-                    r.DueBucket,
+                    bucketLabel,
                     LocaleFormatter.FormatMoney(r.AmountMinor, r.Currency, lang, masked),
                     r.Rule.IsActive));
             }
 
-            IsEmpty = Rules.Count == 0;
+            _allRules = items;
+            ApplyPagination();
+            IsEmpty = _allRules.Count == 0;
+            _hasLoadedOnce = true;
         }
         finally
         {
@@ -105,20 +154,71 @@ public sealed partial class RecurringViewModel : ObservableObject
         }
     }
 
-    public async Task SaveRuleAsync(SaveRecurringRuleRequest request)
+    public void SetPage(int page)
+    {
+        CurrentPage = Math.Max(1, page);
+        ApplyPagination();
+    }
+
+    public void SetPageSize(int pageSize)
+    {
+        PageSize = Math.Max(1, pageSize);
+        CurrentPage = 1;
+        ApplyPagination();
+    }
+
+    private void ApplyPagination()
+    {
+        TotalRulesCount = _allRules.Count;
+        var pageItems = PaginationBar.Slice(_allRules, CurrentPage, PageSize, out var clampedPage, out _);
+        if (CurrentPage != clampedPage)
+        {
+            CurrentPage = clampedPage;
+        }
+        Rules.ReplaceAll(pageItems);
+    }
+
+    public async Task<string?> EnsureExpenseOffsetAccountIdAsync(string currency)
+    {
+        var existing = Accounts.FirstOrDefault(a =>
+            a.Account.Type == AccountType.Expense &&
+            string.Equals(a.Account.Currency, currency, StringComparison.OrdinalIgnoreCase));
+        if (existing is not null)
+        {
+            return existing.Account.Id;
+        }
+
+        var createRes = await _accountService.CreateAccountAsync(new CreateAccountRequest(
+            VaultId: ActiveVaultId,
+            Name: $"Chi tiêu ({currency})",
+            Type: AccountType.Expense,
+            SubType: AccountSubType.Cash,
+            Currency: currency,
+            IsLiquid: false,
+            OpeningBalanceMinor: 0));
+
+        if (createRes.IsSuccess && createRes.Value is not null)
+        {
+            Accounts.Add(createRes.Value);
+            return createRes.Value.Account.Id;
+        }
+
+        return null;
+    }
+
+    public async Task<bool> SaveRuleAsync(SaveRecurringRuleRequest request)
     {
         var res = await _recurringService.SaveRuleAsync(request);
         if (!res.IsSuccess)
         {
-            ErrorCode = res.Error?.Code ?? "VALIDATION_REQUIRED";
-            ErrorMessage = res.Error is { } e ? _loc.GetErrorMessage(e) : "Failed to save rule.";
-            HasError = true;
-            return;
+            var errMsg = res.Error is { } e ? _loc.GetErrorMessage(e) : _loc.GetString("Error.Internal.Unexpected", "Không thể lưu lịch định kỳ.");
+            _toast.ShowError(res.Error?.Code ?? "VALIDATION_REQUIRED", errMsg);
+            return false;
         }
 
-        StatusMessage = _loc.GetString("Recurring.Saved", "Recurring rule saved.");
-        HasStatusMessage = true;
+        _toast.ShowSuccess(_loc.GetString("Recurring.Saved", "Đã lưu lịch định kỳ."), request.Name);
         await LoadAsync();
+        return true;
     }
 
     public async Task PostNowAsync(string ruleId)
@@ -126,31 +226,40 @@ public sealed partial class RecurringViewModel : ObservableObject
         var res = await _recurringService.PostOccurrenceAsync(ActiveVaultId, ruleId);
         if (!res.IsSuccess)
         {
-            ErrorCode = res.Error?.Code ?? "INTERNAL_UNEXPECTED";
-            ErrorMessage = res.Error is { } e ? _loc.GetErrorMessage(e) : "Failed to post occurrence.";
-            HasError = true;
+            var errMsg = res.Error is { } e ? _loc.GetErrorMessage(e) : _loc.GetString("Error.Internal.Unexpected", "Không thể ghi sổ định kỳ.");
+            _toast.ShowError(res.Error?.Code ?? "INTERNAL_UNEXPECTED", errMsg);
             return;
         }
 
-        StatusMessage = _loc.GetString("Recurring.Posted", "Recurring transaction posted to ledger.");
-        HasStatusMessage = true;
+        _toast.ShowSuccess(_loc.GetString("Recurring.Posted", "Đã ghi nhận giao dịch định kỳ vào sổ cái."));
         await LoadAsync();
     }
 
     public async Task SkipAsync(string ruleId)
     {
         var res = await _recurringService.SkipOccurrenceAsync(ActiveVaultId, ruleId);
-        if (res.IsSuccess)
+        if (!res.IsSuccess)
         {
-            StatusMessage = _loc.GetString("Recurring.Skipped", "Skipped current occurrence.");
-            HasStatusMessage = true;
-            await LoadAsync();
+            var errMsg = res.Error is { } e ? _loc.GetErrorMessage(e) : _loc.GetString("Error.Internal.Unexpected", "Không thể bỏ qua kỳ này.");
+            _toast.ShowError(res.Error?.Code ?? "INTERNAL_UNEXPECTED", errMsg);
+            return;
         }
+
+        _toast.ShowInfo(_loc.GetString("Recurring.Skipped", "Đã bỏ qua kỳ hiện tại và chuyển sang kỳ kế tiếp."));
+        await LoadAsync();
     }
 
     public async Task DeleteAsync(string ruleId)
     {
-        await _recurringService.DeleteRuleAsync(ActiveVaultId, ruleId);
+        var res = await _recurringService.DeleteRuleAsync(ActiveVaultId, ruleId);
+        if (!res.IsSuccess)
+        {
+            var errMsg = res.Error is { } e ? _loc.GetErrorMessage(e) : _loc.GetString("Error.Internal.Unexpected", "Không thể xóa lịch định kỳ.");
+            _toast.ShowError(res.Error?.Code ?? "INTERNAL_UNEXPECTED", errMsg);
+            return;
+        }
+
+        _toast.ShowSuccess(_loc.GetString("Recurring.Deleted", "Đã xóa lịch định kỳ."));
         await LoadAsync();
     }
 }

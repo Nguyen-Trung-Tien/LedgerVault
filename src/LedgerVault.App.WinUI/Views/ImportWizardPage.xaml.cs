@@ -53,7 +53,29 @@ public sealed partial class ImportWizardPage : Page
         OffsetAccountCombo.Header = _loc.GetString("Import.OffsetAccount", "Offset Expense/Income Account");
         Step3Heading.Text = _loc.GetString("Import.Step3Heading", "2. Preview & Deduplication");
         RulesHeading.Text = _loc.GetString("Import.RulesHeading", "Auto-Categorization Rules");
+        BrowseCsvText.Text = _loc.GetString("Import.BrowseFile", "Chọn file");
         RulesSubtitle.Text = _loc.GetString("Import.RulesSubtitle", "Matched in priority order during preview. Regex rules enforce a strict 100ms timeout.");
+    }
+
+    private async void OnBrowseCsvClick(object sender, RoutedEventArgs e)
+    {
+        if (MainWindow.CurrentInstance is null)
+        {
+            return;
+        }
+
+        var picker = new Windows.Storage.Pickers.FileOpenPicker();
+        picker.FileTypeFilter.Add(".csv");
+        picker.FileTypeFilter.Add(".txt");
+
+        var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(MainWindow.CurrentInstance);
+        WinRT.Interop.InitializeWithWindow.Initialize(picker, hwnd);
+
+        var file = await picker.PickSingleFileAsync();
+        if (file is not null)
+        {
+            ViewModel.FilePath = file.Path;
+        }
     }
 
     private async void OnCommitImportClick(object sender, RoutedEventArgs e)

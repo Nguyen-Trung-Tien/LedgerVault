@@ -5,24 +5,14 @@
     xmlns:ent="using:LedgerVault.Domain.Entities"
     xmlns:iface="using:LedgerVault.Application.Interfaces"
     xmlns:layout="using:LedgerVault.App.WinUI.Controls.Layout"
+    xmlns:shared="using:LedgerVault.App.WinUI.Controls.Shared"
+    xmlns:views="using:LedgerVault.App.WinUI.Views"
     Background="{ThemeResource Brush.Canvas}">
 
     <layout:AdaptivePageShell x:Name="PageShell">
         <layout:AdaptivePageShell.HeaderActions>
             <layout:ResponsiveWrapPanel HorizontalSpacing="8" VerticalSpacing="8">
-                <Button Style="{StaticResource LedgerButtonStyle}" Click="OnOpenLogsClick">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <FontIcon Glyph="&#xE9F9;" FontSize="13" />
-                        <TextBlock x:Name="OpenLogsText" />
-                    </StackPanel>
-                </Button>
-                <Button Style="{StaticResource LedgerButtonStyle}" Click="OnOpenAboutClick">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <FontIcon Glyph="&#xE946;" FontSize="13" />
-                        <TextBlock x:Name="OpenAboutText" />
-                    </StackPanel>
-                </Button>
-                <Button Style="{StaticResource LedgerPrimaryButtonStyle}" Click="OnSaveGeneralClick">
+                <Button x:Name="SaveSettingsButton" Style="{StaticResource LedgerPrimaryButtonStyle}" Click="OnSaveGeneralClick">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <FontIcon Glyph="&#xE74E;" FontSize="13" />
                         <TextBlock x:Name="SaveSettingsText" />
@@ -32,205 +22,181 @@
         </layout:AdaptivePageShell.HeaderActions>
 
         <layout:AdaptivePageShell.Banners>
-            <StackPanel Spacing="8">
-                <InfoBar IsOpen="{x:Bind ViewModel.HasStatusMessage, Mode=TwoWay}"
-                         Severity="Success"
-                         IsClosable="True"
-                         Message="{x:Bind ViewModel.StatusMessage, Mode=OneWay}" />
-                <InfoBar IsOpen="{x:Bind ViewModel.HasError, Mode=TwoWay}"
-                         Severity="Error"
-                         IsClosable="True"
-                         Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" />
-            </StackPanel>
+            <StackPanel Spacing="0" />
         </layout:AdaptivePageShell.Banners>
 
-        <layout:AsymmetricSplitView PrimaryStar="55"
-                                    SecondaryStar="45"
-                                    CollapseWidth="920"
-                                    CompactMode="StackVertically">
-            <layout:AsymmetricSplitView.PrimaryContent>
-                <StackPanel Spacing="16">
-                    <!-- General Preferences -->
-                    <Border Style="{StaticResource ObsidianCardStyle}">
-                        <StackPanel Spacing="12">
-                            <TextBlock x:Name="GeneralHeading" Style="{StaticResource SectionTitleTextStyle}" />
+        <StackPanel Spacing="14">
+            <!-- Responsive Tab Selector Bar -->
+            <shared:FilterChipBar x:Name="SettingsSectionBar" SelectedKeyChanged="OnSectionChanged" />
 
-                            <Grid ColumnSpacing="12" RowSpacing="12">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                </Grid.RowDefinitions>
+            <!-- Section 1: General Preferences -->
+            <Border x:Name="GeneralSectionPanel" Style="{StaticResource ObsidianCardStyle}">
+                <StackPanel Spacing="14">
+                    <TextBlock x:Name="GeneralHeading" Style="{StaticResource SectionTitleTextStyle}" />
 
-                                <ComboBox x:Name="LanguageCombo"
-                                          Grid.Row="0" Grid.Column="0"
-                                          Style="{StaticResource LedgerComboBoxStyle}"
-                                          HorizontalAlignment="Stretch"
-                                          SelectionChanged="OnPreferenceEdited">
-                                    <ComboBoxItem Content="Tiếng Việt (vi)" Tag="vi" />
-                                    <ComboBoxItem Content="English (en)" Tag="en" />
-                                </ComboBox>
+                    <layout:ResponsiveFormGrid Columns="2" CollapseWidth="520" ColumnSpacing="14" RowSpacing="14">
+                        <ComboBox x:Name="LanguageCombo"
+                                  Style="{StaticResource LedgerComboBoxStyle}"
+                                  HorizontalAlignment="Stretch"
+                                  SelectionChanged="OnPreferenceEdited">
+                            <ComboBoxItem Content="Tiếng Việt (vi)" Tag="vi" />
+                            <ComboBoxItem Content="English (en)" Tag="en" />
+                        </ComboBox>
 
-                                <ComboBox x:Name="ThemeCombo"
-                                          Grid.Row="0" Grid.Column="1"
-                                          Style="{StaticResource LedgerComboBoxStyle}"
-                                          HorizontalAlignment="Stretch"
-                                          SelectionChanged="OnPreferenceEdited">
-                                    <ComboBoxItem Content="System" Tag="System" />
-                                    <ComboBoxItem Content="Light (Warm Paper)" Tag="Light" />
-                                    <ComboBoxItem Content="Dark (Obsidian)" Tag="Dark" />
-                                </ComboBox>
+                        <ComboBox x:Name="ThemeCombo"
+                                  Style="{StaticResource LedgerComboBoxStyle}"
+                                  HorizontalAlignment="Stretch"
+                                  SelectionChanged="OnPreferenceEdited">
+                            <ComboBoxItem Content="Hệ thống (System)" Tag="System" />
+                            <ComboBoxItem Content="Sáng (Warm Paper)" Tag="Light" />
+                            <ComboBoxItem Content="Tối (Obsidian)" Tag="Dark" />
+                        </ComboBox>
 
-                                <NumberBox x:Name="AutoLockBox"
-                                           Grid.Row="1" Grid.Column="0"
-                                           Style="{StaticResource LedgerNumberBoxStyle}"
-                                           Minimum="0" Maximum="120"
-                                           SpinButtonPlacementMode="Compact"
-                                           Value="{x:Bind ViewModel.AutoLockMinutes, Mode=TwoWay}"
-                                           ValueChanged="OnAutoLockChanged" />
+                        <NumberBox x:Name="AutoLockBox"
+                                   Style="{StaticResource LedgerNumberBoxStyle}"
+                                   Minimum="0" Maximum="120"
+                                   SpinButtonPlacementMode="Compact"
+                                   Value="{x:Bind ViewModel.AutoLockMinutes, Mode=TwoWay}"
+                                   ValueChanged="OnAutoLockChanged" />
 
-                                <ToggleSwitch x:Name="PrivacyDefaultToggle"
-                                              Grid.Row="1" Grid.Column="1"
-                                              VerticalAlignment="Bottom"
-                                              IsOn="{x:Bind ViewModel.DefaultPrivacyMask, Mode=TwoWay}"
-                                              Toggled="OnPrivacyToggled" />
-                            </Grid>
-                        </StackPanel>
-                    </Border>
-
-                    <!-- Multi-Vault Management -->
-                    <Border Style="{StaticResource ObsidianCardStyle}">
-                        <StackPanel Spacing="12">
-                            <Grid>
-                                <TextBlock x:Name="VaultsHeading" Style="{StaticResource SectionTitleTextStyle}" VerticalAlignment="Center" />
-                                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
-                                    <Button Style="{StaticResource LedgerButtonStyle}" Click="OnOpenDataFolderClick">
-                                        <StackPanel Orientation="Horizontal" Spacing="6">
-                                            <FontIcon Glyph="&#xE8B7;" FontSize="12" />
-                                            <TextBlock x:Name="OpenFolderText" FontSize="12" />
-                                        </StackPanel>
-                                    </Button>
-                                    <Button Style="{StaticResource LedgerPrimaryButtonStyle}" Click="OnCreateVaultClick">
-                                        <StackPanel Orientation="Horizontal" Spacing="6">
-                                            <FontIcon Glyph="&#xE710;" FontSize="12" />
-                                            <TextBlock x:Name="CreateVaultText" FontSize="12" />
-                                        </StackPanel>
-                                    </Button>
-                                </StackPanel>
-                            </Grid>
-
-                            <ItemsRepeater ItemsSource="{x:Bind ViewModel.Vaults}">
-                                <ItemsRepeater.Layout>
-                                    <StackLayout Spacing="8" />
-                                </ItemsRepeater.Layout>
-                                <ItemsRepeater.ItemTemplate>
-                                    <DataTemplate x:DataType="iface:VaultSummary">
-                                        <Grid Padding="10,8"
-                                              Background="{ThemeResource Brush.Surface.L1}"
-                                              CornerRadius="{StaticResource Radius.SM}"
-                                              ColumnSpacing="10">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="Auto" />
-                                                <ColumnDefinition Width="Auto" />
-                                            </Grid.ColumnDefinitions>
-                                            <StackPanel Grid.Column="0" Spacing="1">
-                                                <TextBlock Text="{x:Bind Name}" FontWeight="SemiBold" FontSize="13" />
-                                                <TextBlock Text="{x:Bind BaseCurrency}" FontSize="11" Foreground="{ThemeResource Brush.Text.Secondary}" />
-                                            </StackPanel>
-                                            <Button Grid.Column="2"
-                                                    Style="{StaticResource LedgerButtonStyle}"
-                                                    MinHeight="28"
-                                                    Padding="10,2"
-                                                    Tag="{x:Bind Id}"
-                                                    Click="OnSwitchVaultClick">
-                                                <TextBlock Text="Switch" FontSize="12" />
-                                            </Button>
-                                        </Grid>
-                                    </DataTemplate>
-                                </ItemsRepeater.ItemTemplate>
-                            </ItemsRepeater>
-                        </StackPanel>
-                    </Border>
+                        <ToggleSwitch x:Name="PrivacyDefaultToggle"
+                                      VerticalAlignment="Bottom"
+                                      IsOn="{x:Bind ViewModel.DefaultPrivacyMask, Mode=TwoWay}"
+                                      Toggled="OnPrivacyToggled" />
+                    </layout:ResponsiveFormGrid>
                 </StackPanel>
-            </layout:AsymmetricSplitView.PrimaryContent>
+            </Border>
 
-            <layout:AsymmetricSplitView.SecondaryContent>
-                <StackPanel Spacing="16">
-                    <!-- Security & Encrypted Backup -->
-                    <Border Style="{StaticResource ObsidianCardStyle}">
-                        <StackPanel Spacing="12">
-                            <TextBlock x:Name="BackupHeading" Style="{StaticResource SectionTitleTextStyle}" />
-                            <TextBlock x:Name="BackupDescription"
-                                       FontSize="12"
-                                       TextWrapping="Wrap"
-                                       Foreground="{ThemeResource Brush.Text.Secondary}" />
-
+            <!-- Section 2: Multi-Vault Management -->
+            <Border x:Name="VaultsSectionPanel" Style="{StaticResource ObsidianCardStyle}" Visibility="Collapsed">
+                <StackPanel Spacing="12">
+                    <shared:ActionListItemCard WrapWidth="480">
+                        <shared:ActionListItemCard.MainContent>
+                            <TextBlock x:Name="VaultsHeading" Style="{StaticResource SectionTitleTextStyle}" VerticalAlignment="Center" />
+                        </shared:ActionListItemCard.MainContent>
+                        <shared:ActionListItemCard.TrailingContent>
                             <layout:ResponsiveWrapPanel HorizontalSpacing="8" VerticalSpacing="8">
-                                <Button Style="{StaticResource LedgerPrimaryButtonStyle}" Click="OnCreateBackupClick">
+                                <Button Style="{StaticResource LedgerButtonStyle}" Click="OnOpenDataFolderClick">
                                     <StackPanel Orientation="Horizontal" Spacing="6">
-                                        <FontIcon Glyph="&#xE74E;" FontSize="12" />
-                                        <TextBlock x:Name="CreateBackupText" />
+                                        <FontIcon Glyph="&#xE8B7;" FontSize="12" />
+                                        <TextBlock x:Name="OpenFolderText" FontSize="12" />
                                     </StackPanel>
                                 </Button>
-                                <Button Style="{StaticResource LedgerButtonStyle}" Click="OnRestoreBackupClick">
+                                <Button Style="{StaticResource LedgerPrimaryButtonStyle}" Click="OnCreateVaultClick">
                                     <StackPanel Orientation="Horizontal" Spacing="6">
-                                        <FontIcon Glyph="&#xE777;" FontSize="12" />
-                                        <TextBlock x:Name="RestoreBackupText" />
-                                    </StackPanel>
-                                </Button>
-                                <Button Style="{StaticResource LedgerButtonStyle}" Click="OnExportCsvClick">
-                                    <StackPanel Orientation="Horizontal" Spacing="6">
-                                        <FontIcon Glyph="&#xEDE1;" FontSize="12" />
-                                        <TextBlock x:Name="ExportCsvText" />
-                                    </StackPanel>
-                                </Button>
-                                <Button Style="{StaticResource LedgerButtonStyle}" Click="OnRotateRecoveryClick">
-                                    <StackPanel Orientation="Horizontal" Spacing="6">
-                                        <FontIcon Glyph="&#xE8D7;" FontSize="12" />
-                                        <TextBlock x:Name="RotateRecoveryText" />
+                                        <FontIcon Glyph="&#xE710;" FontSize="12" />
+                                        <TextBlock x:Name="CreateVaultText" FontSize="12" />
                                     </StackPanel>
                                 </Button>
                             </layout:ResponsiveWrapPanel>
-                        </StackPanel>
-                    </Border>
+                        </shared:ActionListItemCard.TrailingContent>
+                    </shared:ActionListItemCard>
 
-                    <!-- Security Audit Log Preview -->
-                    <Border Style="{StaticResource ObsidianCardStyle}">
-                        <StackPanel Spacing="10">
-                            <TextBlock x:Name="AuditHeading" Style="{StaticResource SectionTitleTextStyle}" />
-                            <ListView ItemsSource="{x:Bind ViewModel.RecentAudits}"
-                                      MaxHeight="260"
-                                      SelectionMode="None">
-                                <ListView.ItemTemplate>
-                                    <DataTemplate x:DataType="ent:AuditLog">
-                                        <Grid Padding="4,4" ColumnSpacing="8">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="Auto" />
-                                                <ColumnDefinition Width="*" />
-                                            </Grid.ColumnDefinitions>
-                                            <TextBlock Grid.Column="0"
-                                                       Text="{x:Bind EventCode}"
-                                                       FontFamily="{StaticResource Font.Mono}"
-                                                       FontSize="11"
-                                                       Foreground="{ThemeResource Brush.Accent.Signature}" />
-                                            <TextBlock Grid.Column="1"
-                                                       Text="{x:Bind OccurredAt}"
-                                                       Style="{StaticResource TabularValueTextStyle}"
-                                                       FontSize="11"
-                                                       HorizontalAlignment="Right"
-                                                       Foreground="{ThemeResource Brush.Text.Secondary}" />
-                                        </Grid>
-                                    </DataTemplate>
-                                </ListView.ItemTemplate>
-                            </ListView>
-                        </StackPanel>
-                    </Border>
+                    <ItemsRepeater ItemsSource="{x:Bind ViewModel.Vaults}">
+                        <ItemsRepeater.Layout>
+                            <StackLayout Spacing="8" />
+                        </ItemsRepeater.Layout>
+                        <ItemsRepeater.ItemTemplate>
+                            <DataTemplate x:DataType="iface:VaultSummary">
+                                <shared:ActionListItemCard WrapWidth="420">
+                                    <shared:ActionListItemCard.MainContent>
+                                        <StackPanel Spacing="1">
+                                            <TextBlock Text="{x:Bind Name}" FontWeight="SemiBold" FontSize="13.5" />
+                                            <TextBlock Text="{x:Bind BaseCurrency}" FontSize="11.5" Foreground="{ThemeResource Brush.Text.Secondary}" />
+                                        </StackPanel>
+                                    </shared:ActionListItemCard.MainContent>
+                                    <shared:ActionListItemCard.TrailingContent>
+                                        <Button Style="{StaticResource LedgerButtonStyle}"
+                                                MinHeight="28"
+                                                Padding="12,4"
+                                                Tag="{x:Bind Id}"
+                                                Click="OnSwitchVaultClick">
+                                            <TextBlock Text="Chuyển két" FontSize="12" />
+                                        </Button>
+                                    </shared:ActionListItemCard.TrailingContent>
+                                </shared:ActionListItemCard>
+                            </DataTemplate>
+                        </ItemsRepeater.ItemTemplate>
+                    </ItemsRepeater>
                 </StackPanel>
-            </layout:AsymmetricSplitView.SecondaryContent>
-        </layout:AsymmetricSplitView>
+            </Border>
+
+            <!-- Section 3: Security, Backup & Audit Log -->
+            <StackPanel x:Name="BackupSectionPanel" Spacing="14" Visibility="Collapsed">
+                <Border Style="{StaticResource ObsidianCardStyle}">
+                    <StackPanel Spacing="12">
+                        <TextBlock x:Name="BackupHeading" Style="{StaticResource SectionTitleTextStyle}" />
+                        <TextBlock x:Name="BackupDescription"
+                                   FontSize="12.5"
+                                   TextWrapping="Wrap"
+                                   Foreground="{ThemeResource Brush.Text.Secondary}" />
+
+                        <layout:ResponsiveWrapPanel HorizontalSpacing="8" VerticalSpacing="8">
+                            <Button Style="{StaticResource LedgerPrimaryButtonStyle}" Click="OnCreateBackupClick">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <FontIcon Glyph="&#xE74E;" FontSize="12" />
+                                    <TextBlock x:Name="CreateBackupText" />
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource LedgerButtonStyle}" Click="OnRestoreBackupClick">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <FontIcon Glyph="&#xE777;" FontSize="12" />
+                                    <TextBlock x:Name="RestoreBackupText" />
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource LedgerButtonStyle}" Click="OnExportCsvClick">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <FontIcon Glyph="&#xEDE1;" FontSize="12" />
+                                    <TextBlock x:Name="ExportCsvText" />
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource LedgerButtonStyle}" Click="OnRotateRecoveryClick">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <FontIcon Glyph="&#xE8D7;" FontSize="12" />
+                                    <TextBlock x:Name="RotateRecoveryText" />
+                                </StackPanel>
+                            </Button>
+                        </layout:ResponsiveWrapPanel>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource ObsidianCardStyle}">
+                    <StackPanel Spacing="10">
+                        <TextBlock x:Name="AuditHeading" Style="{StaticResource SectionTitleTextStyle}" />
+                        <ListView ItemsSource="{x:Bind ViewModel.RecentAudits}"
+                                  MaxHeight="280"
+                                  SelectionMode="None">
+                            <ListView.ItemTemplate>
+                                <DataTemplate x:DataType="ent:AuditLog">
+                                    <Grid Padding="4,4" ColumnSpacing="8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0"
+                                                   Text="{x:Bind EventCode}"
+                                                   FontFamily="{StaticResource Font.Mono}"
+                                                   FontSize="11"
+                                                   Foreground="{ThemeResource Brush.Accent.Signature}" />
+                                        <TextBlock Grid.Column="1"
+                                                   Text="{x:Bind OccurredAt}"
+                                                   Style="{StaticResource TabularValueTextStyle}"
+                                                   FontSize="11"
+                                                   HorizontalAlignment="Right"
+                                                   Foreground="{ThemeResource Brush.Text.Secondary}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListView.ItemTemplate>
+                        </ListView>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+
+            <!-- Section 4: Logs & Diagnostics (Embedded) -->
+            <Frame x:Name="LogsFrame" Visibility="Collapsed" MinHeight="420" />
+
+            <!-- Section 5: About & Updates (Embedded) -->
+            <Frame x:Name="AboutFrame" Visibility="Collapsed" MinHeight="380" />
+        </StackPanel>
     </layout:AdaptivePageShell>
 </Page>

@@ -67,33 +67,46 @@
                     <Border Style="{StaticResource ObsidianCardStyle}">
                         <StackPanel Spacing="12">
                             <TextBlock x:Name="Step1Heading" Style="{StaticResource SectionTitleTextStyle}" />
-                            <TextBox x:Name="FilePathBox"
-                                     Style="{StaticResource LedgerTextBoxStyle}"
-                                     Text="{x:Bind ViewModel.FilePath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-
-                            <layout:ResponsiveWrapPanel HorizontalSpacing="10" VerticalSpacing="10">
-                                <TextBox x:Name="DelimiterBox" Width="80" Style="{StaticResource LedgerTextBoxStyle}"
-                                         Text="{x:Bind ViewModel.Delimiter, Mode=TwoWay}" />
-                                <NumberBox x:Name="DateColBox" Width="110" Style="{StaticResource LedgerNumberBoxStyle}" Minimum="0" Maximum="20"
-                                           Value="{x:Bind ViewModel.DateColumnIndex, Mode=TwoWay}" />
-                                <NumberBox x:Name="DescColBox" Width="120" Style="{StaticResource LedgerNumberBoxStyle}" Minimum="0" Maximum="20"
-                                           Value="{x:Bind ViewModel.DescriptionColumnIndex, Mode=TwoWay}" />
-                                <NumberBox x:Name="AmtColBox" Width="120" Style="{StaticResource LedgerNumberBoxStyle}" Minimum="0" Maximum="20"
-                                           Value="{x:Bind ViewModel.AmountColumnIndex, Mode=TwoWay}" />
-                                <NumberBox x:Name="SkipRowsBox" Width="110" Style="{StaticResource LedgerNumberBoxStyle}" Minimum="0" Maximum="10"
-                                           Value="{x:Bind ViewModel.SkipHeaderRows, Mode=TwoWay}" />
-                            </layout:ResponsiveWrapPanel>
-
-                            <Grid ColumnSpacing="12">
+                            <Grid ColumnSpacing="8">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <ComboBox x:Name="TargetAccountCombo" Grid.Column="0" Style="{StaticResource LedgerComboBoxStyle}"
-                                          HorizontalAlignment="Stretch" ItemsSource="{x:Bind ViewModel.Accounts}" DisplayMemberPath="Account.Name" />
-                                <ComboBox x:Name="OffsetAccountCombo" Grid.Column="1" Style="{StaticResource LedgerComboBoxStyle}"
-                                          HorizontalAlignment="Stretch" ItemsSource="{x:Bind ViewModel.Accounts}" DisplayMemberPath="Account.Name" />
+                                <TextBox x:Name="FilePathBox"
+                                         Grid.Column="0"
+                                         Style="{StaticResource LedgerTextBoxStyle}"
+                                         Text="{x:Bind ViewModel.FilePath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                <Button Grid.Column="1"
+                                        Style="{StaticResource LedgerButtonStyle}"
+                                        VerticalAlignment="Bottom"
+                                        MinHeight="34"
+                                        Click="OnBrowseCsvClick">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <FontIcon Glyph="&#xE8B7;" FontSize="13" />
+                                        <TextBlock x:Name="BrowseCsvText" Text="Chọn file" />
+                                    </StackPanel>
+                                </Button>
                             </Grid>
+
+                            <layout:ResponsiveFormGrid Columns="3" CollapseWidth="460" ColumnSpacing="10" RowSpacing="10">
+                                <TextBox x:Name="DelimiterBox" Style="{StaticResource LedgerTextBoxStyle}"
+                                         Text="{x:Bind ViewModel.Delimiter, Mode=TwoWay}" />
+                                <NumberBox x:Name="DateColBox" Style="{StaticResource LedgerNumberBoxStyle}" Minimum="0" Maximum="20"
+                                           Value="{x:Bind ViewModel.DateColumnIndex, Mode=TwoWay}" />
+                                <NumberBox x:Name="DescColBox" Style="{StaticResource LedgerNumberBoxStyle}" Minimum="0" Maximum="20"
+                                           Value="{x:Bind ViewModel.DescriptionColumnIndex, Mode=TwoWay}" />
+                                <NumberBox x:Name="AmtColBox" Style="{StaticResource LedgerNumberBoxStyle}" Minimum="0" Maximum="20"
+                                           Value="{x:Bind ViewModel.AmountColumnIndex, Mode=TwoWay}" />
+                                <NumberBox x:Name="SkipRowsBox" Style="{StaticResource LedgerNumberBoxStyle}" Minimum="0" Maximum="10"
+                                           Value="{x:Bind ViewModel.SkipHeaderRows, Mode=TwoWay}" />
+                            </layout:ResponsiveFormGrid>
+
+                            <layout:ResponsiveFormGrid Columns="2" CollapseWidth="460" ColumnSpacing="12" RowSpacing="10">
+                                <ComboBox x:Name="TargetAccountCombo" Style="{StaticResource LedgerComboBoxStyle}"
+                                          HorizontalAlignment="Stretch" ItemsSource="{x:Bind ViewModel.Accounts}" DisplayMemberPath="Account.Name" />
+                                <ComboBox x:Name="OffsetAccountCombo" Style="{StaticResource LedgerComboBoxStyle}"
+                                          HorizontalAlignment="Stretch" ItemsSource="{x:Bind ViewModel.Accounts}" DisplayMemberPath="Account.Name" />
+                            </layout:ResponsiveFormGrid>
                         </StackPanel>
                     </Border>
 
@@ -158,8 +171,8 @@
                                             <TextBlock Text="{x:Bind Name}" FontWeight="SemiBold" FontSize="12.5" />
                                             <TextBlock Text="{x:Bind MatchPattern}" FontFamily="{StaticResource Font.Mono}" FontSize="11" Foreground="{ThemeResource Brush.Text.Secondary}" />
                                         </StackPanel>
-                                        <Button Grid.Column="1" Style="{StaticResource LedgerButtonStyle}" MinHeight="26" Padding="6,2" Tag="{x:Bind Id}" Click="OnDeleteRuleClick">
-                                            <FontIcon Glyph="&#xE74D;" FontSize="11" />
+                                        <Button Grid.Column="1" Style="{StaticResource LedgerDangerButtonStyle}" MinHeight="30" Height="30" MinWidth="32" Padding="0" Tag="{x:Bind Id}" Click="OnDeleteRuleClick" ToolTipService.ToolTip="Xóa quy tắc">
+                                            <FontIcon Glyph="&#xE74D;" FontSize="12" />
                                         </Button>
                                     </Grid>
                                 </DataTemplate>

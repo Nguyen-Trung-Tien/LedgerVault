@@ -26,7 +26,13 @@ public sealed partial class DashboardPage : Page, IPageShortcutTarget
     }
 
     public void OnRefreshShortcut() => _ = ViewModel.InitializeAsync();
-    public void OnQuickNewShortcut() => MainWindow.CurrentInstance?.NavigateToTag("transactions");
+    public async void OnQuickNewShortcut()
+    {
+        if (MainWindow.CurrentInstance is not null)
+        {
+            await MainWindow.CurrentInstance.ShowQuickTransactionDialogAsync();
+        }
+    }
 
     private void OnLanguageChanged(object? sender, string _)
     {
@@ -88,9 +94,12 @@ public sealed partial class DashboardPage : Page, IPageShortcutTarget
         ViewModel.CurrentLanguage = next;
     }
 
-    private void OnQuickTransactionClick(object sender, RoutedEventArgs e)
+    private async void OnQuickTransactionClick(object sender, RoutedEventArgs e)
     {
-        MainWindow.CurrentInstance?.NavigateToTag("transactions");
+        if (MainWindow.CurrentInstance is not null)
+        {
+            await MainWindow.CurrentInstance.ShowQuickTransactionDialogAsync();
+        }
     }
 
     private void OnActionRailItemClick(object sender, RoutedEventArgs e)

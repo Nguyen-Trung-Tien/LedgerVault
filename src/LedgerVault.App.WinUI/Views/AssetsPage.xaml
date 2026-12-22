@@ -57,26 +57,27 @@
                                     </ItemsRepeater.Layout>
                                     <ItemsRepeater.ItemTemplate>
                                         <DataTemplate x:DataType="vm:AssetHoldingDisplayItem">
-                                            <Grid Padding="12,10" Background="{ThemeResource Brush.Surface.L1}" CornerRadius="{StaticResource Radius.SM}" ColumnSpacing="10">
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="Auto" />
-                                                    <ColumnDefinition Width="Auto" />
-                                                </Grid.ColumnDefinitions>
-                                                <StackPanel Grid.Column="0" Spacing="2">
-                                                    <TextBlock Text="{x:Bind AccountName}" FontWeight="SemiBold" FontSize="13.5" />
-                                                    <TextBlock FontSize="11.5" Foreground="{ThemeResource Brush.Text.Secondary}">
-                                                        <Run Text="{x:Bind SubTypeLabel}" /><Run Text=" · Book: " /><Run Text="{x:Bind BookValueText}" />
-                                                    </TextBlock>
-                                                </StackPanel>
-                                                <StackPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                                    <TextBlock Text="{x:Bind ValuationText}" Style="{StaticResource TabularValueTextStyle}" FontWeight="SemiBold" HorizontalAlignment="Right" />
-                                                    <TextBlock Text="{x:Bind PnlText}" Style="{StaticResource TabularValueTextStyle}" FontSize="11" Foreground="{ThemeResource Brush.Status.Income}" HorizontalAlignment="Right" />
-                                                </StackPanel>
-                                                <Button Grid.Column="2" Style="{StaticResource LedgerButtonStyle}" MinHeight="28" Padding="8,2" VerticalAlignment="Center" Tag="{x:Bind}" Click="OnUpdateValuationClick">
-                                                    <TextBlock Text="Mark Price" FontSize="11.5" />
-                                                </Button>
-                                            </Grid>
+                                            <shared:ActionListItemCard WrapWidth="480">
+                                                <shared:ActionListItemCard.MainContent>
+                                                    <StackPanel Spacing="2">
+                                                        <TextBlock Text="{x:Bind AccountName}" FontWeight="SemiBold" FontSize="13.5" TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock FontSize="11.5" Foreground="{ThemeResource Brush.Text.Secondary}" TextTrimming="CharacterEllipsis">
+                                                            <Run Text="{x:Bind SubTypeLabel}" /><Run Text=" · " /><Run Text="{x:Bind BookValueText}" />
+                                                        </TextBlock>
+                                                    </StackPanel>
+                                                </shared:ActionListItemCard.MainContent>
+                                                <shared:ActionListItemCard.TrailingContent>
+                                                    <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                                        <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center">
+                                                            <TextBlock Text="{x:Bind ValuationText}" Style="{StaticResource TabularValueTextStyle}" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                                                            <TextBlock Text="{x:Bind PnlText}" Style="{StaticResource TabularValueTextStyle}" FontSize="11" Foreground="{ThemeResource Brush.Status.Income}" HorizontalAlignment="Right" />
+                                                        </StackPanel>
+                                                        <Button Style="{StaticResource LedgerButtonStyle}" MinHeight="30" Height="30" Padding="10,0" VerticalAlignment="Center" Tag="{x:Bind}" Click="OnUpdateValuationClick">
+                                                            <TextBlock Text="Cập nhật giá" FontSize="12" />
+                                                        </Button>
+                                                    </StackPanel>
+                                                </shared:ActionListItemCard.TrailingContent>
+                                            </shared:ActionListItemCard>
                                         </DataTemplate>
                                     </ItemsRepeater.ItemTemplate>
                                 </ItemsRepeater>

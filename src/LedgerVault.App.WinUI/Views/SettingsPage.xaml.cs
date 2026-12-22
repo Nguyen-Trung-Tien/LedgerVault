@@ -15,7 +15,11 @@ public sealed partial class SettingsPage : Page
     private readonly LocalizationService _loc;
     private readonly DialogService _dialogService;
     private readonly DirtyStateService _dirtyStateService;
+    private readonly ToastNotificationService _toast;
     private bool _isInitializing;
+    private string _activeSection = "general";
+    private bool _logsLoaded;
+    private bool _aboutLoaded;
 
     public SettingsPage()
     {
@@ -23,9 +27,11 @@ public sealed partial class SettingsPage : Page
         _loc = App.Services.GetRequiredService<LocalizationService>();
         _dialogService = App.Services.GetRequiredService<DialogService>();
         _dirtyStateService = App.Services.GetRequiredService<DirtyStateService>();
+        _toast = App.Services.GetRequiredService<ToastNotificationService>();
         InitializeComponent();
         ApplyLocalizedText();
 
+        ViewModel.PropertyChanged += OnViewModelPropertyChanged;
         _loc.LanguageChanged += OnLanguageChanged;
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
@@ -46,11 +52,67 @@ public sealed partial class SettingsPage : Page
         }
     }
 
+    private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(SettingsViewModel.HasStatusMessage) && ViewModel.HasStatusMessage && !string.IsNullOrWhiteSpace(ViewModel.StatusMessage))
+        {
+            _toast.ShowSuccess(ViewModel.StatusMessage);
+            ViewModel.HasStatusMessage = false;
+        }
+        else if (e.PropertyName == nameof(SettingsViewModel.HasError) && ViewModel.HasError && !string.IsNullOrWhiteSpace(ViewModel.ErrorMessage))
+        {
+            _toast.ShowError(_loc.GetString("Error.Internal.Unexpected", "Lỗi"), ViewModel.ErrorMessage);
+            ViewModel.HasError = false;
+        }
+    }
+
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
+        ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
         _loc.LanguageChanged -= OnLanguageChanged;
         _dirtyStateService.Clear(DirtyKey);
     }
+
+    protected override void OnNavigatedTo(NavigationEventArgs e)
+    {
+        base.OnNavigatedTo(e);
+        if (e.Parameter is string section && !string.IsNullOrWhiteSpace(section))
+        {
+            SelectSection(section);
+        }
+    }
+
+    public void SelectSection(string sectionKey)
+    {
+        _activeSection = sectionKey switch
+        {
+            "vaults" or "backup" or "logs" or "about" => sectionKey,
+            _ => "general"
+        };
+
+        GeneralSectionPanel.Visibility = _activeSection == "general" ? Visibility.Visible : Visibility.Collapsed;
+        VaultsSectionPanel.Visibility = _activeSection == "vaults" ? Visibility.Visible : Visibility.Collapsed;
+        BackupSectionPanel.Visibility = _activeSection == "backup" ? Visibility.Visible : Visibility.Collapsed;
+        LogsFrame.Visibility = _activeSection == "logs" ? Visibility.Visible : Visibility.Collapsed;
+        AboutFrame.Visibility = _activeSection == "about" ? Visibility.Visible : Visibility.Collapsed;
+        SaveSettingsButton.Visibility = _activeSection == "general" ? Visibility.Visible : Visibility.Collapsed;
+
+        if (_activeSection == "logs" && !_logsLoaded)
+        {
+            _logsLoaded = true;
+            LogsFrame.Navigate(typeof(LogsDiagnosticsPage));
+        }
+
+        if (_activeSection == "about" && !_aboutLoaded)
+        {
+            _aboutLoaded = true;
+            AboutFrame.Navigate(typeof(AboutPage));
+        }
+
+        SettingsSectionBar.SelectKey(_activeSection, raiseEvent: false);
+    }
+
+    private void OnSectionChanged(object? sender, string key) => SelectSection(key);
 
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
@@ -62,29 +124,36 @@ public sealed partial class SettingsPage : Page
 
     private void ApplyLocalizedText()
     {
-        PageShell.Title = _loc.GetString("Settings.Title", "Settings, Multi-Vault & Backup");
-        PageShell.Subtitle = _loc.GetString("Settings.Subtitle", "Preferences, security policies, vaults, encrypted .lvbackup snapshots & CSV exports.");
-        OpenLogsText.Text = _loc.GetString("Nav.Logs", "Logs");
-        OpenAboutText.Text = _loc.GetString("Nav.About", "About");
-        SaveSettingsText.Text = _loc.GetString("Common.Save", "Save");
+        PageShell.Title = _loc.GetString("Settings.Title", "Cài đặt hệ thống");
+        PageShell.Subtitle = _loc.GetString("Settings.Subtitle", "Tùy chọn chung, quản lý Đa két, sao lưu mã hóa, nhật ký chẩn đoán & cập nhật.");
+        SaveSettingsText.Text = _loc.GetString("Common.Save", "Lưu");
 
-        GeneralHeading.Text = _loc.GetString("Settings.General", "General Preferences");
-        LanguageCombo.Header = _loc.GetString("Settings.Language", "Language");
-        ThemeCombo.Header = _loc.GetString("Settings.Theme", "Theme");
-        AutoLockBox.Header = _loc.GetString("Settings.AutoLockMinutes", "Auto-Lock Timeout (min, 0=Off)");
-        PrivacyDefaultToggle.Header = _loc.GetString("Settings.DefaultPrivacyMask", "Privacy Mask on Startup");
+        SettingsSectionBar.SetOptions(
+        [
+            new("general", _loc.GetString("Settings.Tab.General", "Chung")),
+            new("vaults", _loc.GetString("Settings.Tab.Vaults", "Đa két")),
+            new("backup", _loc.GetString("Settings.Tab.Backup", "Sao lưu & Bảo mật")),
+            new("logs", _loc.GetString("Nav.Logs", "Nhật ký & Chẩn đoán")),
+            new("about", _loc.GetString("Nav.About", "Giới thiệu & Cập nhật"))
+        ], _activeSection);
 
-        VaultsHeading.Text = _loc.GetString("Settings.MultiVault", "Vaults");
-        OpenFolderText.Text = _loc.GetString("ErrorFallback.OpenDataFolder", "Open Folder");
-        CreateVaultText.Text = _loc.GetString("Settings.CreateVault", "New Vault");
+        GeneralHeading.Text = _loc.GetString("Settings.General", "Tùy chọn chung");
+        LanguageCombo.Header = _loc.GetString("Settings.Language", "Ngôn ngữ");
+        ThemeCombo.Header = _loc.GetString("Settings.Theme", "Giao diện");
+        AutoLockBox.Header = _loc.GetString("Settings.AutoLockMinutes", "Tự khóa sau (phút, 0 = tắt)");
+        PrivacyDefaultToggle.Header = _loc.GetString("Settings.DefaultPrivacyMask", "Ẩn số tiền khi mở app");
 
-        BackupHeading.Text = _loc.GetString("Settings.BackupExport", "Security, Backup & Export");
-        BackupDescription.Text = _loc.GetString("Settings.BackupDesc", "Create AES-256-GCM password-protected .lvbackup files independent of Windows DPAPI, or export ledger entries to Excel-ready CSV.");
-        CreateBackupText.Text = _loc.GetString("Settings.CreateBackupBtn", "Create .lvbackup");
-        RestoreBackupText.Text = _loc.GetString("Settings.RestoreBackupBtn", "Restore .lvbackup");
-        ExportCsvText.Text = _loc.GetString("Settings.ExportCsvBtn", "Export CSV");
-        RotateRecoveryText.Text = _loc.GetString("Settings.RotateRecoveryBtn", "Rotate Recovery Key");
-        AuditHeading.Text = _loc.GetString("Settings.AuditLogs", "Security Audit Log (Append-Only)");
+        VaultsHeading.Text = _loc.GetString("Settings.MultiVault", "Danh sách Két (Vaults)");
+        OpenFolderText.Text = _loc.GetString("ErrorFallback.OpenDataFolder", "Mở thư mục");
+        CreateVaultText.Text = _loc.GetString("Settings.CreateVault", "Tạo két mới");
+
+        BackupHeading.Text = _loc.GetString("Settings.BackupExport", "Bảo mật, Sao lưu & Xuất dữ liệu");
+        BackupDescription.Text = _loc.GetString("Settings.BackupDesc", "Tạo bản sao lưu .lvbackup mã hóa AES-256-GCM độc lập với Windows DPAPI, hoặc xuất sổ cái ra CSV.");
+        CreateBackupText.Text = _loc.GetString("Settings.CreateBackupBtn", "Tạo .lvbackup");
+        RestoreBackupText.Text = _loc.GetString("Settings.RestoreBackupBtn", "Khôi phục .lvbackup");
+        ExportCsvText.Text = _loc.GetString("Settings.ExportCsvBtn", "Xuất CSV");
+        RotateRecoveryText.Text = _loc.GetString("Settings.RotateRecoveryBtn", "Đổi Recovery Key");
+        AuditHeading.Text = _loc.GetString("Settings.AuditLogs", "Nhật ký kiểm toán bảo mật (Append-Only)");
     }
 
     private static void SelectComboByTag(ComboBox combo, string tag)

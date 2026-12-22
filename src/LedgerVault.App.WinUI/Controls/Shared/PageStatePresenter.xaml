@@ -19,7 +19,7 @@
                  IsOpen="False" />
 
         <Grid Grid.Row="1">
-            <!-- State 1: Loading Skeleton -->
+            <!-- State 1: Initial Loading Skeleton (shown ONLY before first data load) -->
             <StackPanel x:Name="LoadingView" Spacing="10" Visibility="Collapsed">
                 <ui:SkeletonBlock Height="52" />
                 <ui:SkeletonBlock Height="44" />
@@ -30,15 +30,28 @@
             <!-- State 2: Empty State -->
             <shared:EmptyState x:Name="EmptyView"
                                Visibility="Collapsed"
+                               Opacity="0"
                                ActionClick="OnEmptyActionClick" />
 
             <!-- State 3: Error State -->
             <shared:ErrorState x:Name="ErrorView"
                                Visibility="Collapsed"
+                               Opacity="0"
                                RetryClick="OnRetryClick" />
 
-            <!-- State 5: Populated Content -->
-            <ContentPresenter x:Name="PopulatedPresenter" Visibility="Collapsed" />
+            <!-- State 5: Populated Content (kept visible during subsequent refreshes — zero flicker!) -->
+            <ContentPresenter x:Name="PopulatedPresenter" Visibility="Collapsed" Opacity="0" />
+
+            <!-- Non-destructive subtle top progress indicator during background refresh -->
+            <ProgressBar x:Name="RefreshProgressBar"
+                         IsIndeterminate="True"
+                         VerticalAlignment="Top"
+                         HorizontalAlignment="Stretch"
+                         Height="2"
+                         Margin="0,-6,0,0"
+                         Visibility="Collapsed"
+                         Canvas.ZIndex="10"
+                         Foreground="{ThemeResource Brush.Accent.Signature}" />
         </Grid>
     </Grid>
 </UserControl>

@@ -47,4 +47,10 @@ public interface IAccountService
         bool isArchived,
         int expectedVersion,
         CancellationToken ct = default);
+
+    Task<Result<Unit>> DeleteAccountAsync(
+        string vaultId,
+        string accountId,
+        int expectedVersion,
+        CancellationToken ct = default);
 }

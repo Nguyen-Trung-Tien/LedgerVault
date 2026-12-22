@@ -18,6 +18,7 @@ public sealed partial class AccountsPage : Page
     public AccountsViewModel ViewModel { get; }
     private readonly LocalizationService _loc;
     private readonly DialogService _dialogService;
+    private readonly ToastNotificationService _toast;
     private readonly ICorrelationContext _correlationContext;
 
     public AccountsPage()
@@ -25,6 +26,7 @@ public sealed partial class AccountsPage : Page
         ViewModel = App.Services.GetRequiredService<AccountsViewModel>();
         _loc = App.Services.GetRequiredService<LocalizationService>();
         _dialogService = App.Services.GetRequiredService<DialogService>();
+        _toast = App.Services.GetRequiredService<ToastNotificationService>();
         _correlationContext = App.Services.GetRequiredService<ICorrelationContext>();
         InitializeComponent();
 
@@ -32,6 +34,7 @@ public sealed partial class AccountsPage : Page
         Unloaded += OnUnloaded;
         _loc.LanguageChanged += OnLanguageChanged;
         ViewModel.ErrorOccurred += OnViewModelErrorOccurred;
+        ViewModel.PropertyChanged += OnViewModelPropertyChanged;
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
@@ -46,6 +49,20 @@ public sealed partial class AccountsPage : Page
         Unloaded -= OnUnloaded;
         _loc.LanguageChanged -= OnLanguageChanged;
         ViewModel.ErrorOccurred -= OnViewModelErrorOccurred;
+        ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(AccountsViewModel.HasStatusNotice) && ViewModel.HasStatusNotice && !string.IsNullOrWhiteSpace(ViewModel.StatusNoticeText))
+        {
+            _toast.ShowSuccess(ViewModel.StatusNoticeText);
+            ViewModel.HasStatusNotice = false;
+        }
+        else if (e.PropertyName == nameof(AccountsViewModel.HasError) && ViewModel.HasError && !string.IsNullOrWhiteSpace(ViewModel.ErrorMessage))
+        {
+            _toast.ShowError(ViewModel.ErrorCode, ViewModel.ErrorMessage);
+        }
     }
 
     protected override void OnNavigatedFrom(NavigationEventArgs e)
@@ -71,9 +88,9 @@ public sealed partial class AccountsPage : Page
         PageShell.Subtitle = _loc.GetString("Accounts.Subtitle", "Manage cash, bank accounts, savings, cards, and opening balances.");
         AddAccountText.Text = _loc.GetString("Accounts.AddButton", "Add Wallet");
         RefreshText.Text = _loc.GetString("Accounts.Refresh", "Refresh");
-        TotalAssetsLabel.Text = _loc.GetString("Accounts.TotalAssets", "TOTAL ASSETS (VND)");
-        TotalLiabilitiesLabel.Text = _loc.GetString("Accounts.TotalLiabilities", "TOTAL LIABILITIES (VND)");
-        CountLabel.Text = _loc.GetString("Accounts.CountLabel", "ACCOUNTS LOADED");
+        TotalAssetsCard.Label = _loc.GetString("Accounts.TotalAssets", "TỔNG TÀI SẢN");
+        TotalLiabilitiesCard.Label = _loc.GetString("Accounts.TotalLiabilities", "TỔNG NỢ PHẢI TRẢ");
+        CountCard.Label = _loc.GetString("Accounts.CountLabel", "SỐ TÀI KHOẢN");
         ShowArchivedToggle.OffContent = _loc.GetString("Accounts.ActiveOnly", "Active only");
         ShowArchivedToggle.OnContent = _loc.GetString("Accounts.ShowArchived", "Show archived");
         EmptyStateView.Title = _loc.GetString("Accounts.EmptyTitle", "No accounts or wallets yet");
@@ -396,6 +413,31 @@ public sealed partial class AccountsPage : Page
         }
 
         await ViewModel.ToggleArchiveAsync(item);
+    }
+
+    private async void OnDeleteAccountClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: AccountListItem item })
+        {
+            return;
+        }
+
+        var confirmed = await _dialogService.ConfirmAsync(
+            XamlRoot,
+            _loc.GetString("Accounts.DeleteConfirmTitle", "Xóa vĩnh viễn tài khoản?"),
+            string.Format(
+                CultureInfo.CurrentCulture,
+                _loc.GetString("Accounts.DeleteConfirmMessage", "Xóa tài khoản \"{0}\"? Chỉ xóa được tài khoản chưa có giao dịch phát sinh (nếu đã có, hãy dùng Lưu trữ)."),
+                item.Name),
+            DialogVariant.Danger,
+            _loc.GetString("Common.Delete", "Xóa"));
+
+        if (!confirmed)
+        {
+            return;
+        }
+
+        await ViewModel.DeleteAccountAsync(item);
     }
 
     private static void ApplyStyleIfExists(FrameworkElement element, string styleKey)

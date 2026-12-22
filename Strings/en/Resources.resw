@@ -229,4 +229,74 @@
   <data name="Accounts.UpdatedSuccess" xml:space="preserve"><value>Account "{0}" updated.</value></data>
   <data name="Accounts.ArchivedSuccess" xml:space="preserve"><value>Account "{0}" archived.</value></data>
   <data name="Accounts.RestoredSuccess" xml:space="preserve"><value>Account "{0}" restored.</value></data>
+  <data name="Nav.Group.Daily" xml:space="preserve"><value>Daily</value></data>
+  <data name="Nav.Group.Planning" xml:space="preserve"><value>Planning</value></data>
+  <data name="Nav.Group.Wealth" xml:space="preserve"><value>Wealth &amp; Debt</value></data>
+  <data name="Nav.Group.Tools" xml:space="preserve"><value>Tools</value></data>
+  <data name="Nav.Categories" xml:space="preserve"><value>Categories</value></data>
+  <data name="Common.All" xml:space="preserve"><value>All</value></data>
+  <data name="Common.Add" xml:space="preserve"><value>Add</value></data>
+  <data name="QuickTx.Title" xml:space="preserve"><value>New Transaction</value></data>
+  <data name="QuickTx.ShortAdd" xml:space="preserve"><value>Add</value></data>
+  <data name="QuickTx.Expense" xml:space="preserve"><value>Expense</value></data>
+  <data name="QuickTx.Income" xml:space="preserve"><value>Income</value></data>
+  <data name="QuickTx.Transfer" xml:space="preserve"><value>Transfer</value></data>
+  <data name="QuickTx.Date" xml:space="preserve"><value>Entry Date</value></data>
+  <data name="QuickTx.Category" xml:space="preserve"><value>Category</value></data>
+  <data name="QuickTx.NewCategoryPlaceholder" xml:space="preserve"><value>New category name...</value></data>
+  <data name="QuickTx.DescriptionPlaceholder" xml:space="preserve"><value>e.g. Lunch, Monthly salary...</value></data>
+  <data name="QuickTx.Notes" xml:space="preserve"><value>Notes (optional)</value></data>
+  <data name="QuickTx.SaveAndAddAnother" xml:space="preserve"><value>Save &amp; add another</value></data>
+  <data name="QuickTx.PayAccount" xml:space="preserve"><value>Pay from Account</value></data>
+  <data name="QuickTx.ReceiveAccount" xml:space="preserve"><value>Receive into Account</value></data>
+  <data name="QuickTx.NoAccountError" xml:space="preserve"><value>Please create at least one account/wallet first.</value></data>
+  <data name="Transactions.Filter.Standard" xml:space="preserve"><value>Income / Expense</value></data>
+  <data name="Transactions.TotalRuleLabel" xml:space="preserve"><value>TOTAL (DR = CR)</value></data>
+  <data name="Categories.Title" xml:space="preserve"><value>Categories</value></data>
+  <data name="Categories.Subtitle" xml:space="preserve"><value>Organize Income &amp; Expense categories for accurate budgets and reports.</value></data>
+  <data name="Categories.SearchPlaceholder" xml:space="preserve"><value>Search categories...</value></data>
+  <data name="Categories.AddButton" xml:space="preserve"><value>Add Category</value></data>
+  <data name="Categories.EditButton" xml:space="preserve"><value>Edit Category</value></data>
+  <data name="Categories.NameField" xml:space="preserve"><value>Category Name</value></data>
+  <data name="Categories.KindField" xml:space="preserve"><value>Category Type</value></data>
+  <data name="Categories.IconField" xml:space="preserve"><value>Icon</value></data>
+  <data name="Categories.Essential" xml:space="preserve"><value>Essential</value></data>
+  <data name="Categories.ExpenseCount" xml:space="preserve"><value>EXPENSE CATEGORIES</value></data>
+  <data name="Categories.IncomeCount" xml:space="preserve"><value>INCOME CATEGORIES</value></data>
+  <data name="Categories.DeleteTitle" xml:space="preserve"><value>Delete Category?</value></data>
+  <data name="Categories.DeleteMessage" xml:space="preserve"><value>Delete category "{0}"? Categories in use by entries or budgets are protected.</value></data>
+  <data name="Categories.CreatedSuccess" xml:space="preserve"><value>Category created.</value></data>
+  <data name="Categories.UpdatedSuccess" xml:space="preserve"><value>Category updated.</value></data>
+  <data name="Categories.DeletedSuccess" xml:space="preserve"><value>Category deleted.</value></data>
+  <data name="Categories.Error.InUse" xml:space="preserve"><value>Cannot delete a category that is referenced by transactions or budgets.</value></data>
+  <data name="Import.BrowseFile" xml:space="preserve"><value>Browse</value></data>
+  <data name="Settings.Tab.General" xml:space="preserve"><value>General</value></data>
+  <data name="Settings.Tab.Vaults" xml:space="preserve"><value>Vaults</value></data>
+  <data name="Settings.Tab.Backup" xml:space="preserve"><value>Backup &amp; Security</value></data>
+  <data name="Common.Delete" xml:space="preserve"><value>Delete</value></data>
+  <data name="Accounts.DeleteConfirmTitle" xml:space="preserve"><value>Permanently delete account?</value></data>
+  <data name="Accounts.DeleteConfirmMessage" xml:space="preserve"><value>Delete account "{0}"? Only unused accounts with zero transactions can be deleted (archive otherwise).</value></data>
+  <data name="Accounts.DeletedSuccess" xml:space="preserve"><value>Account "{0}" deleted.</value></data>
+  <data name="Accounts.Error.InUse" xml:space="preserve"><value>This account has ledger transactions and cannot be permanently deleted. Use Archive to keep history intact.</value></data>
+  <data name="Pagination.PerPage" xml:space="preserve"><value>Per page:</value></data>
+  <data name="Pagination.First" xml:space="preserve"><value>First page</value></data>
+  <data name="Pagination.Prev" xml:space="preserve"><value>Previous page</value></data>
+  <data name="Pagination.Next" xml:space="preserve"><value>Next page</value></data>
+  <data name="Pagination.Last" xml:space="preserve"><value>Last page</value></data>
+  <data name="Recurring.Freq.Weekly" xml:space="preserve"><value>Weekly</value></data>
+  <data name="Recurring.Freq.Monthly" xml:space="preserve"><value>Monthly</value></data>
+  <data name="Recurring.Freq.Quarterly" xml:space="preserve"><value>Quarterly</value></data>
+  <data name="Recurring.Freq.Yearly" xml:space="preserve"><value>Yearly</value></data>
+  <data name="Recurring.Bucket.Overdue" xml:space="preserve"><value>Overdue</value></data>
+  <data name="Recurring.Bucket.DueSoon" xml:space="preserve"><value>Due soon</value></data>
+  <data name="Recurring.Bucket.Paused" xml:space="preserve"><value>Paused</value></data>
+  <data name="Recurring.Bucket.Active" xml:space="preserve"><value>Active</value></data>
+  <data name="Recurring.Saved" xml:space="preserve"><value>Recurring rule saved.</value></data>
+  <data name="Recurring.Posted" xml:space="preserve"><value>Recurring transaction posted to ledger.</value></data>
+  <data name="Recurring.Skipped" xml:space="preserve"><value>Skipped current occurrence and moved to next.</value></data>
+  <data name="Recurring.Deleted" xml:space="preserve"><value>Recurring rule deleted.</value></data>
+  <data name="Recurring.DeleteTitle" xml:space="preserve"><value>Delete recurring rule?</value></data>
+  <data name="Recurring.DeleteMessage" xml:space="preserve"><value>Delete this recurring rule? Previously posted transactions remain intact.</value></data>
+  <data name="Recurring.NeedAccountTitle" xml:space="preserve"><value>No accounts yet</value></data>
+  <data name="Recurring.NeedAccountMessage" xml:space="preserve"><value>Please create at least one account in Accounts &amp; Wallets before adding a recurring rule.</value></data>
 </root>

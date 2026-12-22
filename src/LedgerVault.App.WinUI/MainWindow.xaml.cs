@@ -25,8 +25,8 @@ public interface IPageShortcutTarget
 
 public sealed partial class MainWindow : Window
 {
-    private const int MinLogicalWidth = 760;
-    private const int MinLogicalHeight = 600;
+    private const int MinLogicalWidth = 640;
+    private const int MinLogicalHeight = 560;
     private readonly AppWindow _appWindow;
     private readonly UISettings _uiSettings = new();
     private readonly ISettingsService _settingsService;
@@ -36,6 +36,7 @@ public sealed partial class MainWindow : Window
     private readonly IVaultService _vaultService;
     private readonly IAppLockService _appLockService;
     private readonly WindowBreakpointService _breakpointService;
+    private readonly ToastNotificationService _toastService;
     private readonly DirtyStateService _dirtyStateService;
     private readonly InactivityLockService _inactivityLockService;
     private string _currentTag = "dashboard";
@@ -49,7 +50,8 @@ public sealed partial class MainWindow : Window
         ("accounts", "Nav.Accounts", "Accounts & Wallets", "\uE8C7"),
         ("budgets", "Nav.Budgets", "Envelope Budgets", "\uE9D2"),
         ("forecast", "Nav.Forecast", "Forecast & What-If", "\uE9D9"),
-        ("debts", "Nav.Debts", "Cards & Debts", "\uE8C7"),
+        ("categories", "Nav.Categories", "Danh mục", "\uE8EC"),
+        ("debts", "Nav.Debts", "Thẻ & Nợ", "\uE8C7"),
         ("recurring", "Nav.Recurring", "Recurring & Subscriptions", "\uE823"),
         ("assets", "Nav.Assets", "Assets & Net Worth", "\uE825"),
         ("import", "Nav.Import", "Statement Import", "\uE8B5"),
@@ -74,6 +76,8 @@ public sealed partial class MainWindow : Window
         _vaultService = App.Services.GetRequiredService<IVaultService>();
         _appLockService = App.Services.GetRequiredService<IAppLockService>();
         _breakpointService = App.Services.GetRequiredService<WindowBreakpointService>();
+        _toastService = App.Services.GetRequiredService<ToastNotificationService>();
+        ToastHost.AttachService(_toastService);
         _dirtyStateService = App.Services.GetRequiredService<DirtyStateService>();
         _inactivityLockService = App.Services.GetRequiredService<InactivityLockService>();
 
@@ -173,6 +177,7 @@ public sealed partial class MainWindow : Window
     private void UpdateLockChrome(bool isLocked)
     {
         CommandPaletteTrigger.IsEnabled = !isLocked;
+        QuickAddTitleBarButton.IsEnabled = !isLocked;
         VaultBadgeButton.IsEnabled = !isLocked;
         PrivacyMaskButton.IsEnabled = !isLocked;
         NavView.IsPaneToggleButtonVisible = !isLocked;
@@ -225,6 +230,7 @@ public sealed partial class MainWindow : Window
     {
         var logicalW = e.NewSize.Width;
         _breakpointService.UpdateWidth(logicalW);
+        ToastHost.UpdateViewportWidth(logicalW);
         ApplyResponsiveChrome(logicalW);
     }
 
@@ -241,36 +247,44 @@ public sealed partial class MainWindow : Window
 
         switch (bp)
         {
-            case WindowBreakpoint.Narrow:
-                NavView.PaneDisplayMode = NavigationViewPaneDisplayMode.LeftCompact;
+            case WindowBreakpoint.UltraCompact:
+                NavView.PaneDisplayMode = NavigationViewPaneDisplayMode.LeftMinimal;
                 NavView.IsPaneOpen = false;
                 BrandTitleText.Visibility = Visibility.Collapsed;
-                CommandPaletteTrigger.MinWidth = 42;
+                ActiveVaultBadgeText.Visibility = Visibility.Collapsed;
+                CommandPaletteTrigger.MinWidth = 36;
                 CommandPaletteTriggerText.Visibility = Visibility.Collapsed;
+                QuickAddTitleBarText.Visibility = Visibility.Collapsed;
                 break;
 
             case WindowBreakpoint.Compact:
                 NavView.PaneDisplayMode = NavigationViewPaneDisplayMode.LeftCompact;
                 NavView.IsPaneOpen = false;
                 BrandTitleText.Visibility = Visibility.Visible;
-                CommandPaletteTrigger.MinWidth = 170;
+                ActiveVaultBadgeText.Visibility = Visibility.Visible;
+                CommandPaletteTrigger.MinWidth = 150;
                 CommandPaletteTriggerText.Visibility = Visibility.Visible;
+                QuickAddTitleBarText.Visibility = Visibility.Collapsed;
                 break;
 
             case WindowBreakpoint.Medium:
                 NavView.PaneDisplayMode = NavigationViewPaneDisplayMode.Left;
                 NavView.OpenPaneLength = 220;
                 BrandTitleText.Visibility = Visibility.Visible;
+                ActiveVaultBadgeText.Visibility = Visibility.Visible;
                 CommandPaletteTrigger.MinWidth = 220;
                 CommandPaletteTriggerText.Visibility = Visibility.Visible;
+                QuickAddTitleBarText.Visibility = Visibility.Visible;
                 break;
 
             default:
                 NavView.PaneDisplayMode = NavigationViewPaneDisplayMode.Left;
                 NavView.OpenPaneLength = 240;
                 BrandTitleText.Visibility = Visibility.Visible;
+                ActiveVaultBadgeText.Visibility = Visibility.Visible;
                 CommandPaletteTrigger.MinWidth = 260;
                 CommandPaletteTriggerText.Visibility = Visibility.Visible;
+                QuickAddTitleBarText.Visibility = Visibility.Visible;
                 break;
         }
     }
@@ -448,9 +462,16 @@ public sealed partial class MainWindow : Window
 
     private void ApplyLocalizedLabels()
     {
-        CommandPaletteTriggerText.Text = _loc.GetString("TitleBar.QuickSearch", "Quick search (Ctrl+K)");
-        ToolTipService.SetToolTip(PrivacyMaskButton, _loc.GetString("TitleBar.PrivacyMaskTooltip", "Privacy Mask (Ctrl+Shift+M)"));
-        ToolTipService.SetToolTip(VaultBadgeButton, _loc.GetString("TitleBar.SwitchVaultTooltip", "Switch or manage Vaults"));
+        CommandPaletteTriggerText.Text = _loc.GetString("TitleBar.QuickSearch", "Tìm nhanh (Ctrl+K)");
+        QuickAddTitleBarText.Text = _loc.GetString("QuickTx.ShortAdd", "Thêm");
+        ToolTipService.SetToolTip(QuickAddTitleBarButton, _loc.GetString("QuickTx.Title", "Thêm giao dịch mới (Ctrl+N)"));
+        ToolTipService.SetToolTip(PrivacyMaskButton, _loc.GetString("TitleBar.PrivacyMaskTooltip", "Ẩn/Hiện số tiền (Ctrl+Shift+M)"));
+        ToolTipService.SetToolTip(VaultBadgeButton, _loc.GetString("TitleBar.SwitchVaultTooltip", "Chuyển đổi hoặc quản lý Két"));
+
+        NavHeaderDaily.Content = _loc.GetString("Nav.Group.Daily", "Hằng ngày");
+        NavHeaderPlanning.Content = _loc.GetString("Nav.Group.Planning", "Kế hoạch");
+        NavHeaderWealth.Content = _loc.GetString("Nav.Group.Wealth", "Tài sản & Nợ");
+        NavHeaderTools.Content = _loc.GetString("Nav.Group.Tools", "Công cụ");
 
         foreach (var item in NavView.MenuItems.OfType<NavigationViewItem>())
         {
@@ -549,49 +570,53 @@ public sealed partial class MainWindow : Window
         _currentTag = tag;
         SyncNavSelection(tag);
 
+        var navTransition = new Microsoft.UI.Xaml.Media.Animation.EntranceNavigationTransitionInfo();
         switch (tag)
         {
             case "dashboard":
-                ContentFrame.Navigate(typeof(DashboardPage));
+                ContentFrame.Navigate(typeof(DashboardPage), null, navTransition);
                 break;
             case "transactions":
-                ContentFrame.Navigate(typeof(TransactionsPage));
+                ContentFrame.Navigate(typeof(TransactionsPage), null, navTransition);
                 break;
             case "accounts":
-                ContentFrame.Navigate(typeof(AccountsPage));
+                ContentFrame.Navigate(typeof(AccountsPage), null, navTransition);
                 break;
             case "budgets":
-                ContentFrame.Navigate(typeof(BudgetsPage));
+                ContentFrame.Navigate(typeof(BudgetsPage), null, navTransition);
                 break;
             case "forecast":
-                ContentFrame.Navigate(typeof(ForecastPage));
+                ContentFrame.Navigate(typeof(ForecastPage), null, navTransition);
+                break;
+            case "categories":
+                ContentFrame.Navigate(typeof(CategoriesPage), null, navTransition);
                 break;
             case "debts":
-                ContentFrame.Navigate(typeof(DebtsPage));
+                ContentFrame.Navigate(typeof(DebtsPage), null, navTransition);
                 break;
             case "recurring":
-                ContentFrame.Navigate(typeof(RecurringPage));
+                ContentFrame.Navigate(typeof(RecurringPage), null, navTransition);
                 break;
             case "assets":
-                ContentFrame.Navigate(typeof(AssetsPage));
+                ContentFrame.Navigate(typeof(AssetsPage), null, navTransition);
                 break;
             case "import":
-                ContentFrame.Navigate(typeof(ImportWizardPage));
+                ContentFrame.Navigate(typeof(ImportWizardPage), null, navTransition);
                 break;
             case "receipts":
-                ContentFrame.Navigate(typeof(ReceiptVaultPage));
+                ContentFrame.Navigate(typeof(ReceiptVaultPage), null, navTransition);
                 break;
             case "settings":
-                ContentFrame.Navigate(typeof(SettingsPage));
+                ContentFrame.Navigate(typeof(SettingsPage), "general", navTransition);
                 break;
             case "lock":
-                ContentFrame.Navigate(typeof(AppLockPage));
+                ContentFrame.Navigate(typeof(AppLockPage), null, new Microsoft.UI.Xaml.Media.Animation.SuppressNavigationTransitionInfo());
                 break;
             case "logs":
-                ContentFrame.Navigate(typeof(LogsDiagnosticsPage));
+                ContentFrame.Navigate(typeof(SettingsPage), "logs", navTransition);
                 break;
             case "about":
-                ContentFrame.Navigate(typeof(AboutPage));
+                ContentFrame.Navigate(typeof(SettingsPage), "about", navTransition);
                 break;
             default:
                 var info = CommandItems.FirstOrDefault(i => i.Tag == tag);
@@ -652,6 +677,35 @@ public sealed partial class MainWindow : Window
         await ShowCommandPaletteAsync();
     }
 
+    public async Task ShowQuickTransactionDialogAsync(
+        Controls.Shared.QuickTransactionMode mode = Controls.Shared.QuickTransactionMode.Expense,
+        string? preselectedAccountId = null,
+        long? prefillAmountMinor = null,
+        string? prefillDescription = null)
+    {
+        if (_appLockService.IsLocked)
+        {
+            return;
+        }
+
+        var dialog = new Controls.Shared.QuickTransactionDialog(
+            mode, preselectedAccountId, prefillAmountMinor, prefillDescription)
+        {
+            XamlRoot = RootGrid.XamlRoot
+        };
+
+        await dialog.ShowAsync();
+        if (dialog.HasSavedAny && ContentFrame.Content is IPageShortcutTarget target)
+        {
+            target.OnRefreshShortcut();
+        }
+    }
+
+    private async void OnQuickAddTitleBarClick(object sender, RoutedEventArgs e)
+    {
+        await ShowQuickTransactionDialogAsync(Controls.Shared.QuickTransactionMode.Expense);
+    }
+
     private async void OnQuickNewTransactionShortcut(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
         if (_appLockService.IsLocked)
@@ -661,17 +715,7 @@ public sealed partial class MainWindow : Window
         }
 
         args.Handled = true;
-        if (ContentFrame.Content is IPageShortcutTarget target)
-        {
-            target.OnQuickNewShortcut();
-            return;
-        }
-
-        await TryNavigateToAsync("transactions");
-        if (ContentFrame.Content is IPageShortcutTarget txTarget)
-        {
-            txTarget.OnQuickNewShortcut();
-        }
+        await ShowQuickTransactionDialogAsync(Controls.Shared.QuickTransactionMode.Expense);
     }
 
     private void OnFocusSearchShortcut(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)

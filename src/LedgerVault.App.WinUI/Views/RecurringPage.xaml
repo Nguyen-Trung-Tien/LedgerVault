@@ -26,10 +26,7 @@
         </layout:AdaptivePageShell.HeaderActions>
 
         <layout:AdaptivePageShell.Banners>
-            <InfoBar IsOpen="{x:Bind ViewModel.HasStatusMessage, Mode=TwoWay}"
-                     Severity="Success"
-                     IsClosable="True"
-                     Message="{x:Bind ViewModel.StatusMessage, Mode=OneWay}" />
+            <StackPanel Spacing="0" />
         </layout:AdaptivePageShell.Banners>
 
         <shared:PageStatePresenter IsLoading="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
@@ -38,9 +35,9 @@
                                    ErrorMessage="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
                                    IsEmpty="{x:Bind ViewModel.IsEmpty, Mode=OneWay}"
                                    EmptyGlyph="&#xE823;"
-                                   EmptyTitle="No recurring bills or subscriptions"
-                                   EmptyDescription="Track rent, utilities, and subscriptions with 1-click idempotent ledger posting."
-                                   EmptyActionText="Add Recurring Rule"
+                                   EmptyTitle="Chưa có khoản định kỳ nào"
+                                   EmptyDescription="Theo dõi tiền nhà, điện nước, đăng ký dịch vụ định kỳ và ghi sổ tự động chỉ với 1 chạm."
+                                   EmptyActionText="Thêm lịch định kỳ"
                                    EmptyActionClick="OnAddRuleClick"
                                    RetryClick="OnRetryClick">
             <!-- 65 : 35 Recurring Radar -->
@@ -55,34 +52,39 @@
                                 </ItemsRepeater.Layout>
                                 <ItemsRepeater.ItemTemplate>
                                     <DataTemplate x:DataType="vm:RecurringDisplayItem">
-                                        <Grid Padding="12,10" Background="{ThemeResource Brush.Surface.L1}" CornerRadius="{StaticResource Radius.SM}" ColumnSpacing="10">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="Auto" />
-                                                <ColumnDefinition Width="Auto" />
-                                            </Grid.ColumnDefinitions>
-                                            <StackPanel Grid.Column="0" Spacing="2">
-                                                <TextBlock Text="{x:Bind Name}" FontWeight="SemiBold" FontSize="13.5" />
-                                                <TextBlock FontSize="11.5" Foreground="{ThemeResource Brush.Text.Secondary}">
-                                                    <Run Text="{x:Bind FrequencyLabel}" /><Run Text=" · Due " /><Run Text="{x:Bind NextDueDate}" /><Run Text=" · " /><Run Text="{x:Bind DueBucket}" />
-                                                </TextBlock>
-                                            </StackPanel>
-                                            <TextBlock Grid.Column="1" Text="{x:Bind FormattedAmount}" Style="{StaticResource TabularValueTextStyle}" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                                <Button Style="{StaticResource LedgerPrimaryButtonStyle}" MinHeight="28" Padding="8,2" Tag="{x:Bind RuleId}" Click="OnPostNowClick">
-                                                    <TextBlock Text="Post" FontSize="11.5" />
-                                                </Button>
-                                                <Button Style="{StaticResource LedgerButtonStyle}" MinHeight="28" Padding="8,2" Tag="{x:Bind RuleId}" Click="OnSkipClick">
-                                                    <TextBlock Text="Skip" FontSize="11.5" />
-                                                </Button>
-                                                <Button Style="{StaticResource LedgerButtonStyle}" MinHeight="28" Padding="6,2" Tag="{x:Bind RuleId}" Click="OnDeleteClick">
-                                                    <FontIcon Glyph="&#xE74D;" FontSize="11" />
-                                                </Button>
-                                            </StackPanel>
-                                        </Grid>
+                                        <shared:ActionListItemCard WrapWidth="480">
+                                            <shared:ActionListItemCard.MainContent>
+                                                <StackPanel Spacing="2">
+                                                    <TextBlock Text="{x:Bind Name}" FontWeight="SemiBold" FontSize="13.5" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock FontSize="11.5" Foreground="{ThemeResource Brush.Text.Secondary}" TextTrimming="CharacterEllipsis">
+                                                        <Run Text="{x:Bind FrequencyLabel}" /><Run Text=" · " /><Run Text="{x:Bind NextDueDate}" /><Run Text=" · " /><Run Text="{x:Bind DueBucket}" />
+                                                    </TextBlock>
+                                                </StackPanel>
+                                            </shared:ActionListItemCard.MainContent>
+                                            <shared:ActionListItemCard.TrailingContent>
+                                                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" HorizontalAlignment="Right">
+                                                    <TextBlock Text="{x:Bind FormattedAmount}" Style="{StaticResource TabularValueTextStyle}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,4,0" />
+                                                    <Button Style="{StaticResource LedgerPrimaryButtonStyle}" MinHeight="30" Height="30" Padding="10,0" Tag="{x:Bind RuleId}" Click="OnPostNowClick">
+                                                        <TextBlock Text="Ghi sổ" FontSize="12" />
+                                                    </Button>
+                                                    <Button Style="{StaticResource LedgerButtonStyle}" MinHeight="30" Height="30" Padding="10,0" Tag="{x:Bind RuleId}" Click="OnSkipClick">
+                                                        <TextBlock Text="Bỏ qua" FontSize="12" />
+                                                    </Button>
+                                                    <Button Style="{StaticResource LedgerDangerButtonStyle}" MinHeight="30" Height="30" MinWidth="32" Padding="0" Tag="{x:Bind RuleId}" Click="OnDeleteClick" ToolTipService.ToolTip="Xóa lịch định kỳ">
+                                                        <FontIcon Glyph="&#xE74D;" FontSize="12" />
+                                                    </Button>
+                                                </StackPanel>
+                                            </shared:ActionListItemCard.TrailingContent>
+                                        </shared:ActionListItemCard>
                                     </DataTemplate>
                                 </ItemsRepeater.ItemTemplate>
                             </ItemsRepeater>
+                            <shared:PaginationBar UnitLabel="lịch"
+                                                  CurrentPage="{x:Bind ViewModel.CurrentPage, Mode=OneWay}"
+                                                  PageSize="{x:Bind ViewModel.PageSize, Mode=OneWay}"
+                                                  TotalItems="{x:Bind ViewModel.TotalRulesCount, Mode=OneWay}"
+                                                  PageChanged="OnPageChanged"
+                                                  PageSizeChanged="OnPageSizeChanged" />
                         </StackPanel>
                     </Border>
                 </layout:AsymmetricSplitView.PrimaryContent>

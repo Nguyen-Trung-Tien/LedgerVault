@@ -2,34 +2,35 @@ namespace LedgerVault.App.WinUI.Services;
 
 public enum WindowBreakpoint
 {
-    /// <summary>760px – 1023px (Windows 11 50% Snap / High DPI compact screens)</summary>
-    Narrow = 0,
-    /// <summary>1024px – 1199px (Icon rail + stacked/overlay detail)</summary>
+    /// <summary>640px – 819px (Windows 11 50% Snap on 1280px+ screens)</summary>
+    UltraCompact = 0,
+    /// <summary>820px – 1099px (Icon rail + stacked/overlay detail)</summary>
     Compact = 1,
-    /// <summary>1200px – 1439px (Expanded nav 220px + asymmetric 2-pane)</summary>
+    /// <summary>1100px – 1399px (Expanded nav 220px + asymmetric 2-pane)</summary>
     Medium = 2,
-    /// <summary>&gt;= 1440px (Expanded nav 240px + asymmetric 2-pane + MaxWidth guard)</summary>
+    /// <summary>&gt;= 1400px (Expanded nav 240px + asymmetric 2-pane + MaxWidth guard)</summary>
     Expanded = 3
 }
 
 public sealed class WindowBreakpointService
 {
-    public const double NarrowMaxExclusive = 1024.0;
-    public const double CompactMaxExclusive = 1200.0;
-    public const double MediumMaxExclusive = 1440.0;
+    public const double UltraCompactMaxExclusive = 820.0;
+    public const double CompactMaxExclusive = 1100.0;
+    public const double MediumMaxExclusive = 1400.0;
 
     public WindowBreakpoint Current { get; private set; } = WindowBreakpoint.Expanded;
-    public double LogicalWidth { get; private set; } = 1440.0;
+    public double LogicalWidth { get; private set; } = 1400.0;
 
-    public bool IsNarrowOrCompact => Current is WindowBreakpoint.Narrow or WindowBreakpoint.Compact;
+    public bool IsUltraCompact => Current == WindowBreakpoint.UltraCompact;
+    public bool IsNarrowOrCompact => Current is WindowBreakpoint.UltraCompact or WindowBreakpoint.Compact;
 
     public event EventHandler<WindowBreakpoint>? BreakpointChanged;
 
     public static WindowBreakpoint Resolve(double logicalWidth)
     {
-        if (logicalWidth < NarrowMaxExclusive)
+        if (logicalWidth < UltraCompactMaxExclusive)
         {
-            return WindowBreakpoint.Narrow;
+            return WindowBreakpoint.UltraCompact;
         }
 
         if (logicalWidth < CompactMaxExclusive)

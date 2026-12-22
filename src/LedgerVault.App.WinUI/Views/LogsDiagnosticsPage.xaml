@@ -6,7 +6,7 @@
     xmlns:shared="using:LedgerVault.App.WinUI.Controls.Shared"
     Background="{ThemeResource Brush.Canvas}">
 
-    <layout:AdaptivePageShell x:Name="PageShell" FillViewport="True">
+    <layout:AdaptivePageShell x:Name="PageShell">
         <layout:AdaptivePageShell.HeaderActions>
             <layout:ResponsiveWrapPanel HorizontalSpacing="8" VerticalSpacing="8">
                 <TextBox x:Name="SearchBox"

@@ -120,4 +120,118 @@ public sealed class CategoryService(
             connectionFactory.WriteGate.Release();
         }
     }
+
+    public async Task<Result<Category>> UpdateCategoryAsync(
+        string vaultId,
+        string categoryId,
+        string name,
+        CategoryKind kind,
+        bool isEssential = false,
+        string? iconKey = null,
+        CancellationToken ct = default)
+    {
+        var trimmed = name?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(categoryId) || string.IsNullOrWhiteSpace(trimmed))
+        {
+            return Result<Category>.Fail(ErrorCodes.ValidationRequired, ErrorI18nKeys.ValidationRequired);
+        }
+
+        await connectionFactory.WriteGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var connRes = await connectionFactory.OpenVaultConnectionAsync(vaultId, ct).ConfigureAwait(false);
+            if (!connRes.IsSuccess || connRes.Value is null)
+            {
+                return Result<Category>.Fail(
+                    connRes.Error ?? new AppError(ErrorCodes.InternalUnexpected, ErrorI18nKeys.InternalUnexpected));
+            }
+
+            await using var conn = connRes.Value;
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = """
+                UPDATE categories
+                SET name = @name,
+                    kind = @kind,
+                    is_essential = @ess,
+                    icon_key = @icon
+                WHERE id = @id;
+                """;
+            cmd.Parameters.AddWithValue("@id", categoryId);
+            cmd.Parameters.AddWithValue("@name", trimmed);
+            cmd.Parameters.AddWithValue("@kind", kind == CategoryKind.Income ? "INCOME" : "EXPENSE");
+            cmd.Parameters.AddWithValue("@ess", isEssential ? 1 : 0);
+            cmd.Parameters.AddWithValue("@icon", (object?)iconKey ?? DBNull.Value);
+
+            var affected = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            if (affected == 0)
+            {
+                return Result<Category>.Fail(ErrorCodes.ValidationRequired, ErrorI18nKeys.ValidationRequired);
+            }
+
+            return Result<Category>.Ok(new Category(categoryId, null, trimmed, kind, isEssential, iconKey, null, 100));
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Failed to update category {CategoryId} in vault {VaultId}.", categoryId, vaultId);
+            return Result<Category>.Fail(ErrorCodes.InternalUnexpected, ErrorI18nKeys.InternalUnexpected);
+        }
+        finally
+        {
+            connectionFactory.WriteGate.Release();
+        }
+    }
+
+    public async Task<Result<Unit>> DeleteCategoryAsync(
+        string vaultId,
+        string categoryId,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(categoryId))
+        {
+            return Result<Unit>.Fail(ErrorCodes.ValidationRequired, ErrorI18nKeys.ValidationRequired);
+        }
+
+        await connectionFactory.WriteGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var connRes = await connectionFactory.OpenVaultConnectionAsync(vaultId, ct).ConfigureAwait(false);
+            if (!connRes.IsSuccess || connRes.Value is null)
+            {
+                return Result<Unit>.Fail(
+                    connRes.Error ?? new AppError(ErrorCodes.InternalUnexpected, ErrorI18nKeys.InternalUnexpected));
+            }
+
+            await using var conn = connRes.Value;
+            await using var checkCmd = conn.CreateCommand();
+            checkCmd.CommandText = """
+                SELECT (SELECT COUNT(*) FROM journal_lines WHERE category_id = @id)
+                     + (SELECT COUNT(*) FROM budget_envelopes WHERE category_id = @id);
+                """;
+            checkCmd.Parameters.AddWithValue("@id", categoryId);
+            var usageCount = Convert.ToInt64(await checkCmd.ExecuteScalarAsync(ct).ConfigureAwait(false));
+            if (usageCount > 0)
+            {
+                return Result<Unit>.Fail(
+                    new AppError(
+                        ErrorCodes.ValidationRequired,
+                        "Categories.Error.InUse"));
+            }
+
+            await using var delCmd = conn.CreateCommand();
+            delCmd.CommandText = "DELETE FROM categories WHERE id = @id;";
+            delCmd.Parameters.AddWithValue("@id", categoryId);
+            await delCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+
+            return Result<Unit>.Ok(Unit.Value);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Failed to delete category {CategoryId} in vault {VaultId}.", categoryId, vaultId);
+            return Result<Unit>.Fail(ErrorCodes.InternalUnexpected, ErrorI18nKeys.InternalUnexpected);
+        }
+        finally
+        {
+            connectionFactory.WriteGate.Release();
+        }
+    }
 }

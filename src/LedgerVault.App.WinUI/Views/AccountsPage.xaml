@@ -40,11 +40,6 @@
 
         <layout:AdaptivePageShell.Banners>
             <StackPanel Spacing="8">
-                <InfoBar x:Name="StatusInfoBar"
-                         IsOpen="{x:Bind ViewModel.HasStatusNotice, Mode=TwoWay}"
-                         Severity="Success"
-                         IsClosable="True"
-                         Message="{x:Bind ViewModel.StatusNoticeText, Mode=OneWay}" />
                 <InfoBar IsOpen="{x:Bind ViewModel.HasPartialNotice, Mode=OneWay}"
                          Severity="Informational"
                          IsClosable="False"
@@ -56,51 +51,21 @@
         </layout:AdaptivePageShell.Banners>
 
         <StackPanel Spacing="16">
-            <!-- Asymmetric Summary Cards (58 : 42, stacks cleanly below 840px) -->
-            <layout:AsymmetricSplitView PrimaryStar="58"
-                                        SecondaryStar="42"
-                                        CollapseWidth="840"
-                                        CompactMode="StackVertically">
-                <layout:AsymmetricSplitView.PrimaryContent>
-                    <Border Style="{StaticResource ObsidianCardStyle}">
-                        <Grid ColumnSpacing="16">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel Grid.Column="0" Spacing="4">
-                                <TextBlock x:Name="TotalAssetsLabel" Style="{StaticResource MicroLabelTextStyle}" />
-                                <TextBlock Text="{x:Bind ViewModel.TotalAssetsText, Mode=OneWay}"
-                                           Style="{StaticResource HeroMetricTextStyle}"
-                                           FontSize="22"
-                                           LineHeight="28"
-                                           TextTrimming="CharacterEllipsis"
-                                           Foreground="{ThemeResource Brush.Status.Income}" />
-                            </StackPanel>
-                            <StackPanel Grid.Column="1" Spacing="4">
-                                <TextBlock x:Name="TotalLiabilitiesLabel" Style="{StaticResource MicroLabelTextStyle}" />
-                                <TextBlock Text="{x:Bind ViewModel.TotalLiabilitiesText, Mode=OneWay}"
-                                           Style="{StaticResource HeroMetricTextStyle}"
-                                           FontSize="22"
-                                           LineHeight="28"
-                                           TextTrimming="CharacterEllipsis"
-                                           Foreground="{ThemeResource Brush.Status.Expense}" />
-                            </StackPanel>
-                        </Grid>
-                    </Border>
-                </layout:AsymmetricSplitView.PrimaryContent>
-                <layout:AsymmetricSplitView.SecondaryContent>
-                    <Border Style="{StaticResource ObsidianCardStyle}">
-                        <StackPanel Spacing="4">
-                            <TextBlock x:Name="CountLabel" Style="{StaticResource MicroLabelTextStyle}" />
-                            <TextBlock Text="{x:Bind ViewModel.AccountCountText, Mode=OneWay}"
-                                       Style="{StaticResource HeroMetricTextStyle}"
-                                       FontSize="22"
-                                       LineHeight="28" />
-                        </StackPanel>
-                    </Border>
-                </layout:AsymmetricSplitView.SecondaryContent>
-            </layout:AsymmetricSplitView>
+            <!-- Responsive Summary KPI Cards (reuses MetricKpiCard) -->
+            <layout:ResponsiveFormGrid Columns="3" CollapseWidth="560" ColumnSpacing="12" RowSpacing="12">
+                <shared:MetricKpiCard x:Name="TotalAssetsCard"
+                                      Value="{x:Bind ViewModel.TotalAssetsText, Mode=OneWay}"
+                                      ValueTone="Income"
+                                      Glyph="&#xE825;" />
+                <shared:MetricKpiCard x:Name="TotalLiabilitiesCard"
+                                      Value="{x:Bind ViewModel.TotalLiabilitiesText, Mode=OneWay}"
+                                      ValueTone="Expense"
+                                      Glyph="&#xE8C7;" />
+                <shared:MetricKpiCard x:Name="CountCard"
+                                      Value="{x:Bind ViewModel.AccountCountText, Mode=OneWay}"
+                                      ValueTone="Signature"
+                                      Glyph="&#xE8F1;" />
+            </layout:ResponsiveFormGrid>
 
             <!-- State 1: Loading Skeleton -->
             <StackPanel Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay}" Spacing="10">
@@ -219,8 +184,9 @@
                                         BorderBrush="{ThemeResource Brush.Border.Hairline}"
                                         BorderThickness="0,1,0,0"
                                         Padding="0,10,0,0">
-                                    <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+                                    <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right" VerticalAlignment="Center">
                                         <Button Style="{StaticResource LedgerButtonStyle}"
+                                                MinHeight="30" Height="30" Padding="10,0"
                                                 Tag="{x:Bind}"
                                                 Click="OnEditAccountClick"
                                                 ToolTipService.ToolTip="{x:Bind EditTooltip}"
@@ -231,10 +197,19 @@
                                             </StackPanel>
                                         </Button>
                                         <Button Style="{StaticResource LedgerButtonStyle}"
+                                                MinHeight="30" Height="30" Padding="10,0"
+                                                FontSize="12"
                                                 Tag="{x:Bind}"
                                                 Content="{x:Bind ArchiveActionLabel}"
                                                 AutomationProperties.Name="{x:Bind ArchiveActionLabel}"
                                                 Click="OnToggleArchiveClick" />
+                                        <Button Style="{StaticResource LedgerDangerButtonStyle}"
+                                                MinHeight="30" Height="30" MinWidth="32" Padding="0"
+                                                Tag="{x:Bind}"
+                                                Click="OnDeleteAccountClick"
+                                                ToolTipService.ToolTip="Xóa tài khoản">
+                                            <FontIcon Glyph="&#xE74D;" FontSize="12" />
+                                        </Button>
                                     </StackPanel>
                                 </Border>
                             </Grid>

@@ -130,9 +130,12 @@ public sealed partial class AccountsViewModel : ObservableObject, IDisposable
         _cts = new CancellationTokenSource();
         var ct = _cts.Token;
 
-        IsLoading = true;
-        IsEmpty = false;
-        IsPopulated = false;
+        if (!IsPopulated && Accounts.Count == 0)
+        {
+            IsLoading = true;
+            IsEmpty = false;
+            IsPopulated = false;
+        }
         HasPartialNotice = false;
         PartialNoticeText = string.Empty;
         ClearError();
@@ -348,6 +351,30 @@ public sealed partial class AccountsViewModel : ObservableObject, IDisposable
         var key = targetArchived ? "Accounts.ArchivedSuccess" : "Accounts.RestoredSuccess";
         var fallback = targetArchived ? "Account \"{0}\" archived." : "Account \"{0}\" restored.";
         ShowStatusNotice(string.Format(CultureInfo.CurrentCulture, _loc.GetString(key, fallback), item.Name));
+        return true;
+    }
+
+    public async Task<bool> DeleteAccountAsync(AccountListItem item)
+    {
+        ClearError();
+        ClearStatusNotice();
+
+        var res = await _accountService.DeleteAccountAsync(
+            ActiveVaultId,
+            item.Id,
+            item.Version);
+
+        if (!res.IsSuccess)
+        {
+            ShowError(res.Error ?? ErrorCatalog.Create(ErrorCodes.InternalUnexpected));
+            return false;
+        }
+
+        await LoadAsync();
+        ShowStatusNotice(string.Format(
+            CultureInfo.CurrentCulture,
+            _loc.GetString("Accounts.DeletedSuccess", "Đã xóa tài khoản \"{0}\"."),
+            item.Name));
         return true;
     }
 

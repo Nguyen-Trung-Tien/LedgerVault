@@ -50,9 +50,9 @@ public sealed record AppSettings
             return false;
         }
 
-        if (Window is null || Window.Width < 760 || Window.Height < 600)
+        if (Window is null || Window.Width < 640 || Window.Height < 560)
         {
-            reason = "Window dimensions must be at least 760x600.";
+            reason = "Window dimensions must be at least 640x560.";
             return false;
         }
 

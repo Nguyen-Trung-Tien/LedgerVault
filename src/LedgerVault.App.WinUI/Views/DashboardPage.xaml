@@ -6,6 +6,7 @@
     xmlns:iface="using:LedgerVault.Application.Interfaces"
     xmlns:layout="using:LedgerVault.App.WinUI.Controls.Layout"
     xmlns:shared="using:LedgerVault.App.WinUI.Controls.Shared"
+    xmlns:ui="using:LedgerVault.App.WinUI.Controls.UI"
     Background="{ThemeResource Brush.Canvas}">
 
     <layout:AdaptivePageShell x:Name="PageShell">
@@ -74,52 +75,44 @@
                                                    Style="{StaticResource HeroMetricTextStyle}"
                                                    Foreground="{ThemeResource Brush.Text.Primary}" />
                                     </StackPanel>
-                                    <Border Grid.Column="1"
-                                            Background="{ThemeResource Brush.Badge.BrassBg}"
-                                            CornerRadius="{StaticResource Radius.XS}"
-                                            Padding="8,3"
-                                            VerticalAlignment="Top">
-                                        <TextBlock Text="{x:Bind ViewModel.EncryptionBadgeText, Mode=OneWay}"
-                                                   FontSize="10.5"
-                                                   FontWeight="SemiBold"
-                                                   Foreground="{ThemeResource Brush.Accent.Signature}" />
-                                    </Border>
+                                    <ui:StatusBadge Grid.Column="1"
+                                                    Text="{x:Bind ViewModel.EncryptionBadgeText, Mode=OneWay}"
+                                                    Tone="Brass"
+                                                    VerticalAlignment="Top" />
                                 </Grid>
 
                                 <charts:SparklineChart Height="74"
                                                        Values="{x:Bind ViewModel.NetWorthSparkline, Mode=OneWay}"
                                                        StrokeBrushKey="Brush.Accent.Signature" />
 
-                                <Grid ColumnSpacing="16"
-                                      BorderBrush="{ThemeResource Brush.Border.Hairline}"
-                                      BorderThickness="0,1,0,0"
-                                      Padding="0,10,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Grid.Column="0" Spacing="2">
-                                        <TextBlock x:Name="AssetsLabel" Style="{StaticResource MicroLabelTextStyle}" />
-                                        <TextBlock Text="{x:Bind ViewModel.AssetsSummaryText, Mode=OneWay}"
-                                                   Style="{StaticResource TabularValueTextStyle}"
-                                                   FontWeight="SemiBold"
-                                                   Foreground="{ThemeResource Brush.Status.Income}" />
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="1" Spacing="2">
-                                        <TextBlock x:Name="LiabilitiesLabel" Style="{StaticResource MicroLabelTextStyle}" />
-                                        <TextBlock Text="{x:Bind ViewModel.LiabilitiesSummaryText, Mode=OneWay}"
-                                                   Style="{StaticResource TabularValueTextStyle}"
-                                                   FontWeight="SemiBold"
-                                                   Foreground="{ThemeResource Brush.Status.Expense}" />
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="2" Spacing="2">
-                                        <TextBlock x:Name="IntegrityLabel" Style="{StaticResource MicroLabelTextStyle}" />
-                                        <TextBlock Text="{x:Bind ViewModel.IntegrityStatus, Mode=OneWay}"
-                                                   Style="{StaticResource TabularValueTextStyle}"
-                                                   FontWeight="SemiBold" />
-                                    </StackPanel>
-                                </Grid>
+                                <Border BorderBrush="{ThemeResource Brush.Border.Hairline}"
+                                        BorderThickness="0,1,0,0"
+                                        Padding="0,10,0,0">
+                                    <layout:ResponsiveFormGrid Columns="3" CollapseWidth="460" ColumnSpacing="14" RowSpacing="10">
+                                        <StackPanel Spacing="2">
+                                            <TextBlock x:Name="AssetsLabel" Style="{StaticResource MicroLabelTextStyle}" />
+                                            <TextBlock Text="{x:Bind ViewModel.AssetsSummaryText, Mode=OneWay}"
+                                                       Style="{StaticResource TabularValueTextStyle}"
+                                                       FontWeight="SemiBold"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       Foreground="{ThemeResource Brush.Status.Income}" />
+                                        </StackPanel>
+                                        <StackPanel Spacing="2">
+                                            <TextBlock x:Name="LiabilitiesLabel" Style="{StaticResource MicroLabelTextStyle}" />
+                                            <TextBlock Text="{x:Bind ViewModel.LiabilitiesSummaryText, Mode=OneWay}"
+                                                       Style="{StaticResource TabularValueTextStyle}"
+                                                       FontWeight="SemiBold"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       Foreground="{ThemeResource Brush.Status.Expense}" />
+                                        </StackPanel>
+                                        <StackPanel Spacing="2">
+                                            <TextBlock x:Name="IntegrityLabel" Style="{StaticResource MicroLabelTextStyle}" />
+                                            <TextBlock Text="{x:Bind ViewModel.IntegrityStatus, Mode=OneWay}"
+                                                       Style="{StaticResource TabularValueTextStyle}"
+                                                       FontWeight="SemiBold" />
+                                        </StackPanel>
+                                    </layout:ResponsiveFormGrid>
+                                </Border>
                             </StackPanel>
                         </Border>
                     </layout:AsymmetricSplitView.PrimaryContent>

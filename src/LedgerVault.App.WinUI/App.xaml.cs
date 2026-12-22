@@ -84,6 +84,7 @@ public partial class App : Microsoft.UI.Xaml.Application
         serviceCollection.AddSingleton<MotionPreferences>();
         serviceCollection.AddSingleton<PrivacyMaskService>();
         serviceCollection.AddSingleton<DialogService>();
+        serviceCollection.AddSingleton<ToastNotificationService>();
         serviceCollection.AddSingleton<WindowBreakpointService>();
         serviceCollection.AddSingleton<DirtyStateService>();
         serviceCollection.AddSingleton<InactivityLockService>();
@@ -99,6 +100,7 @@ public partial class App : Microsoft.UI.Xaml.Application
         serviceCollection.AddTransient<ForecastViewModel>();
         serviceCollection.AddTransient<ReceiptVaultViewModel>();
         serviceCollection.AddTransient<DashboardViewModel>();
+        serviceCollection.AddTransient<CategoriesViewModel>();
         serviceCollection.AddTransient<LogsDiagnosticsViewModel>();
 
         Services = serviceCollection.BuildServiceProvider();

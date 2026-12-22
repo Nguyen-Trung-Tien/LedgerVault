@@ -1,4 +1,3 @@
-using System.Globalization;
 using LedgerVault.App.WinUI.Controls.Shared;
 using LedgerVault.App.WinUI.Services;
 using LedgerVault.App.WinUI.ViewModels;
@@ -67,7 +66,7 @@ public sealed partial class TransactionsPage : Page, IPageShortcutTarget
     public void OnFocusSearchShortcut() => SearchBox.Focus(FocusState.Programmatic);
     public void OnRefreshShortcut() => _ = ViewModel.LoadAsync();
     public void OnEscapeShortcut() => MasterDetailSplit.CloseDrawer();
-    public void OnQuickNewShortcut() => OnNewTransferClick(this, new RoutedEventArgs());
+    public void OnQuickNewShortcut() => OnNewTransactionClick(this, new RoutedEventArgs());
 
     private async void OnEntrySelectionChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -80,22 +79,42 @@ public sealed partial class TransactionsPage : Page, IPageShortcutTarget
 
     private void ApplyLocalizedText()
     {
-        PageShell.Title = _loc.GetString("Transactions.Title", "Transactions & Ledger");
-        PageShell.Subtitle = _loc.GetString("Transactions.Subtitle", "Double-entry journal entries with transfer, reconcile lock, reversal, and optimistic locking.");
-        MasterDetailSplit.DrawerTitle = _loc.GetString("Transactions.InspectorTitle", "Journal Entry Details");
-        InspectorTitleText.Text = _loc.GetString("Transactions.InspectorTitle", "Journal Entry Details");
-        InspectorEmptyHint.Text = _loc.GetString("Transactions.InspectorEmpty", "Select a journal entry to inspect balanced Debit/Credit lines.");
-        LinesHeadingText.Text = _loc.GetString("Transactions.LinesHeading", "DOUBLE-ENTRY LINES");
-        SearchBox.PlaceholderText = _loc.GetString("Transactions.SearchPlaceholder", "Search description or notes...");
-        RefreshText.Text = _loc.GetString("Accounts.Refresh", "Refresh");
-        NewTransferText.Text = _loc.GetString("Transactions.NewTransfer", "New Transfer");
-        VolumeLabel.Text = _loc.GetString("Transactions.VolumeLabel", "POSTED VOLUME (VND)");
-        CountLabel.Text = _loc.GetString("Transactions.CountLabel", "JOURNAL ENTRIES");
-        EmptyStateView.Title = _loc.GetString("Transactions.EmptyTitle", "No transactions yet");
-        EmptyStateView.Description = _loc.GetString("Transactions.Empty", "Create an internal transfer or add opening balances from Accounts & Wallets.");
-        EmptyStateView.ActionText = _loc.GetString("Transactions.NewTransfer", "New Transfer");
-        FilteredEmptyView.Title = _loc.GetString("Transactions.FilteredEmptyTitle", "No matching entries");
-        FilteredEmptyView.Description = _loc.GetString("Transactions.FilteredEmpty", "Try clearing or changing your search query.");
+        PageShell.Title = _loc.GetString("Transactions.Title", "Sổ giao dịch");
+        PageShell.Subtitle = _loc.GetString("Transactions.Subtitle", "Bút toán kép cân bằng (Thu/Chi/Chuyển khoản), đối soát khóa sổ và đảo bút toán.");
+        MasterDetailSplit.DrawerTitle = _loc.GetString("Transactions.InspectorTitle", "Chi tiết bút toán");
+        InspectorTitleText.Text = _loc.GetString("Transactions.InspectorTitle", "Chi tiết bút toán");
+        InspectorEmptyHint.Text = _loc.GetString("Transactions.InspectorEmpty", "Chọn một bút toán để kiểm tra các dòng Nợ/Có cân bằng.");
+        LinesHeadingText.Text = _loc.GetString("Transactions.LinesHeading", "DÒNG BÚT TOÁN KÉP");
+        DoubleLineTotalRule.Label = _loc.GetString("Transactions.TotalRuleLabel", "TỔNG (NỢ = CÓ)");
+        SearchBox.PlaceholderText = _loc.GetString("Transactions.SearchPlaceholder", "Tìm mô tả hoặc tài khoản...");
+        RefreshText.Text = _loc.GetString("Common.Refresh", "Làm mới");
+        NewEntryText.Text = _loc.GetString("Transactions.NewEntry", "Thêm giao dịch");
+        VolumeCard.Label = _loc.GetString("Transactions.VolumeLabel", "TỔNG PHÁT SINH (VND)");
+        CountCard.Label = _loc.GetString("Transactions.CountLabel", "SỐ BÚT TOÁN");
+        EmptyStateView.Title = _loc.GetString("Transactions.EmptyTitle", "Chưa có giao dịch nào");
+        EmptyStateView.Description = _loc.GetString("Transactions.Empty", "Thêm khoản Thu nhập, Chi tiêu hoặc Chuyển khoản đầu tiên của bạn.");
+        EmptyStateView.ActionText = _loc.GetString("Transactions.NewEntry", "Thêm giao dịch");
+        FilteredEmptyView.Title = _loc.GetString("Transactions.FilteredEmptyTitle", "Không có giao dịch khớp");
+        FilteredEmptyView.Description = _loc.GetString("Transactions.FilteredEmpty", "Thử xóa từ khóa hoặc chuyển sang bộ lọc Tất cả.");
+
+        TxFilterBar.SetOptions(
+        [
+            new("ALL", _loc.GetString("Common.All", "Tất cả")),
+            new("STANDARD", _loc.GetString("Transactions.Filter.Standard", "Thu / Chi")),
+            new("TRANSFER", _loc.GetString("Transactions.Type.Transfer", "Chuyển khoản")),
+            new("POSTED", _loc.GetString("Transactions.Status.Posted", "Đã ghi")),
+            new("RECONCILED", _loc.GetString("Transactions.Status.Reconciled", "Đã khóa")),
+            new("VOIDED", _loc.GetString("Transactions.Status.Voided", "Đã hủy"))
+        ], ViewModel.ActiveFilterKey);
+    }
+
+    private void OnFilterKeyChanged(object? sender, string key) => ViewModel.ActiveFilterKey = key;
+    private void OnPageChanged(object? sender, int page) => ViewModel.SetPage(page);
+    private void OnPageSizeChanged(object? sender, int pageSize) => ViewModel.SetPageSize(pageSize);
+
+    private void OnSearchTextChanged(object sender, TextChangedEventArgs e)
+    {
+        ViewModel.ApplyFilters();
     }
 
     private async void OnSearchKeyDown(object sender, KeyRoutedEventArgs e)
@@ -107,138 +126,17 @@ public sealed partial class TransactionsPage : Page, IPageShortcutTarget
         }
     }
 
-    private async void OnNewTransferClick(object sender, RoutedEventArgs e)
+    private async void OnNewTransactionClick(object sender, RoutedEventArgs e)
     {
-        var accounts = ViewModel.AvailableAccounts.ToList();
-        if (accounts.Count < 2)
+        var dialog = new QuickTransactionDialog(QuickTransactionMode.Expense)
         {
-            await _dialogService.ConfirmAsync(
-                XamlRoot,
-                _loc.GetString("Transactions.NeedTwoAccountsTitle", "At least 2 accounts required"),
-                _loc.GetString("Transactions.NeedTwoAccountsMessage", "Create at least two accounts/wallets before posting an internal transfer."),
-                DialogVariant.Standard,
-                _loc.GetString("Common.Close", "Close"));
-            return;
-        }
-
-        var options = accounts.Select(a => new AccountOption<AccountSummary>(a, $"{a.Account.Name} ({a.Account.Currency})")).ToList();
-
-        var fromCombo = new ComboBox
-        {
-            Header = _loc.GetString("Transactions.FromAccount", "From Account"),
-            ItemsSource = options,
-            SelectedIndex = 0,
-            HorizontalAlignment = HorizontalAlignment.Stretch
-        };
-        var toCombo = new ComboBox
-        {
-            Header = _loc.GetString("Transactions.ToAccount", "To Account"),
-            ItemsSource = options,
-            SelectedIndex = 1,
-            HorizontalAlignment = HorizontalAlignment.Stretch
-        };
-        var amountBox = new TextBox
-        {
-            Header = _loc.GetString("Transactions.AmountLabel", "Amount (minor/whole units)"),
-            PlaceholderText = "100000"
-        };
-        var descBox = new TextBox
-        {
-            Header = _loc.GetString("Transactions.DescriptionLabel", "Description"),
-            PlaceholderText = _loc.GetString("Transactions.DescriptionPlaceholder", "Internal transfer...")
-        };
-        var inlineError = new InfoBar
-        {
-            Severity = InfoBarSeverity.Error,
-            IsClosable = false,
-            IsOpen = false
-        };
-
-        var panel = new StackPanel { Spacing = 10, MinWidth = 400 };
-        panel.Children.Add(inlineError);
-        panel.Children.Add(fromCombo);
-        panel.Children.Add(toCombo);
-        panel.Children.Add(amountBox);
-        panel.Children.Add(descBox);
-
-        var dialog = new ContentDialog
-        {
-            Title = _loc.GetString("Transactions.NewTransfer", "New Transfer"),
-            Content = panel,
-            PrimaryButtonText = _loc.GetString("Common.Confirm", "Confirm"),
-            CloseButtonText = _loc.GetString("Common.Cancel", "Cancel"),
-            DefaultButton = ContentDialogButton.Primary,
             XamlRoot = XamlRoot
         };
-        DialogService.ApplyObsidianDialogStyle(dialog);
-
-        dialog.PrimaryButtonClick += async (_, args) =>
-        {
-            inlineError.IsOpen = false;
-            if (fromCombo.SelectedItem is not AccountOption<AccountSummary> fromOpt ||
-                toCombo.SelectedItem is not AccountOption<AccountSummary> toOpt)
-            {
-                args.Cancel = true;
-                inlineError.Message = _loc.GetString("Error.Validation.Required", "Please provide all required fields.");
-                inlineError.IsOpen = true;
-                return;
-            }
-
-            if (fromOpt.Value.Account.Id == toOpt.Value.Account.Id)
-            {
-                args.Cancel = true;
-                inlineError.Message = _loc.GetString("Transactions.SameAccountError", "Source and destination accounts must be different.");
-                inlineError.IsOpen = true;
-                return;
-            }
-
-            var currency = fromOpt.Value.Account.Currency;
-            if (!string.Equals(currency, toOpt.Value.Account.Currency, StringComparison.OrdinalIgnoreCase))
-            {
-                args.Cancel = true;
-                inlineError.Message = _loc.GetString("Error.Validation.CurrencyMismatch", "Currency mismatch.");
-                inlineError.IsOpen = true;
-                return;
-            }
-
-            if (!AccountsViewModel.TryParseOpeningBalanceMinor(amountBox.Text, currency, out var amountMinor) || amountMinor <= 0)
-            {
-                args.Cancel = true;
-                inlineError.Message = _loc.GetString("Error.Validation.InvalidAmount", "Invalid monetary amount.");
-                inlineError.IsOpen = true;
-                return;
-            }
-
-            var description = string.IsNullOrWhiteSpace(descBox.Text)
-                ? $"{fromOpt.Value.Account.Name} -> {toOpt.Value.Account.Name}"
-                : descBox.Text.Trim();
-            var entryDate = DateOnly.FromDateTime(DateTime.Now).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-
-            var deferral = args.GetDeferral();
-            try
-            {
-                var res = await ViewModel.CreateTransferAsync(
-                    fromOpt.Value.Account.Id,
-                    toOpt.Value.Account.Id,
-                    currency,
-                    amountMinor,
-                    entryDate,
-                    description,
-                    notes: null);
-                if (!res.IsSuccess && res.Error is { } err)
-                {
-                    args.Cancel = true;
-                    inlineError.Message = _loc.GetErrorMessage(err);
-                    inlineError.IsOpen = true;
-                }
-            }
-            finally
-            {
-                deferral.Complete();
-            }
-        };
-
         await dialog.ShowAsync();
+        if (dialog.HasSavedAny)
+        {
+            await ViewModel.LoadAsync();
+        }
     }
 
     private async void OnReconcileClick(object sender, RoutedEventArgs e)
@@ -250,8 +148,8 @@ public sealed partial class TransactionsPage : Page, IPageShortcutTarget
 
         var ok = await _dialogService.ConfirmAsync(
             XamlRoot,
-            _loc.GetString("Transactions.ReconcileTitle", "Reconcile & Lock Entry?"),
-            _loc.GetString("Transactions.ReconcileMessage", "Once reconciled, this entry cannot be edited or voided directly (only reversed)."),
+            _loc.GetString("Transactions.ReconcileTitle", "Đối soát & khóa sổ?"),
+            _loc.GetString("Transactions.ReconcileMessage", "Sau khi khóa, bút toán không thể sửa hoặc hủy trực tiếp (chỉ có thể đảo bút toán)."),
             DialogVariant.Standard);
         if (ok)
         {
@@ -268,8 +166,8 @@ public sealed partial class TransactionsPage : Page, IPageShortcutTarget
 
         var ok = await _dialogService.ConfirmAsync(
             XamlRoot,
-            _loc.GetString("Transactions.ReverseTitle", "Reverse Entry?"),
-            _loc.GetString("Transactions.ReverseMessage", "A new offsetting reversal entry will be posted atomically."),
+            _loc.GetString("Transactions.ReverseTitle", "Đảo bút toán?"),
+            _loc.GetString("Transactions.ReverseMessage", "Hệ thống sẽ tạo một bút toán đối ứng để hoàn tác tự động."),
             DialogVariant.Danger);
         if (ok)
         {
@@ -286,8 +184,8 @@ public sealed partial class TransactionsPage : Page, IPageShortcutTarget
 
         var ok = await _dialogService.ConfirmAsync(
             XamlRoot,
-            _loc.GetString("Transactions.VoidTitle", "Void Entry?"),
-            _loc.GetString("Transactions.VoidMessage", "Void this posted journal entry?"),
+            _loc.GetString("Transactions.VoidTitle", "Hủy bút toán?"),
+            _loc.GetString("Transactions.VoidMessage", "Xác nhận hủy bút toán đã ghi này?"),
             DialogVariant.Danger);
         if (ok)
         {

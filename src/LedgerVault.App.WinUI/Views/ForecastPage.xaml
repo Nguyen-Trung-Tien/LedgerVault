@@ -82,8 +82,8 @@
                                                 </TextBlock>
                                             </StackPanel>
                                             <ToggleSwitch Grid.Column="1" MinWidth="0" OnContent="" OffContent="" IsOn="{x:Bind IsEnabled}" Tag="{x:Bind Id}" Toggled="OnWhatIfToggled" />
-                                            <Button Grid.Column="2" Style="{StaticResource LedgerButtonStyle}" MinHeight="26" Padding="6,2" Tag="{x:Bind Id}" Click="OnDeleteWhatIfClick">
-                                                <FontIcon Glyph="&#xE74D;" FontSize="11" />
+                                            <Button Grid.Column="2" Style="{StaticResource LedgerDangerButtonStyle}" MinHeight="30" Height="30" MinWidth="32" Padding="0" Tag="{x:Bind Id}" Click="OnDeleteWhatIfClick" ToolTipService.ToolTip="Xóa kịch bản">
+                                                <FontIcon Glyph="&#xE74D;" FontSize="12" />
                                             </Button>
                                         </Grid>
                                     </DataTemplate>

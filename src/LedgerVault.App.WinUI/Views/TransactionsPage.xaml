@@ -13,8 +13,9 @@
             <layout:ResponsiveWrapPanel HorizontalSpacing="8" VerticalSpacing="8">
                 <TextBox x:Name="SearchBox"
                          Style="{StaticResource LedgerTextBoxStyle}"
-                         Width="210"
+                         Width="200"
                          Text="{x:Bind ViewModel.SearchQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                         TextChanged="OnSearchTextChanged"
                          KeyDown="OnSearchKeyDown" />
                 <Button Style="{StaticResource LedgerButtonStyle}" Command="{x:Bind ViewModel.LoadCommand}">
                     <StackPanel Orientation="Horizontal" Spacing="6">
@@ -22,25 +23,19 @@
                         <TextBlock x:Name="RefreshText" />
                     </StackPanel>
                 </Button>
-                <Button Style="{StaticResource LedgerPrimaryButtonStyle}" Click="OnNewTransferClick">
+                <Button Style="{StaticResource LedgerPrimaryButtonStyle}" Click="OnNewTransactionClick">
                     <StackPanel Orientation="Horizontal" Spacing="6">
-                        <FontIcon Glyph="&#xE8AB;" FontSize="13" />
-                        <TextBlock x:Name="NewTransferText" />
+                        <FontIcon Glyph="&#xE710;" FontSize="13" />
+                        <TextBlock x:Name="NewEntryText" />
                     </StackPanel>
                 </Button>
             </layout:ResponsiveWrapPanel>
         </layout:AdaptivePageShell.HeaderActions>
 
         <layout:AdaptivePageShell.Banners>
-            <StackPanel Spacing="8">
-                <InfoBar IsOpen="{x:Bind ViewModel.HasStatusNotice, Mode=TwoWay}"
-                         Severity="Success"
-                         IsClosable="True"
-                         Message="{x:Bind ViewModel.StatusNoticeText, Mode=OneWay}" />
-                <shared:ErrorState x:Name="ErrorStateView"
-                                   Visibility="{x:Bind ViewModel.HasError, Mode=OneWay}"
-                                   RetryCommand="{x:Bind ViewModel.LoadCommand}" />
-            </StackPanel>
+            <shared:ErrorState x:Name="ErrorStateView"
+                               Visibility="{x:Bind ViewModel.HasError, Mode=OneWay}"
+                               RetryCommand="{x:Bind ViewModel.LoadCommand}" />
         </layout:AdaptivePageShell.Banners>
 
         <!-- Asymmetric 72 : 28 Master-Detail (OverlayDrawer below 1020px) -->
@@ -48,57 +43,48 @@
                                     PrimaryStar="72"
                                     SecondaryStar="28"
                                     CollapseWidth="1020"
-                                    CompactMode="OverlayDrawer"
-                                    DrawerTitle="Journal Entry Details">
+                                    CompactMode="OverlayDrawer">
             <layout:AsymmetricSplitView.PrimaryContent>
                 <Grid RowSpacing="12">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
-                    <!-- Summary KPI Row -->
-                    <Grid Grid.Row="0" ColumnSpacing="12">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="58*" />
-                            <ColumnDefinition Width="42*" />
-                        </Grid.ColumnDefinitions>
-                        <Border Grid.Column="0" Style="{StaticResource ObsidianCardStyle}" Padding="14">
-                            <StackPanel Spacing="2">
-                                <TextBlock x:Name="VolumeLabel" Style="{StaticResource MicroLabelTextStyle}" />
-                                <TextBlock Text="{x:Bind ViewModel.TotalVolumeText, Mode=OneWay}"
-                                           Style="{StaticResource HeroMetricTextStyle}"
-                                           FontSize="20"
-                                           LineHeight="26" />
-                            </StackPanel>
-                        </Border>
-                        <Border Grid.Column="1" Style="{StaticResource ObsidianCardStyle}" Padding="14">
-                            <StackPanel Spacing="2">
-                                <TextBlock x:Name="CountLabel" Style="{StaticResource MicroLabelTextStyle}" />
-                                <TextBlock Text="{x:Bind ViewModel.TotalCountText, Mode=OneWay}"
-                                           Style="{StaticResource HeroMetricTextStyle}"
-                                           FontSize="20"
-                                           LineHeight="26" />
-                            </StackPanel>
-                        </Border>
-                    </Grid>
+                    <!-- Reusable KPI Row -->
+                    <layout:ResponsiveFormGrid Grid.Row="0" Columns="2" CollapseWidth="460" ColumnSpacing="12" RowSpacing="10">
+                        <shared:MetricKpiCard x:Name="VolumeCard"
+                                              Value="{x:Bind ViewModel.TotalVolumeText, Mode=OneWay}"
+                                              ValueTone="Signature"
+                                              Glyph="&#xE8C7;" />
+                        <shared:MetricKpiCard x:Name="CountCard"
+                                              Value="{x:Bind ViewModel.TotalCountText, Mode=OneWay}"
+                                              Glyph="&#xE8AB;" />
+                    </layout:ResponsiveFormGrid>
+
+                    <!-- Reusable Filter Chips -->
+                    <shared:FilterChipBar x:Name="TxFilterBar"
+                                          Grid.Row="1"
+                                          SelectedKeyChanged="OnFilterKeyChanged" />
 
                     <!-- Loading Skeleton -->
-                    <StackPanel Grid.Row="1"
+                    <StackPanel Grid.Row="2"
                                 Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
                                 Spacing="8">
-                        <ui:SkeletonBlock Height="44" />
-                        <ui:SkeletonBlock Height="44" />
-                        <ui:SkeletonBlock Height="44" />
+                        <ui:SkeletonBlock Height="48" />
+                        <ui:SkeletonBlock Height="48" />
+                        <ui:SkeletonBlock Height="48" />
                     </StackPanel>
 
                     <!-- States 2, 3 & 5 -->
-                    <Grid Grid.Row="2">
+                    <Grid Grid.Row="3">
                         <shared:EmptyState x:Name="EmptyStateView"
                                            Glyph="&#xE8AB;"
                                            Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay}"
-                                           ActionClick="OnNewTransferClick" />
+                                           ActionClick="OnNewTransactionClick" />
 
                         <shared:EmptyState x:Name="FilteredEmptyView"
                                            Glyph="&#xE721;"
@@ -106,94 +92,85 @@
 
                         <Border Visibility="{x:Bind ViewModel.IsPopulated, Mode=OneWay}"
                                 Style="{StaticResource ObsidianCardStyle}"
-                                Padding="0">
+                                Padding="6">
                             <ListView x:Name="EntriesListView"
                                       ItemsSource="{x:Bind ViewModel.Entries}"
                                       SelectionMode="Single"
                                       SelectionChanged="OnEntrySelectionChanged">
+                                <ListView.ItemContainerStyle>
+                                    <Style TargetType="ListViewItem">
+                                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                        <Setter Property="Padding" Value="4,3" />
+                                    </Style>
+                                </ListView.ItemContainerStyle>
                                 <ListView.ItemTemplate>
                                     <DataTemplate x:DataType="vm:TransactionListItem">
-                                        <Grid Padding="12,10" ColumnSpacing="10">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="86" />
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="Auto" />
-                                                <ColumnDefinition Width="Auto" />
-                                                <ColumnDefinition Width="Auto" />
-                                            </Grid.ColumnDefinitions>
-
-                                            <TextBlock Grid.Column="0"
-                                                       Text="{x:Bind EntryDate}"
-                                                       Style="{StaticResource TabularValueTextStyle}"
-                                                       FontSize="12"
-                                                       Foreground="{ThemeResource Brush.Text.Secondary}"
-                                                       VerticalAlignment="Center" />
-
-                                            <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                                                <TextBlock Text="{x:Bind Description}"
-                                                           FontSize="13.5"
-                                                           FontWeight="SemiBold"
-                                                           TextTrimming="CharacterEllipsis"
-                                                           Foreground="{ThemeResource Brush.Text.Primary}" />
-                                                <TextBlock Text="{x:Bind AccountsSummary}"
-                                                           FontSize="11.5"
-                                                           TextTrimming="CharacterEllipsis"
-                                                           Foreground="{ThemeResource Brush.Text.Secondary}" />
-                                            </StackPanel>
-
-                                            <Border Grid.Column="2"
-                                                    Background="{ThemeResource Brush.Badge.BrassBg}"
-                                                    CornerRadius="{StaticResource Radius.XS}"
-                                                    Padding="6,2"
-                                                    VerticalAlignment="Center">
-                                                <TextBlock Text="{x:Bind StatusLabel}"
-                                                           FontSize="10.5"
-                                                           FontWeight="SemiBold"
-                                                           Foreground="{ThemeResource Brush.Accent.Signature}" />
-                                            </Border>
-
-                                            <TextBlock Grid.Column="3"
-                                                       Text="{x:Bind FormattedAmount}"
-                                                       Style="{StaticResource TabularValueTextStyle}"
-                                                       FontWeight="SemiBold"
-                                                       HorizontalAlignment="Right"
-                                                       VerticalAlignment="Center" />
-
-                                            <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                                                <Button Style="{StaticResource LedgerButtonStyle}"
-                                                        MinHeight="28"
-                                                        Padding="7,2"
-                                                        Visibility="{x:Bind CanReconcile}"
-                                                        Tag="{x:Bind}"
-                                                        Click="OnReconcileClick"
-                                                        ToolTipService.ToolTip="Reconcile &amp; Lock">
-                                                    <FontIcon Glyph="&#xE72E;" FontSize="11" />
-                                                </Button>
-                                                <Button Style="{StaticResource LedgerButtonStyle}"
-                                                        MinHeight="28"
-                                                        Padding="7,2"
-                                                        Visibility="{x:Bind CanReverse}"
-                                                        Tag="{x:Bind}"
-                                                        Click="OnReverseClick"
-                                                        ToolTipService.ToolTip="Reverse Entry">
-                                                    <FontIcon Glyph="&#xE7A7;" FontSize="11" />
-                                                </Button>
-                                                <Button Style="{StaticResource LedgerButtonStyle}"
-                                                        MinHeight="28"
-                                                        Padding="7,2"
-                                                        Visibility="{x:Bind CanVoid}"
-                                                        Tag="{x:Bind}"
-                                                        Click="OnVoidClick"
-                                                        ToolTipService.ToolTip="Void Entry">
-                                                    <FontIcon Glyph="&#xE74D;" FontSize="11" />
-                                                </Button>
-                                            </StackPanel>
-                                        </Grid>
+                                        <shared:ActionListItemCard WrapWidth="540">
+                                            <shared:ActionListItemCard.MainContent>
+                                                <StackPanel Spacing="3">
+                                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                                        <TextBlock Text="{x:Bind Description}"
+                                                                   FontSize="13.5"
+                                                                   FontWeight="SemiBold"
+                                                                   TextTrimming="CharacterEllipsis"
+                                                                   Foreground="{ThemeResource Brush.Text.Primary}" />
+                                                        <ui:StatusBadge Text="{x:Bind StatusLabel}" Tone="Brass" />
+                                                    </StackPanel>
+                                                    <TextBlock FontSize="11.5"
+                                                               TextTrimming="CharacterEllipsis"
+                                                               Foreground="{ThemeResource Brush.Text.Secondary}">
+                                                        <Run Text="{x:Bind EntryDate}" /><Run Text=" · " /><Run Text="{x:Bind EntryTypeLabel}" /><Run Text=" · " /><Run Text="{x:Bind AccountsSummary}" />
+                                                    </TextBlock>
+                                                </StackPanel>
+                                            </shared:ActionListItemCard.MainContent>
+                                            <shared:ActionListItemCard.TrailingContent>
+                                                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" HorizontalAlignment="Right">
+                                                    <TextBlock Text="{x:Bind FormattedAmount}"
+                                                               Style="{StaticResource TabularValueTextStyle}"
+                                                               FontWeight="SemiBold"
+                                                               VerticalAlignment="Center"
+                                                               Margin="0,0,4,0" />
+                                                    <Button Style="{StaticResource LedgerButtonStyle}"
+                                                            MinHeight="30" Height="30" MinWidth="32" Padding="0"
+                                                            Visibility="{x:Bind CanReconcile}"
+                                                            Tag="{x:Bind}"
+                                                            Click="OnReconcileClick"
+                                                            ToolTipService.ToolTip="Khóa sổ đối soát">
+                                                        <FontIcon Glyph="&#xE72E;" FontSize="12" />
+                                                    </Button>
+                                                    <Button Style="{StaticResource LedgerButtonStyle}"
+                                                            MinHeight="30" Height="30" MinWidth="32" Padding="0"
+                                                            Visibility="{x:Bind CanReverse}"
+                                                            Tag="{x:Bind}"
+                                                            Click="OnReverseClick"
+                                                            ToolTipService.ToolTip="Đảo bút toán">
+                                                        <FontIcon Glyph="&#xE7A7;" FontSize="12" />
+                                                    </Button>
+                                                    <Button Style="{StaticResource LedgerDangerButtonStyle}"
+                                                            MinHeight="30" Height="30" MinWidth="32" Padding="0"
+                                                            Visibility="{x:Bind CanVoid}"
+                                                            Tag="{x:Bind}"
+                                                            Click="OnVoidClick"
+                                                            ToolTipService.ToolTip="Hủy bút toán">
+                                                        <FontIcon Glyph="&#xE74D;" FontSize="12" />
+                                                    </Button>
+                                                </StackPanel>
+                                            </shared:ActionListItemCard.TrailingContent>
+                                        </shared:ActionListItemCard>
                                     </DataTemplate>
                                 </ListView.ItemTemplate>
                             </ListView>
                         </Border>
                     </Grid>
+
+                    <!-- Shared Pagination Bar -->
+                    <shared:PaginationBar Grid.Row="4"
+                                          UnitLabel="giao dịch"
+                                          CurrentPage="{x:Bind ViewModel.CurrentPage, Mode=OneWay}"
+                                          PageSize="{x:Bind ViewModel.PageSize, Mode=OneWay}"
+                                          TotalItems="{x:Bind ViewModel.TotalFilteredCount, Mode=OneWay}"
+                                          PageChanged="OnPageChanged"
+                                          PageSizeChanged="OnPageSizeChanged" />
                 </Grid>
             </layout:AsymmetricSplitView.PrimaryContent>
 
@@ -223,22 +200,8 @@
                             </StackPanel>
 
                             <StackPanel Orientation="Horizontal" Spacing="6">
-                                <Border Background="{ThemeResource Brush.Badge.BrassBg}"
-                                        CornerRadius="{StaticResource Radius.XS}"
-                                        Padding="6,2">
-                                    <TextBlock Text="{x:Bind ViewModel.SelectedEntry.StatusLabel, Mode=OneWay}"
-                                               FontSize="10.5"
-                                               FontWeight="SemiBold"
-                                               Foreground="{ThemeResource Brush.Accent.Signature}" />
-                                </Border>
-                                <Border Background="{ThemeResource Brush.Badge.TransferBg}"
-                                        CornerRadius="{StaticResource Radius.XS}"
-                                        Padding="6,2">
-                                    <TextBlock Text="{x:Bind ViewModel.SelectedEntry.EntryTypeLabel, Mode=OneWay}"
-                                               FontSize="10.5"
-                                               FontWeight="SemiBold"
-                                               Foreground="{ThemeResource Brush.Status.Transfer}" />
-                                </Border>
+                                <ui:StatusBadge Text="{x:Bind ViewModel.SelectedEntry.StatusLabel, Mode=OneWay}" Tone="Brass" />
+                                <ui:StatusBadge Text="{x:Bind ViewModel.SelectedEntry.EntryTypeLabel, Mode=OneWay}" Tone="Transfer" />
                             </StackPanel>
 
                             <TextBlock x:Name="LinesHeadingText" Style="{StaticResource MicroLabelTextStyle}" />
@@ -280,7 +243,7 @@
                                 </ItemsRepeater.ItemTemplate>
                             </ItemsRepeater>
 
-                            <ui:LedgerDoubleLineRule Label="TOTAL (DR = CR)"
+                            <ui:LedgerDoubleLineRule x:Name="DoubleLineTotalRule"
                                                      Value="{x:Bind ViewModel.SelectedEntry.FormattedAmount, Mode=OneWay}" />
                         </StackPanel>
                     </StackPanel>

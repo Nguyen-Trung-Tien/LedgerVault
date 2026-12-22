@@ -42,16 +42,24 @@ public sealed partial class TransactionsViewModel : ObservableObject, IDisposabl
     private readonly IDatabaseBootstrapper _bootstrapper;
     private readonly LocalizationService _loc;
     private readonly PrivacyMaskService _privacyMask;
+    private readonly ToastNotificationService _toast;
     private CancellationTokenSource? _cts;
     private string? _bootstrappedVaultId;
     private bool _disposed;
+    private bool _hasLoadedOnce;
+    private List<TransactionListItem> _allEntries = [];
 
-    public ObservableCollection<TransactionListItem> Entries { get; } = [];
-    public ObservableCollection<AccountSummary> AvailableAccounts { get; } = [];
-    public ObservableCollection<TransactionLineDisplay> SelectedEntryLines { get; } = [];
+    public Controls.Shared.BatchObservableCollection<TransactionListItem> Entries { get; } = [];
+    public Controls.Shared.BatchObservableCollection<AccountSummary> AvailableAccounts { get; } = [];
+    public Controls.Shared.BatchObservableCollection<TransactionLineDisplay> SelectedEntryLines { get; } = [];
 
     [ObservableProperty] public partial TransactionListItem? SelectedEntry { get; set; }
     [ObservableProperty] public partial bool HasSelectedEntry { get; set; }
+    [ObservableProperty] public partial string ActiveFilterKey { get; set; } = "ALL";
+    [ObservableProperty] public partial string? FilterAccountName { get; set; }
+    [ObservableProperty] public partial int CurrentPage { get; set; } = 1;
+    [ObservableProperty] public partial int PageSize { get; set; } = 20;
+    [ObservableProperty] public partial int TotalFilteredCount { get; set; }
 
     [ObservableProperty] public partial bool IsLoading { get; set; }
     [ObservableProperty] public partial bool IsEmpty { get; set; }
@@ -75,7 +83,8 @@ public sealed partial class TransactionsViewModel : ObservableObject, IDisposabl
         IVaultService vaultService,
         IDatabaseBootstrapper bootstrapper,
         LocalizationService loc,
-        PrivacyMaskService privacyMask)
+        PrivacyMaskService privacyMask,
+        ToastNotificationService toast)
     {
         _ledgerService = ledgerService;
         _accountService = accountService;
@@ -83,6 +92,7 @@ public sealed partial class TransactionsViewModel : ObservableObject, IDisposabl
         _bootstrapper = bootstrapper;
         _loc = loc;
         _privacyMask = privacyMask;
+        _toast = toast;
         _vaultService.ActiveVaultChanged += OnActiveVaultChanged;
         _loc.LanguageChanged += OnLanguageChanged;
         _privacyMask.MaskChanged += OnMaskChanged;
@@ -116,6 +126,91 @@ public sealed partial class TransactionsViewModel : ObservableObject, IDisposabl
         }
     }
 
+    partial void OnActiveFilterKeyChanged(string value)
+    {
+        CurrentPage = 1;
+        ApplyFilters();
+    }
+
+    partial void OnFilterAccountNameChanged(string? value)
+    {
+        CurrentPage = 1;
+        ApplyFilters();
+    }
+
+    public void SetPage(int page)
+    {
+        CurrentPage = Math.Max(1, page);
+        ApplyFilters();
+    }
+
+    public void SetPageSize(int pageSize)
+    {
+        PageSize = Math.Max(1, pageSize);
+        CurrentPage = 1;
+        ApplyFilters();
+    }
+
+    public void ApplyFilters()
+    {
+        var query = SearchQuery?.Trim() ?? string.Empty;
+        var filtered = _allEntries.Where(item =>
+        {
+            switch (ActiveFilterKey)
+            {
+                case "STANDARD" when item.EntryType != EntryType.Standard:
+                    return false;
+                case "TRANSFER" when item.EntryType != EntryType.Transfer:
+                    return false;
+                case "RECONCILED" when item.Status != EntryStatus.Reconciled:
+                    return false;
+                case "POSTED" when item.Status != EntryStatus.Posted:
+                    return false;
+                case "VOIDED" when item.Status is not (EntryStatus.Voided or EntryStatus.Reversed):
+                    return false;
+            }
+
+            if (!string.IsNullOrWhiteSpace(FilterAccountName) &&
+                !item.AccountsSummary.Contains(FilterAccountName, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            if (!string.IsNullOrEmpty(query) &&
+                !item.Description.Contains(query, StringComparison.OrdinalIgnoreCase) &&
+                !item.AccountsSummary.Contains(query, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            return true;
+        }).ToList();
+
+        TotalFilteredCount = filtered.Count;
+        var pageItems = Controls.Shared.PaginationBar.Slice(filtered, CurrentPage, PageSize, out var clampedPage, out _);
+        if (CurrentPage != clampedPage)
+        {
+            CurrentPage = clampedPage;
+        }
+        Entries.ReplaceAll(pageItems);
+        long totalVnd = 0;
+        foreach (var item in filtered)
+        {
+            if (string.Equals(item.Currency, "VND", StringComparison.OrdinalIgnoreCase) &&
+                item.Status is EntryStatus.Posted or EntryStatus.Reconciled)
+            {
+                totalVnd += item.TotalDebitMinor;
+            }
+        }
+
+        TotalCountText = filtered.Count.ToString(CultureInfo.InvariantCulture);
+        TotalVolumeText = _privacyMask.Apply(LocaleFormatter.FormatMoney(totalVnd, "VND", _loc.CurrentLanguage));
+
+        IsEmpty = _allEntries.Count == 0;
+        IsFilteredEmpty = _allEntries.Count > 0 && Entries.Count == 0;
+        IsPopulated = Entries.Count > 0;
+    }
+
     [RelayCommand]
     public async Task LoadAsync()
     {
@@ -128,10 +223,13 @@ public sealed partial class TransactionsViewModel : ObservableObject, IDisposabl
         _cts = new CancellationTokenSource();
         var ct = _cts.Token;
 
-        IsLoading = true;
-        IsEmpty = false;
-        IsFilteredEmpty = false;
-        IsPopulated = false;
+        if (!_hasLoadedOnce)
+        {
+            IsLoading = true;
+            IsEmpty = false;
+            IsFilteredEmpty = false;
+            IsPopulated = false;
+        }
         ClearError();
 
         try
@@ -151,11 +249,7 @@ public sealed partial class TransactionsViewModel : ObservableObject, IDisposabl
             var accountsRes = await _accountService.ListAccountsAsync(vaultId, includeArchived: false, ct);
             if (accountsRes.IsSuccess && accountsRes.Value is not null)
             {
-                AvailableAccounts.Clear();
-                foreach (var acc in accountsRes.Value)
-                {
-                    AvailableAccounts.Add(acc);
-                }
+                AvailableAccounts.ReplaceAll(accountsRes.Value);
             }
 
             var listRes = await _ledgerService.ListJournalEntriesAsync(vaultId, SearchQuery, limit: 250, ct);
@@ -166,20 +260,13 @@ public sealed partial class TransactionsViewModel : ObservableObject, IDisposabl
             }
 
             var lang = _loc.CurrentLanguage;
-            Entries.Clear();
-            long totalVnd = 0;
+            _allEntries.Clear();
 
             foreach (var s in listRes.Value)
             {
                 var entry = s.Entry;
-                if (string.Equals(s.Currency, "VND", StringComparison.OrdinalIgnoreCase) &&
-                    entry.Status is EntryStatus.Posted or EntryStatus.Reconciled)
-                {
-                    totalVnd += s.TotalDebitMinor;
-                }
-
                 var formatted = _privacyMask.Apply(LocaleFormatter.FormatMoney(s.TotalDebitMinor, s.Currency, lang));
-                Entries.Add(new TransactionListItem(
+                _allEntries.Add(new TransactionListItem(
                     Id: entry.Id,
                     EntryDate: entry.EntryDate,
                     Description: entry.Description,
@@ -198,24 +285,8 @@ public sealed partial class TransactionsViewModel : ObservableObject, IDisposabl
                     CanVoid: entry.Status == EntryStatus.Posted));
             }
 
-            TotalCountText = Entries.Count.ToString(CultureInfo.InvariantCulture);
-            TotalVolumeText = _privacyMask.Apply(LocaleFormatter.FormatMoney(totalVnd, "VND", lang));
-
-            if (Entries.Count == 0)
-            {
-                if (!string.IsNullOrWhiteSpace(SearchQuery))
-                {
-                    IsFilteredEmpty = true;
-                }
-                else
-                {
-                    IsEmpty = true;
-                }
-            }
-            else
-            {
-                IsPopulated = true;
-            }
+            _hasLoadedOnce = true;
+            ApplyFilters();
         }
         catch (OperationCanceledException)
         {
@@ -349,13 +420,15 @@ public sealed partial class TransactionsViewModel : ObservableObject, IDisposabl
         var masked = _privacyMask.IsMasked;
         var lang = _loc.CurrentLanguage;
 
+        var displayLines = new List<TransactionLineDisplay>(linesRes.Value.Count);
         foreach (var line in linesRes.Value)
         {
             var accName = accLookup.TryGetValue(line.AccountId, out var n) ? n : line.AccountId;
             var dirLabel = line.Direction == LineDirection.Debit ? "DR" : "CR";
             var amt = LocaleFormatter.FormatMoney(line.AmountMinor, line.Currency, lang, masked);
-            SelectedEntryLines.Add(new TransactionLineDisplay(accName, dirLabel, amt, line.Memo ?? string.Empty));
+            displayLines.Add(new TransactionLineDisplay(accName, dirLabel, amt, line.Memo ?? string.Empty));
         }
+        SelectedEntryLines.ReplaceAll(displayLines);
     }
 
     private string GetEntryTypeLabel(EntryType type) => type switch
@@ -374,6 +447,7 @@ public sealed partial class TransactionsViewModel : ObservableObject, IDisposabl
         ErrorCode = error.Code;
         ErrorMessage = _loc.GetErrorMessage(error);
         HasError = true;
+        _toast.ShowError(ErrorCode, ErrorMessage);
         ErrorOccurred?.Invoke(this, error);
     }
 
@@ -388,7 +462,8 @@ public sealed partial class TransactionsViewModel : ObservableObject, IDisposabl
     private void ShowStatusNotice(string message)
     {
         StatusNoticeText = message;
-        HasStatusNotice = true;
+        HasStatusNotice = false;
+        _toast.ShowSuccess(message);
     }
 
     private void ClearStatusNotice()

@@ -52,11 +52,60 @@ public sealed partial class CurrencyInput : UserControl
         set => SetValue(TextProperty, value);
     }
 
+    private bool _isFormatting;
+
     public bool TryParseMinor(out long amountMinor)
     {
         amountMinor = 0;
-        var digits = new string((AmountBox.Text ?? string.Empty).Where(char.IsDigit).ToArray());
-        return !string.IsNullOrEmpty(digits) && long.TryParse(digits, out amountMinor);
+        var raw = (AmountBox.Text ?? string.Empty).Trim();
+        if (string.IsNullOrEmpty(raw))
+        {
+            return false;
+        }
+
+        var isZeroDecimal = string.Equals(CurrencyCode, "VND", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(CurrencyCode, "JPY", StringComparison.OrdinalIgnoreCase);
+
+        if (isZeroDecimal)
+        {
+            var digits = new string(raw.Where(char.IsDigit).ToArray());
+            return !string.IsNullOrEmpty(digits) && long.TryParse(digits, out amountMinor);
+        }
+
+        // Support 2-decimal currencies (USD/EUR) using decimal (zero float/double).
+        var normalized = raw.Replace(" ", string.Empty).Replace(",", string.Empty);
+        if (!decimal.TryParse(normalized, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var dec))
+        {
+            return false;
+        }
+
+        amountMinor = (long)decimal.Round(dec * 100m, 0, MidpointRounding.AwayFromZero);
+        return true;
+    }
+
+    public void SetMinorValue(long amountMinor)
+    {
+        var isZeroDecimal = string.Equals(CurrencyCode, "VND", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(CurrencyCode, "JPY", StringComparison.OrdinalIgnoreCase);
+
+        _isFormatting = true;
+        try
+        {
+            if (isZeroDecimal)
+            {
+                AmountBox.Text = amountMinor.ToString("#,##0", System.Globalization.CultureInfo.GetCultureInfo("vi-VN"));
+            }
+            else
+            {
+                var dec = amountMinor / 100m;
+                AmountBox.Text = dec.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+            }
+            Text = AmountBox.Text ?? string.Empty;
+        }
+        finally
+        {
+            _isFormatting = false;
+        }
     }
 
     private static void OnHeaderChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
@@ -101,7 +150,37 @@ public sealed partial class CurrencyInput : UserControl
 
     private void OnTextChanged(object sender, TextChangedEventArgs e)
     {
-        Text = AmountBox.Text;
-        AmountMinorChanged?.Invoke(this, TryParseMinor(out var minor) ? minor : null);
+        if (_isFormatting)
+        {
+            return;
+        }
+
+        var isZeroDecimal = string.Equals(CurrencyCode, "VND", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(CurrencyCode, "JPY", StringComparison.OrdinalIgnoreCase);
+
+        if (isZeroDecimal)
+        {
+            var digits = new string((AmountBox.Text ?? string.Empty).Where(char.IsDigit).ToArray());
+            if (!string.IsNullOrEmpty(digits) && long.TryParse(digits, out var minor))
+            {
+                var formatted = minor.ToString("#,##0", System.Globalization.CultureInfo.GetCultureInfo("vi-VN"));
+                if (!string.Equals(AmountBox.Text, formatted, StringComparison.Ordinal))
+                {
+                    _isFormatting = true;
+                    try
+                    {
+                        AmountBox.Text = formatted;
+                        AmountBox.SelectionStart = formatted.Length;
+                    }
+                    finally
+                    {
+                        _isFormatting = false;
+                    }
+                }
+            }
+        }
+
+        Text = AmountBox.Text ?? string.Empty;
+        AmountMinorChanged?.Invoke(this, TryParseMinor(out var parsedMinor) ? parsedMinor : null);
     }
 }
