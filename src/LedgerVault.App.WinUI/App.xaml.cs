@@ -59,6 +59,7 @@ public partial class App : Microsoft.UI.Xaml.Application
         serviceCollection.AddSingleton<MotionPreferences>();
         serviceCollection.AddSingleton<DialogService>();
         serviceCollection.AddTransient<AppLockViewModel>();
+        serviceCollection.AddTransient<AccountsViewModel>();
         serviceCollection.AddSingleton<DashboardViewModel>();
         serviceCollection.AddSingleton<LogsDiagnosticsViewModel>();
 
@@ -73,6 +74,7 @@ public partial class App : Microsoft.UI.Xaml.Application
             var correlation = Services.GetService<ICorrelationContext>()?.CorrelationId ?? "unknown";
             _logger?.LogCritical(e.Exception, "Unhandled UI thread exception (cid:{CorrelationId}).", correlation);
             e.Handled = true;
+            NotifyUnhandledUiError(correlation);
         };
 
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
@@ -89,6 +91,36 @@ public partial class App : Microsoft.UI.Xaml.Application
             _logger?.LogError(e.Exception, "Unobserved background task exception.");
             e.SetObserved();
         };
+    }
+
+    private void NotifyUnhandledUiError(string correlationId)
+    {
+        var window = _mainWindow;
+        if (window?.Content?.XamlRoot is not { } xamlRoot)
+        {
+            return;
+        }
+
+        window.DispatcherQueue.TryEnqueue(async () =>
+        {
+            try
+            {
+                var loc = Services.GetService<LocalizationService>();
+                var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog
+                {
+                    Title = loc?.GetString("Error.Internal.Unexpected", "Unexpected Error") ?? "Unexpected Error",
+                    Content = $"An unexpected error occurred. Reference ID: {correlationId}",
+                    CloseButtonText = loc?.GetString("Common.Close", "Close") ?? "Close",
+                    XamlRoot = xamlRoot
+                };
+                DialogService.ApplyObsidianDialogStyle(dialog);
+                await dialog.ShowAsync();
+            }
+            catch
+            {
+                // Already logged critically; avoid recursive unhandled exception.
+            }
+        });
     }
 
     private bool TryAcquireSingleInstanceLock()

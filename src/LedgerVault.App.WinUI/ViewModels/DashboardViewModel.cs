@@ -6,15 +6,39 @@ using Microsoft.Extensions.Logging;
 
 namespace LedgerVault.App.WinUI.ViewModels;
 
-public sealed partial class DashboardViewModel(
-    IDatabaseBootstrapper bootstrapper,
-    ISettingsService settingsService,
-    ILogger<DashboardViewModel> logger) : ObservableObject
+public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 {
-    public const string DefaultVaultId = "default";
+    private readonly IDatabaseBootstrapper _bootstrapper;
+    private readonly ISettingsService _settingsService;
+    private readonly IVaultService _vaultService;
+    private readonly ILogger<DashboardViewModel> _logger;
+
+    public DashboardViewModel(
+        IDatabaseBootstrapper bootstrapper,
+        ISettingsService settingsService,
+        IVaultService vaultService,
+        ILogger<DashboardViewModel> logger)
+    {
+        _bootstrapper = bootstrapper;
+        _settingsService = settingsService;
+        _vaultService = vaultService;
+        _logger = logger;
+        _vaultService.ActiveVaultChanged += OnActiveVaultChanged;
+    }
+
+    private void OnActiveVaultChanged(object? sender, string vaultId)
+    {
+        _ = InitializeAsync();
+    }
+
+    private string ResolveVaultId() =>
+        string.IsNullOrWhiteSpace(_vaultService.ActiveVaultId) ? "default" : _vaultService.ActiveVaultId;
 
     [ObservableProperty]
     public partial bool IsLoading { get; set; }
+
+    [ObservableProperty]
+    public partial bool HasError { get; set; }
 
     [ObservableProperty]
     public partial string? ErrorMessage { get; set; }
@@ -64,14 +88,16 @@ public sealed partial class DashboardViewModel(
         }
 
         IsLoading = true;
+        HasError = false;
         ErrorMessage = null;
 
         try
         {
-            var result = await bootstrapper.BootstrapAsync(DefaultVaultId, ct);
+            var result = await _bootstrapper.BootstrapAsync(ResolveVaultId(), ct);
             if (!result.IsSuccess || result.Value is null)
             {
                 ErrorMessage = result.Error is { } err ? $"{err.Code} ({err.I18nKey})" : "Bootstrap failed.";
+                HasError = true;
                 return;
             }
 
@@ -86,7 +112,7 @@ public sealed partial class DashboardViewModel(
             LogsDirectoryText = d.LogsDirectory;
             DatabasePathText = d.DatabasePath;
             SettingsRecovered = d.SettingsRecoveredFromCorruption;
-            CurrentLanguage = settingsService.Current.Language;
+            CurrentLanguage = _settingsService.Current.Language;
         }
         catch (OperationCanceledException)
         {
@@ -94,8 +120,9 @@ public sealed partial class DashboardViewModel(
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Unexpected error initializing dashboard diagnostics.");
+            _logger.LogError(ex, "Unexpected error initializing dashboard diagnostics.");
             ErrorMessage = "INTERNAL_UNEXPECTED";
+            HasError = true;
         }
         finally
         {
@@ -107,15 +134,20 @@ public sealed partial class DashboardViewModel(
     public async Task RunIntegrityCheckAsync(CancellationToken ct = default)
     {
         IntegrityStatus = "Checking...";
-        var result = await bootstrapper.RunIntegrityCheckAsync(DefaultVaultId, ct);
+        var result = await _bootstrapper.RunIntegrityCheckAsync(ResolveVaultId(), ct);
         IntegrityStatus = result.IsSuccess ? (result.Value ?? "unknown").ToUpperInvariant() : (result.Error?.Code ?? "FAILED");
     }
 
     public async Task ToggleLanguageAsync()
     {
-        var next = string.Equals(settingsService.Current.Language, "vi", StringComparison.OrdinalIgnoreCase) ? "en" : "vi";
-        var updated = settingsService.Current with { Language = next };
-        await settingsService.SaveAsync(updated);
+        var next = string.Equals(_settingsService.Current.Language, "vi", StringComparison.OrdinalIgnoreCase) ? "en" : "vi";
+        var updated = _settingsService.Current with { Language = next };
+        await _settingsService.SaveAsync(updated);
         CurrentLanguage = next;
+    }
+
+    public void Dispose()
+    {
+        _vaultService.ActiveVaultChanged -= OnActiveVaultChanged;
     }
 }

@@ -122,4 +122,26 @@
   <data name="About.ChannelValue" xml:space="preserve"><value>Stable (Cập nhật im lặng Inno Setup)</value></data>
   <data name="About.UpdateNote" xml:space="preserve"><value>Dữ liệu Vault trong %LocalAppData%\LedgerVault\vaults\ luôn được bảo toàn khi cập nhật hoặc gỡ cài đặt.</value></data>
   <data name="About.Copyright" xml:space="preserve"><value>© 2026 LedgerVault. Phần mềm tài chính cá nhân cục bộ — không thu thập dữ liệu.</value></data>
+
+  <data name="Accounts.Title" xml:space="preserve"><value>Tài khoản &amp; Ví</value></data>
+  <data name="Accounts.Subtitle" xml:space="preserve"><value>Quản lý tiền mặt, ngân hàng, tiết kiệm, thẻ tín dụng và số dư đầu kỳ.</value></data>
+  <data name="Accounts.AddButton" xml:space="preserve"><value>Thêm tài khoản</value></data>
+  <data name="Accounts.Refresh" xml:space="preserve"><value>Làm mới</value></data>
+  <data name="Accounts.TotalAssets" xml:space="preserve"><value>TỔNG TÀI SẢN (VND)</value></data>
+  <data name="Accounts.TotalLiabilities" xml:space="preserve"><value>TỔNG NỢ (VND)</value></data>
+  <data name="Accounts.CountLabel" xml:space="preserve"><value>SỐ TÀI KHOẢN</value></data>
+  <data name="Accounts.Empty" xml:space="preserve"><value>Chưa có tài khoản nào. Nhấn "Thêm tài khoản" để tạo ví đầu tiên.</value></data>
+  <data name="Accounts.ActiveOnly" xml:space="preserve"><value>Đang hoạt động</value></data>
+  <data name="Accounts.ShowArchived" xml:space="preserve"><value>Hiện đã lưu trữ</value></data>
+  <data name="Accounts.Archive" xml:space="preserve"><value>Lưu trữ</value></data>
+  <data name="Accounts.Unarchive" xml:space="preserve"><value>Khôi phục</value></data>
+  <data name="Accounts.CreateTitle" xml:space="preserve"><value>Tạo tài khoản mới</value></data>
+  <data name="Accounts.EditTitle" xml:space="preserve"><value>Sửa tài khoản</value></data>
+  <data name="Accounts.NameHeader" xml:space="preserve"><value>Tên tài khoản</value></data>
+  <data name="Accounts.NamePlaceholder" xml:space="preserve"><value>Ví tiền mặt, Vietcombank, Visa...</value></data>
+  <data name="Accounts.TypeHeader" xml:space="preserve"><value>Loại tài khoản</value></data>
+  <data name="Accounts.SubTypeHeader" xml:space="preserve"><value>Phân loại chi tiết</value></data>
+  <data name="Accounts.CurrencyHeader" xml:space="preserve"><value>Tiền tệ</value></data>
+  <data name="Accounts.OpeningBalanceHeader" xml:space="preserve"><value>Số dư đầu kỳ (tùy chọn, đơn vị nhỏ nhất)</value></data>
+  <data name="Accounts.IsLiquid" xml:space="preserve"><value>Thanh khoản cao (chi tiêu ngay)</value></data>
 </root>

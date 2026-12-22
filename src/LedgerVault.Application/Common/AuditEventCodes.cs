@@ -17,4 +17,7 @@ public static class AuditEventCodes
     public const string EntryReversal = "ENTRY_REVERSAL";
     public const string EntryVoid = "ENTRY_VOID";
     public const string ImportCompleted = "IMPORT_COMPLETED";
+    public const string AccountCreated = "ACCOUNT_CREATED";
+    public const string AccountUpdated = "ACCOUNT_UPDATED";
+    public const string AccountArchived = "ACCOUNT_ARCHIVED";
 }

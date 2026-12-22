@@ -122,4 +122,26 @@
   <data name="About.ChannelValue" xml:space="preserve"><value>Stable (Inno Setup Silent Update)</value></data>
   <data name="About.UpdateNote" xml:space="preserve"><value>Vault data inside %LocalAppData%\LedgerVault\vaults\ is always preserved across updates and uninstalls.</value></data>
   <data name="About.Copyright" xml:space="preserve"><value>© 2026 LedgerVault. Local-first personal wealth software — zero telemetry.</value></data>
+
+  <data name="Accounts.Title" xml:space="preserve"><value>Accounts &amp; Wallets</value></data>
+  <data name="Accounts.Subtitle" xml:space="preserve"><value>Manage cash, bank accounts, savings, cards, and opening balances.</value></data>
+  <data name="Accounts.AddButton" xml:space="preserve"><value>Add Account</value></data>
+  <data name="Accounts.Refresh" xml:space="preserve"><value>Refresh</value></data>
+  <data name="Accounts.TotalAssets" xml:space="preserve"><value>TOTAL ASSETS (VND)</value></data>
+  <data name="Accounts.TotalLiabilities" xml:space="preserve"><value>TOTAL LIABILITIES (VND)</value></data>
+  <data name="Accounts.CountLabel" xml:space="preserve"><value>ACCOUNTS LOADED</value></data>
+  <data name="Accounts.Empty" xml:space="preserve"><value>No accounts yet. Click 'Add Account' to create your first wallet or bank account.</value></data>
+  <data name="Accounts.ActiveOnly" xml:space="preserve"><value>Active only</value></data>
+  <data name="Accounts.ShowArchived" xml:space="preserve"><value>Show archived</value></data>
+  <data name="Accounts.Archive" xml:space="preserve"><value>Archive</value></data>
+  <data name="Accounts.Unarchive" xml:space="preserve"><value>Restore</value></data>
+  <data name="Accounts.CreateTitle" xml:space="preserve"><value>Create Account</value></data>
+  <data name="Accounts.EditTitle" xml:space="preserve"><value>Edit Account</value></data>
+  <data name="Accounts.NameHeader" xml:space="preserve"><value>Account Name</value></data>
+  <data name="Accounts.NamePlaceholder" xml:space="preserve"><value>Cash Wallet, Vietcombank, Visa...</value></data>
+  <data name="Accounts.TypeHeader" xml:space="preserve"><value>Account Type</value></data>
+  <data name="Accounts.SubTypeHeader" xml:space="preserve"><value>Sub-Type</value></data>
+  <data name="Accounts.CurrencyHeader" xml:space="preserve"><value>Currency</value></data>
+  <data name="Accounts.OpeningBalanceHeader" xml:space="preserve"><value>Opening Balance (optional, minor units)</value></data>
+  <data name="Accounts.IsLiquid" xml:space="preserve"><value>Liquid (immediately spendable)</value></data>
 </root>

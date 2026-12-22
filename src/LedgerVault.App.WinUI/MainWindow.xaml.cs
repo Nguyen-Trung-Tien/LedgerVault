@@ -234,6 +234,9 @@ public sealed partial class MainWindow : Window
             case "dashboard":
                 ContentFrame.Navigate(typeof(DashboardPage));
                 break;
+            case "accounts":
+                ContentFrame.Navigate(typeof(AccountsPage));
+                break;
             case "lock":
                 ContentFrame.Navigate(typeof(AppLockPage));
                 break;

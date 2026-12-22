@@ -40,6 +40,12 @@
                      Title="Settings Recovered"
                      Message="Corrupt settings.json was backed up and default configuration was restored automatically." />
 
+            <InfoBar IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
+                     Severity="Error"
+                     IsClosable="True"
+                     Title="Startup / Database Error"
+                     Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" />
+
             <!-- Asymmetric Top Banner (58 : 42) -->
             <Grid ColumnSpacing="16">
                 <Grid.ColumnDefinitions>
