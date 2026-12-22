@@ -114,4 +114,12 @@
   <data name="Error.Conflict.OptimisticLock" xml:space="preserve"><value>Dữ liệu đã thay đổi bởi tác vụ khác. Vui lòng tải lại.</value></data>
   <data name="Error.Conflict.DuplicateName" xml:space="preserve"><value>Tên đã tồn tại.</value></data>
   <data name="Error.Internal.Unexpected" xml:space="preserve"><value>Đã xảy ra lỗi ngoài ý muốn. Vui lòng kiểm tra nhật ký.</value></data>
+
+  <data name="About.UpdateStatus" xml:space="preserve"><value>Sẵn sàng cập nhật tự động</value></data>
+  <data name="About.UpdatesHeading" xml:space="preserve"><value>Cập nhật &amp; Môi trường chạy</value></data>
+  <data name="About.RuntimeLabel" xml:space="preserve"><value>NỀN TẢNG</value></data>
+  <data name="About.ChannelLabel" xml:space="preserve"><value>KÊNH CẬP NHẬT</value></data>
+  <data name="About.ChannelValue" xml:space="preserve"><value>Stable (Cập nhật im lặng Inno Setup)</value></data>
+  <data name="About.UpdateNote" xml:space="preserve"><value>Dữ liệu Vault trong %LocalAppData%\LedgerVault\vaults\ luôn được bảo toàn khi cập nhật hoặc gỡ cài đặt.</value></data>
+  <data name="About.Copyright" xml:space="preserve"><value>© 2026 LedgerVault. Phần mềm tài chính cá nhân cục bộ — không thu thập dữ liệu.</value></data>
 </root>

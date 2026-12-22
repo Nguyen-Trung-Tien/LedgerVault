@@ -16,4 +16,5 @@ public sealed class MotionPreferences
     public TimeSpan PanelSlideDuration => IsReducedMotion ? TimeSpan.Zero : TimeSpan.FromMilliseconds(220);
     public TimeSpan VaultTransitionDuration => IsReducedMotion ? TimeSpan.Zero : TimeSpan.FromMilliseconds(240);
     public TimeSpan StateSwapDuration => IsReducedMotion ? TimeSpan.Zero : TimeSpan.FromMilliseconds(150);
+    public TimeSpan PressFeedbackDuration => IsReducedMotion ? TimeSpan.Zero : TimeSpan.FromMilliseconds(120);
 }

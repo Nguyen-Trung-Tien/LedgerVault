@@ -55,9 +55,11 @@
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <FontIcon Glyph="&#xE72E;" FontSize="15" Foreground="{ThemeResource Brush.Accent.Signature}" />
-                                <TextBlock Text="Encrypted Storage &amp; WAL" Style="{StaticResource SectionTitleTextStyle}" />
+                            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                <Border Style="{StaticResource TactileIconBadgeStyle}">
+                                    <FontIcon Glyph="&#xE72E;" FontSize="14" Foreground="{ThemeResource Brush.Accent.Emerald}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <TextBlock Text="Encrypted Storage &amp; WAL" Style="{StaticResource SectionTitleTextStyle}" VerticalAlignment="Center" />
                             </StackPanel>
                             <Border Grid.Column="1"
                                     Background="{ThemeResource Brush.Badge.BrassBg}"
@@ -130,9 +132,11 @@
                 <!-- Right: Session, Logging & Quick Controls -->
                 <Border Grid.Column="1" Style="{StaticResource ObsidianCardStyle}">
                     <StackPanel Spacing="14">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <FontIcon Glyph="&#xE9D9;" FontSize="15" Foreground="{ThemeResource Brush.Accent.Brand}" />
-                            <TextBlock Text="Session &amp; Diagnostics" Style="{StaticResource SectionTitleTextStyle}" />
+                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                            <Border Style="{StaticResource TactileIconBadgeStyle}">
+                                <FontIcon Glyph="&#xE9D9;" FontSize="14" Foreground="{ThemeResource Brush.Accent.Brand}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <TextBlock Text="Session &amp; Diagnostics" Style="{StaticResource SectionTitleTextStyle}" VerticalAlignment="Center" />
                         </StackPanel>
 
                         <StackPanel Spacing="2">

@@ -114,4 +114,12 @@
   <data name="Error.Conflict.OptimisticLock" xml:space="preserve"><value>The record was modified by another operation. Please reload.</value></data>
   <data name="Error.Conflict.DuplicateName" xml:space="preserve"><value>That name already exists.</value></data>
   <data name="Error.Internal.Unexpected" xml:space="preserve"><value>An unexpected error occurred. Please check the diagnostic logs.</value></data>
+
+  <data name="About.UpdateStatus" xml:space="preserve"><value>Auto-Update Ready</value></data>
+  <data name="About.UpdatesHeading" xml:space="preserve"><value>Updates &amp; Runtime Environment</value></data>
+  <data name="About.RuntimeLabel" xml:space="preserve"><value>RUNTIME</value></data>
+  <data name="About.ChannelLabel" xml:space="preserve"><value>UPDATE CHANNEL</value></data>
+  <data name="About.ChannelValue" xml:space="preserve"><value>Stable (Inno Setup Silent Update)</value></data>
+  <data name="About.UpdateNote" xml:space="preserve"><value>Vault data inside %LocalAppData%\LedgerVault\vaults\ is always preserved across updates and uninstalls.</value></data>
+  <data name="About.Copyright" xml:space="preserve"><value>© 2026 LedgerVault. Local-first personal wealth software — zero telemetry.</value></data>
 </root>

@@ -29,9 +29,18 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
 
-            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                <FontIcon Glyph="&#xE72E;" FontSize="14" Foreground="{ThemeResource Brush.Accent.Signature}" />
-                <TextBlock Text="LedgerVault" FontSize="13" FontWeight="SemiBold" Foreground="{ThemeResource Brush.Text.Primary}" />
+            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <Image Source="ms-appx:///Assets/logo-mark-64.png"
+                       Width="20"
+                       Height="20"
+                       Stretch="Uniform"
+                       VerticalAlignment="Center"
+                       AutomationProperties.Name="LedgerVault Logo" />
+                <TextBlock Text="LedgerVault"
+                           FontSize="13"
+                           FontWeight="SemiBold"
+                           VerticalAlignment="Center"
+                           Foreground="{ThemeResource Brush.Text.Primary}" />
                 <Border Background="{ThemeResource Brush.Badge.BrassBg}"
                         CornerRadius="{StaticResource Radius.XS}"
                         Padding="6,1"

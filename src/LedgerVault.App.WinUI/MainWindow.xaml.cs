@@ -55,6 +55,12 @@ public sealed partial class MainWindow : Window
         var windowId = Win32Interop.GetWindowIdFromWindow(hwnd);
         _appWindow = AppWindow.GetFromWindowId(windowId);
 
+        var iconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "LedgerVault.ico");
+        if (File.Exists(iconPath))
+        {
+            _appWindow.SetIcon(iconPath);
+        }
+
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(AppTitleBar);
 
@@ -116,7 +122,7 @@ public sealed partial class MainWindow : Window
     {
         if (isWindowActive && _uiSettings.AdvancedEffectsEnabled && MicaController.IsSupported())
         {
-            SystemBackdrop = new MicaBackdrop();
+            SystemBackdrop = new MicaBackdrop { Kind = MicaKind.BaseAlt };
         }
         else
         {
@@ -233,6 +239,9 @@ public sealed partial class MainWindow : Window
                 break;
             case "logs":
                 ContentFrame.Navigate(typeof(LogsDiagnosticsPage));
+                break;
+            case "about":
+                ContentFrame.Navigate(typeof(AboutPage));
                 break;
             default:
                 var info = CommandItems.FirstOrDefault(i => i.Tag == tag);
