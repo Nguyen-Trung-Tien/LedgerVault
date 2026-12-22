@@ -10,6 +10,7 @@
                 <ResourceDictionary Source="ms-appx:///Themes/ObsidianVaultTheme.xaml" />
             </ResourceDictionary.MergedDictionaries>
             <conv:InverseBoolConverter x:Key="InverseBoolConverter" />
+            <conv:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisibilityConverter" />
         </ResourceDictionary>
     </Application.Resources>
 </Application>

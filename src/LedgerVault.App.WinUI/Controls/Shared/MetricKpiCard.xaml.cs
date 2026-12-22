@@ -27,6 +27,7 @@ public sealed partial class MetricKpiCard : UserControl
     public MetricKpiCard()
     {
         InitializeComponent();
+        ActualThemeChanged += (_, _) => SyncVisuals();
         SyncVisuals();
     }
 
@@ -99,8 +100,7 @@ public sealed partial class MetricKpiCard : UserControl
             _ => "Brush.Text.Primary"
         };
 
-        if (global::Microsoft.UI.Xaml.Application.Current.Resources.TryGetValue(brushKey, out var brushObj)
-            && brushObj is Brush brush)
+        if (Services.ThemeService.ResolveBrush(brushKey, this) is Brush brush)
         {
             ValueBlock.Foreground = brush;
         }

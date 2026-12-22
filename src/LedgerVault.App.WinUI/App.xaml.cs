@@ -144,10 +144,11 @@ public partial class App : Microsoft.UI.Xaml.Application
             try
             {
                 var loc = Services.GetService<LocalizationService>();
+                var refLabel = loc?.GetString("Error.Internal.ReferenceId", "Reference ID") ?? "Reference ID";
                 var dialog = new Microsoft.UI.Xaml.Controls.ContentDialog
                 {
                     Title = loc?.GetString("Error.Internal.Unexpected", "Unexpected Error") ?? "Unexpected Error",
-                    Content = $"An unexpected error occurred. Reference ID: {correlationId}",
+                    Content = $"{refLabel}: {correlationId}",
                     CloseButtonText = loc?.GetString("Common.Close", "Close") ?? "Close",
                     XamlRoot = xamlRoot
                 };

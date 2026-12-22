@@ -17,7 +17,10 @@
   <data name="App.Subtitle" xml:space="preserve"><value>Local-First Personal Wealth &amp; Cashflow OS</value></data>
   <data name="TitleBar.VaultBadge" xml:space="preserve"><value>Default Vault</value></data>
   <data name="TitleBar.SearchPlaceholder" xml:space="preserve"><value>Quick search commands or pages (Ctrl+K)</value></data>
+  <data name="TitleBar.QuickSearch" xml:space="preserve"><value>Quick search (Ctrl+K)</value></data>
   <data name="TitleBar.PrivacyMask" xml:space="preserve"><value>Toggle privacy mask</value></data>
+  <data name="TitleBar.PrivacyMaskTooltip" xml:space="preserve"><value>Privacy Mask (Ctrl+Shift+M)</value></data>
+  <data name="TitleBar.SwitchVaultTooltip" xml:space="preserve"><value>Switch or manage Vaults</value></data>
 
   <data name="Nav.Dashboard" xml:space="preserve"><value>Dashboard</value></data>
   <data name="Nav.Transactions" xml:space="preserve"><value>Transactions &amp; Ledger</value></data>
@@ -114,6 +117,7 @@
   <data name="Error.Conflict.OptimisticLock" xml:space="preserve"><value>The record was modified by another operation. Please reload.</value></data>
   <data name="Error.Conflict.DuplicateName" xml:space="preserve"><value>That name already exists.</value></data>
   <data name="Error.Internal.Unexpected" xml:space="preserve"><value>An unexpected error occurred. Please check the diagnostic logs.</value></data>
+  <data name="Error.Internal.ReferenceId" xml:space="preserve"><value>Reference ID</value></data>
 
   <data name="About.UpdateStatus" xml:space="preserve"><value>Manual Check</value></data>
   <data name="About.CheckUpdates" xml:space="preserve"><value>Check for Updates</value></data>
@@ -132,6 +136,9 @@
 
   <data name="Transactions.Title" xml:space="preserve"><value>Transactions &amp; Ledger</value></data>
   <data name="Transactions.Subtitle" xml:space="preserve"><value>Double-entry journal entries with transfer, reconcile lock, reversal, and optimistic locking.</value></data>
+  <data name="Transactions.InspectorTitle" xml:space="preserve"><value>Journal Entry Details</value></data>
+  <data name="Transactions.InspectorEmpty" xml:space="preserve"><value>Select a journal entry to inspect balanced Debit/Credit lines.</value></data>
+  <data name="Transactions.LinesHeading" xml:space="preserve"><value>DOUBLE-ENTRY LINES</value></data>
   <data name="Transactions.SearchPlaceholder" xml:space="preserve"><value>Search description or notes...</value></data>
   <data name="Transactions.NewTransfer" xml:space="preserve"><value>New Transfer</value></data>
   <data name="Transactions.VolumeLabel" xml:space="preserve"><value>POSTED VOLUME (VND)</value></data>

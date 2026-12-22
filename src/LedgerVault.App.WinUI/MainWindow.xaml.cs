@@ -40,6 +40,7 @@ public sealed partial class MainWindow : Window
     private readonly InactivityLockService _inactivityLockService;
     private string _currentTag = "dashboard";
     private bool _suppressNavSelection;
+    private bool _isWindowActive = true;
 
     private static readonly (string Tag, string I18nKey, string FallbackTitle, string Glyph)[] CommandItems =
     [
@@ -97,11 +98,15 @@ public sealed partial class MainWindow : Window
         _privacyMask.SetMasked(_settingsService.Current.PrivacyMaskEnabled);
 
         _loc.LanguageChanged += OnLanguageChanged;
+        _themeService.ThemeApplied += OnThemeApplied;
+        RootGrid.ActualThemeChanged += OnRootActualThemeChanged;
         _vaultService.ActiveVaultChanged += OnActiveVaultChanged;
         _inactivityLockService.LockRequested += OnInactivityLockRequested;
         Activated += OnWindowActivated;
         Closed += OnWindowClosed;
         _appWindow.Changed += OnAppWindowChanged;
+
+        SyncTitleBarTheme(isActive: true);
 
         _inactivityLockService.Start(DispatcherQueue);
         _ = RefreshActiveVaultBadgeAsync();
@@ -242,14 +247,73 @@ public sealed partial class MainWindow : Window
 
     private void OnWindowActivated(object sender, WindowActivatedEventArgs args)
     {
-        var isActive = args.WindowActivationState != WindowActivationState.Deactivated;
-        ApplyBackdropWithFallback(isActive);
+        _isWindowActive = args.WindowActivationState != WindowActivationState.Deactivated;
+        ApplyBackdropWithFallback(_isWindowActive);
+        SyncTitleBarTheme(_isWindowActive);
+    }
 
+    private void OnThemeApplied(object? sender, ElementTheme theme)
+    {
+        DispatcherQueue.TryEnqueue(() => SyncTitleBarTheme(_isWindowActive));
+    }
+
+    private void OnRootActualThemeChanged(FrameworkElement sender, object args)
+    {
+        SyncTitleBarTheme(_isWindowActive);
+    }
+
+    private void SyncTitleBarTheme(bool isActive)
+    {
+        var theme = RootGrid.ActualTheme;
         var titleBarBgKey = isActive ? "Brush.Surface.L1" : "Brush.Surface.L1.Inactive";
-        if (global::Microsoft.UI.Xaml.Application.Current.Resources.TryGetValue(titleBarBgKey, out var brushObj)
-            && brushObj is Brush brush)
+        if (ThemeService.ResolveBrush(titleBarBgKey, theme) is Brush titleBarBrush)
         {
-            AppTitleBar.Background = brush;
+            AppTitleBar.Background = titleBarBrush;
+        }
+
+        if (!AppWindowTitleBar.IsCustomizationSupported())
+        {
+            return;
+        }
+
+        var titleBar = _appWindow.TitleBar;
+        var bgColor = ThemeService.ResolveColor(titleBarBgKey, theme);
+        var fgColor = ThemeService.ResolveColor("Brush.Text.Primary", theme);
+        var inactiveFgColor = ThemeService.ResolveColor("Brush.Text.Secondary.Inactive", theme);
+        var hoverBgColor = ThemeService.ResolveColor("Brush.Row.Hover", theme);
+        var pressedBgColor = ThemeService.ResolveColor("Brush.Row.Selected", theme);
+
+        titleBar.ButtonBackgroundColor = Colors.Transparent;
+        titleBar.ButtonInactiveBackgroundColor = Colors.Transparent;
+
+        if (bgColor is { } bg)
+        {
+            titleBar.BackgroundColor = bg;
+            titleBar.InactiveBackgroundColor = bg;
+        }
+
+        if (fgColor is { } fg)
+        {
+            titleBar.ForegroundColor = fg;
+            titleBar.ButtonForegroundColor = fg;
+            titleBar.ButtonHoverForegroundColor = fg;
+            titleBar.ButtonPressedForegroundColor = fg;
+        }
+
+        if (inactiveFgColor is { } ifg)
+        {
+            titleBar.InactiveForegroundColor = ifg;
+            titleBar.ButtonInactiveForegroundColor = ifg;
+        }
+
+        if (hoverBgColor is { } hbg)
+        {
+            titleBar.ButtonHoverBackgroundColor = hbg;
+        }
+
+        if (pressedBgColor is { } pbg)
+        {
+            titleBar.ButtonPressedBackgroundColor = pbg;
         }
     }
 
@@ -274,6 +338,8 @@ public sealed partial class MainWindow : Window
     {
         Closed -= OnWindowClosed;
         _loc.LanguageChanged -= OnLanguageChanged;
+        _themeService.ThemeApplied -= OnThemeApplied;
+        RootGrid.ActualThemeChanged -= OnRootActualThemeChanged;
         _vaultService.ActiveVaultChanged -= OnActiveVaultChanged;
         _inactivityLockService.LockRequested -= OnInactivityLockRequested;
         _inactivityLockService.Stop();
@@ -377,6 +443,11 @@ public sealed partial class MainWindow : Window
                     item.Content = _loc.GetString(def.I18nKey, def.FallbackTitle);
                 }
             }
+        }
+
+        if (NavView.SettingsItem is NavigationViewItem settingsItem)
+        {
+            settingsItem.Content = _loc.GetString("Nav.Settings", "Settings");
         }
     }
 

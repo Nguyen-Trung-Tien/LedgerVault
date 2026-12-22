@@ -24,6 +24,11 @@ public sealed class DialogService(LocalizationService loc)
 {
     public static void ApplyObsidianDialogStyle(ContentDialog dialog)
     {
+        if (dialog.XamlRoot?.Content is FrameworkElement rootElement)
+        {
+            dialog.RequestedTheme = rootElement.ActualTheme;
+        }
+
         var resources = global::Microsoft.UI.Xaml.Application.Current.Resources;
         if (resources.TryGetValue("ObsidianContentDialogStyle", out var styleObj) && styleObj is Style style)
         {
@@ -59,7 +64,7 @@ public sealed class DialogService(LocalizationService loc)
             _ => ("\uE946", "Brush.Accent.Brand", ContentDialogButton.Primary)
         };
 
-        var body = BuildDialogBody(glyph, accentKey, message);
+        var body = BuildDialogBody(glyph, accentKey, message, xamlRoot);
 
         var dialog = new ContentDialog
         {
@@ -92,7 +97,7 @@ public sealed class DialogService(LocalizationService loc)
         var dialog = new ContentDialog
         {
             Title = title,
-            Content = BuildDialogBody("\uE7BA", "Brush.Status.Warning", message),
+            Content = BuildDialogBody("\uE7BA", "Brush.Status.Warning", message, xamlRoot),
             CloseButtonText = closeText ?? loc.GetString("Common.Close", "Close"),
             DefaultButton = ContentDialogButton.Close,
             XamlRoot = xamlRoot
@@ -111,7 +116,7 @@ public sealed class DialogService(LocalizationService loc)
         var dialog = new ContentDialog
         {
             Title = title,
-            Content = BuildDialogBody("\uE930", "Brush.Status.Income", message),
+            Content = BuildDialogBody("\uE930", "Brush.Status.Income", message, xamlRoot),
             PrimaryButtonText = closeText ?? loc.GetString("Common.Close", "Close"),
             DefaultButton = ContentDialogButton.Primary,
             XamlRoot = xamlRoot
@@ -144,8 +149,9 @@ public sealed class DialogService(LocalizationService loc)
             loc.GetString("Dialog.Discard", "Discard"),
             loc.GetString("Dialog.KeepEditing", "Keep Editing"));
 
-    private static StackPanel BuildDialogBody(string glyph, string accentKey, string message)
+    private static StackPanel BuildDialogBody(string glyph, string accentKey, string message, XamlRoot? xamlRoot = null)
     {
+        var theme = xamlRoot?.Content is FrameworkElement fe ? fe.ActualTheme : ElementTheme.Default;
         var icon = new FontIcon
         {
             Glyph = glyph,
@@ -153,8 +159,7 @@ public sealed class DialogService(LocalizationService loc)
             VerticalAlignment = VerticalAlignment.Top,
             Margin = new Thickness(0, 2, 0, 0)
         };
-        if (global::Microsoft.UI.Xaml.Application.Current.Resources.TryGetValue(accentKey, out var brushObj)
-            && brushObj is Brush brush)
+        if (ThemeService.ResolveBrush(accentKey, theme) is Brush brush)
         {
             icon.Foreground = brush;
         }
@@ -166,8 +171,7 @@ public sealed class DialogService(LocalizationService loc)
             FontSize = 13,
             VerticalAlignment = VerticalAlignment.Center
         };
-        if (global::Microsoft.UI.Xaml.Application.Current.Resources.TryGetValue("Brush.Text.Primary", out var textBrushObj)
-            && textBrushObj is Brush textBrush)
+        if (ThemeService.ResolveBrush("Brush.Text.Primary", theme) is Brush textBrush)
         {
             text.Foreground = textBrush;
         }

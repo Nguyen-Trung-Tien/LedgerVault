@@ -17,7 +17,10 @@
   <data name="App.Subtitle" xml:space="preserve"><value>Hệ điều hành tài chính cá nhân cục bộ</value></data>
   <data name="TitleBar.VaultBadge" xml:space="preserve"><value>Vault Mặc định</value></data>
   <data name="TitleBar.SearchPlaceholder" xml:space="preserve"><value>Tìm nhanh lệnh hoặc trang (Ctrl+K)</value></data>
+  <data name="TitleBar.QuickSearch" xml:space="preserve"><value>Tìm nhanh (Ctrl+K)</value></data>
   <data name="TitleBar.PrivacyMask" xml:space="preserve"><value>Ẩn/hiện số tiền</value></data>
+  <data name="TitleBar.PrivacyMaskTooltip" xml:space="preserve"><value>Ẩn/hiện số tiền (Ctrl+Shift+M)</value></data>
+  <data name="TitleBar.SwitchVaultTooltip" xml:space="preserve"><value>Chuyển hoặc quản lý Vault</value></data>
 
   <data name="Nav.Dashboard" xml:space="preserve"><value>Tổng quan</value></data>
   <data name="Nav.Transactions" xml:space="preserve"><value>Giao dịch &amp; Sổ cái</value></data>
@@ -114,6 +117,7 @@
   <data name="Error.Conflict.OptimisticLock" xml:space="preserve"><value>Dữ liệu đã thay đổi bởi tác vụ khác. Vui lòng tải lại.</value></data>
   <data name="Error.Conflict.DuplicateName" xml:space="preserve"><value>Tên đã tồn tại.</value></data>
   <data name="Error.Internal.Unexpected" xml:space="preserve"><value>Đã xảy ra lỗi ngoài ý muốn. Vui lòng kiểm tra nhật ký.</value></data>
+  <data name="Error.Internal.ReferenceId" xml:space="preserve"><value>Mã tham chiếu lỗi</value></data>
 
   <data name="About.UpdateStatus" xml:space="preserve"><value>Kiểm tra thủ công</value></data>
   <data name="About.CheckUpdates" xml:space="preserve"><value>Kiểm tra cập nhật</value></data>
@@ -132,6 +136,9 @@
 
   <data name="Transactions.Title" xml:space="preserve"><value>Giao dịch &amp; Sổ cái</value></data>
   <data name="Transactions.Subtitle" xml:space="preserve"><value>Bút toán kép với chuyển khoản nội bộ, khóa đối soát, đảo bút toán và khóa lạc quan.</value></data>
+  <data name="Transactions.InspectorTitle" xml:space="preserve"><value>Chi tiết bút toán</value></data>
+  <data name="Transactions.InspectorEmpty" xml:space="preserve"><value>Chọn một bút toán để kiểm tra các dòng Nợ/Có cân bằng.</value></data>
+  <data name="Transactions.LinesHeading" xml:space="preserve"><value>CÁC DÒNG BÚT TOÁN KÉP</value></data>
   <data name="Transactions.SearchPlaceholder" xml:space="preserve"><value>Tìm diễn giải hoặc ghi chú...</value></data>
   <data name="Transactions.NewTransfer" xml:space="preserve"><value>Chuyển khoản mới</value></data>
   <data name="Transactions.VolumeLabel" xml:space="preserve"><value>TỔNG GIÁ TRỊ ĐÃ GHI SỔ (VND)</value></data>

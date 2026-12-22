@@ -74,13 +74,12 @@ public sealed partial class StatusBadge : UserControl
             _ => ("Brush.Badge.BrassBg", "Brush.Accent.Signature")
         };
 
-        var resources = global::Microsoft.UI.Xaml.Application.Current.Resources;
-        if (resources.TryGetValue(bgKey, out var bgObj) && bgObj is Brush bgBrush)
+        if (Services.ThemeService.ResolveBrush(bgKey, this) is Brush bgBrush)
         {
             BadgeBorder.Background = bgBrush;
         }
 
-        if (resources.TryGetValue(fgKey, out var fgObj) && fgObj is Brush fgBrush)
+        if (Services.ThemeService.ResolveBrush(fgKey, this) is Brush fgBrush)
         {
             BadgeText.Foreground = fgBrush;
             BadgeIcon.Foreground = fgBrush;

@@ -128,16 +128,8 @@ public sealed partial class SparklineChart : UserControl
         PlotCanvas.Children.Add(dot);
     }
 
-    private Brush ResolveBrush(string key, string fallbackKey)
-    {
-        if (global::Microsoft.UI.Xaml.Application.Current.Resources.TryGetValue(key, out var b) && b is Brush brush)
-        {
-            return brush;
-        }
-        if (global::Microsoft.UI.Xaml.Application.Current.Resources.TryGetValue(fallbackKey, out var fb) && fb is Brush fbrush)
-        {
-            return fbrush;
-        }
-        return new SolidColorBrush(Microsoft.UI.Colors.SteelBlue);
-    }
+    private Brush ResolveBrush(string key, string fallbackKey) =>
+        Services.ThemeService.ResolveBrush(key, this)
+        ?? Services.ThemeService.ResolveBrush(fallbackKey, this)
+        ?? new SolidColorBrush(Microsoft.UI.Colors.SteelBlue);
 }

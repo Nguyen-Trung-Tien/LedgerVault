@@ -94,12 +94,6 @@ public sealed partial class AllocationBarChart : UserControl
         }
     }
 
-    private static Brush ResolveBrush(string key)
-    {
-        if (global::Microsoft.UI.Xaml.Application.Current.Resources.TryGetValue(key, out var obj) && obj is Brush b)
-        {
-            return b;
-        }
-        return new SolidColorBrush(Microsoft.UI.Colors.SteelBlue);
-    }
+    private Brush ResolveBrush(string key) =>
+        Services.ThemeService.ResolveBrush(key, this) ?? new SolidColorBrush(Microsoft.UI.Colors.SteelBlue);
 }

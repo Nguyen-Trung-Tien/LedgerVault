@@ -51,7 +51,7 @@
                                            Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay}" />
                         <ListView ItemsSource="{x:Bind ViewModel.RecentLogLines}"
                                   SelectionMode="Single"
-                                  Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay, Converter={StaticResource InverseBoolConverter}}">
+                                  Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay, Converter={StaticResource InverseBoolToVisibilityConverter}}">
                             <ListView.ItemTemplate>
                                 <DataTemplate x:DataType="x:String">
                                     <TextBlock Text="{x:Bind}"

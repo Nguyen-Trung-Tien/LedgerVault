@@ -207,7 +207,7 @@
                                    FontSize="12.5"
                                    Foreground="{ThemeResource Brush.Text.Secondary}"
                                    TextWrapping="Wrap"
-                                   Visibility="{x:Bind ViewModel.HasSelectedEntry, Mode=OneWay, Converter={StaticResource InverseBoolConverter}}" />
+                                   Visibility="{x:Bind ViewModel.HasSelectedEntry, Mode=OneWay, Converter={StaticResource InverseBoolToVisibilityConverter}}" />
 
                         <StackPanel Spacing="10"
                                     Visibility="{x:Bind ViewModel.HasSelectedEntry, Mode=OneWay}">
