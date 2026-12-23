@@ -88,6 +88,7 @@ public sealed partial class AccountsPage : Page
         PageShell.Subtitle = _loc.GetString("Accounts.Subtitle", "Manage cash, bank accounts, savings, cards, and opening balances.");
         AddAccountText.Text = _loc.GetString("Accounts.AddButton", "Add Wallet");
         RefreshText.Text = _loc.GetString("Accounts.Refresh", "Refresh");
+        StarterBundleText.Text = _loc.GetString("Accounts.CreateStarterBundle", "Tạo nhanh bộ ví mẫu");
         TotalAssetsCard.Label = _loc.GetString("Accounts.TotalAssets", "TỔNG TÀI SẢN");
         TotalLiabilitiesCard.Label = _loc.GetString("Accounts.TotalLiabilities", "TỔNG NỢ PHẢI TRẢ");
         CountCard.Label = _loc.GetString("Accounts.CountLabel", "SỐ TÀI KHOẢN");
@@ -113,6 +114,13 @@ public sealed partial class AccountsPage : Page
     private async void OnCreateAccountClick(object sender, RoutedEventArgs e)
     {
         await ShowCreateAccountDialogAsync();
+    }
+
+    private async void OnCreateStarterBundleClick(object sender, RoutedEventArgs e)
+    {
+        await ViewModel.CreateAccountAsync("Tiền mặt", AccountType.Asset, AccountSubType.Cash, "VND", isLiquid: true, openingBalanceMinor: 0);
+        await ViewModel.CreateAccountAsync("Ngân hàng chính", AccountType.Asset, AccountSubType.Bank, "VND", isLiquid: true, openingBalanceMinor: 0);
+        await ViewModel.CreateAccountAsync("Quỹ tiết kiệm", AccountType.Asset, AccountSubType.Savings, "VND", isLiquid: false, openingBalanceMinor: 0);
     }
 
     private async Task ShowCreateAccountDialogAsync()
@@ -168,21 +176,22 @@ public sealed partial class AccountsPage : Page
         };
         ApplyStyleIfExists(currencyCombo, "LedgerComboBoxStyle");
 
-        var openingBox = new TextBox
+        var openingInput = new Controls.UI.CurrencyInput
         {
-            Header = _loc.GetString("Accounts.OpeningBalanceHeaderVnd", "Opening Balance (VND, whole units)"),
-            PlaceholderText = "0",
-            InputScope = new InputScope
-            {
-                Names = { new InputScopeName(InputScopeNameValue.Number) }
-            }
+            Header = _loc.GetString("Accounts.OpeningBalanceHeaderVnd", "Số dư đầu kỳ"),
+            CurrencyCode = "VND"
         };
-        ApplyStyleIfExists(openingBox, "LedgerTextBoxStyle");
 
         var liquidCheck = new CheckBox
         {
-            Content = _loc.GetString("Accounts.IsLiquid", "Liquid (immediately spendable)"),
+            Content = _loc.GetString("Accounts.IsLiquid", "Thanh khoản (dùng chi tiêu ngay)"),
             IsChecked = true
+        };
+
+        var addAnotherCheck = new CheckBox
+        {
+            Content = _loc.GetString("Accounts.SaveAndAddAnother", "Lưu & thêm ví tiếp"),
+            IsChecked = false
         };
 
         var inlineError = new InfoBar
@@ -191,6 +200,54 @@ public sealed partial class AccountsPage : Page
             IsClosable = false,
             IsOpen = false
         };
+
+        var presetLabel = new TextBlock
+        {
+            Text = _loc.GetString("Accounts.QuickPresets", "Gợi ý nhanh:"),
+            FontSize = 11.5
+        };
+        if (ThemeService.ResolveBrush("Brush.Text.Secondary", ActualTheme) is Microsoft.UI.Xaml.Media.Brush secBrush)
+        {
+            presetLabel.Foreground = secBrush;
+        }
+        var presetPanel = new Controls.Layout.ResponsiveWrapPanel { HorizontalSpacing = 6, VerticalSpacing = 6 };
+        (string Label, AccountSubType SubType, bool IsLiquid)[] presets =
+        [
+            ("Tiền mặt", AccountSubType.Cash, true),
+            ("Vietcombank", AccountSubType.Bank, true),
+            ("Techcombank", AccountSubType.Bank, true),
+            ("MB Bank", AccountSubType.Bank, true),
+            ("BIDV", AccountSubType.Bank, true),
+            ("VietinBank", AccountSubType.Bank, true),
+            ("Agribank", AccountSubType.Bank, true),
+            ("ACB", AccountSubType.Bank, true),
+            ("VPBank", AccountSubType.Bank, true),
+            ("TPBank", AccountSubType.Bank, true),
+            ("Sacombank", AccountSubType.Bank, true),
+            ("MoMo", AccountSubType.Cash, true),
+            ("ZaloPay", AccountSubType.Cash, true),
+            ("VNPay", AccountSubType.Cash, true),
+            ("ShopeePay", AccountSubType.Cash, true),
+            ("Thẻ tín dụng", AccountSubType.CreditCard, false),
+            ("Sổ tiết kiệm", AccountSubType.Savings, false),
+            ("Vàng / SJC", AccountSubType.Gold, false),
+            ("Chứng khoán", AccountSubType.Investment, false),
+            ("Khoản vay", AccountSubType.Loan, false)
+        ];
+        foreach (var p in presets)
+        {
+            var btn = new Button { Content = p.Label, MinHeight = 26, Padding = new Thickness(10, 2, 10, 2), FontSize = 11.5 };
+            ApplyStyleIfExists(btn, "LedgerButtonStyle");
+            var preset = p;
+            btn.Click += (_, _) =>
+            {
+                nameBox.Text = preset.Label;
+                var idx = subTypeOptions.FindIndex(o => o.Value == preset.SubType);
+                if (idx >= 0) subTypeCombo.SelectedIndex = idx;
+                liquidCheck.IsChecked = preset.IsLiquid;
+            };
+            presetPanel.Children.Add(btn);
+        }
 
         subTypeCombo.SelectionChanged += (_, _) =>
         {
@@ -204,20 +261,20 @@ public sealed partial class AccountsPage : Page
 
         currencyCombo.SelectionChanged += (_, _) =>
         {
-            var isUsd = string.Equals(currencyCombo.SelectedItem as string, "USD", StringComparison.OrdinalIgnoreCase);
-            openingBox.Header = isUsd
-                ? _loc.GetString("Accounts.OpeningBalanceHeaderUsd", "Opening Balance (USD, e.g. 125.50)")
-                : _loc.GetString("Accounts.OpeningBalanceHeaderVnd", "Opening Balance (VND, whole units)");
+            openingInput.CurrencyCode = currencyCombo.SelectedItem as string ?? "VND";
         };
 
-        var panel = new StackPanel { Spacing = 10, MinWidth = 400 };
+        var panel = new StackPanel { Spacing = 8, MinWidth = 400 };
         panel.Children.Add(inlineError);
+        panel.Children.Add(presetLabel);
+        panel.Children.Add(presetPanel);
         panel.Children.Add(nameBox);
         panel.Children.Add(subTypeCombo);
         panel.Children.Add(typeCombo);
         panel.Children.Add(currencyCombo);
-        panel.Children.Add(openingBox);
+        panel.Children.Add(openingInput);
         panel.Children.Add(liquidCheck);
+        panel.Children.Add(addAnotherCheck);
 
         var dialog = new ContentDialog
         {
@@ -226,9 +283,12 @@ public sealed partial class AccountsPage : Page
             PrimaryButtonText = _loc.GetString("Accounts.SaveButton", "Save Account"),
             CloseButtonText = _loc.GetString("Common.Cancel", "Cancel"),
             DefaultButton = ContentDialogButton.Primary,
+            IsPrimaryButtonEnabled = false,
             XamlRoot = XamlRoot
         };
         DialogService.ApplyObsidianDialogStyle(dialog);
+
+        nameBox.TextChanged += (_, _) => dialog.IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(nameBox.Text);
 
         dialog.PrimaryButtonClick += async (_, args) =>
         {
@@ -243,7 +303,8 @@ public sealed partial class AccountsPage : Page
             }
 
             var currency = currencyCombo.SelectedItem as string ?? "VND";
-            if (!AccountsViewModel.TryParseOpeningBalanceMinor(openingBox.Text, currency, out var openingMinor))
+            long openingMinor = 0;
+            if (!string.IsNullOrWhiteSpace(openingInput.Text) && !openingInput.TryParseMinor(out openingMinor))
             {
                 args.Cancel = true;
                 inlineError.Message = _loc.GetString("Accounts.ValidationOpeningInvalid", "Invalid opening balance.");
@@ -269,6 +330,16 @@ public sealed partial class AccountsPage : Page
                     args.Cancel = true;
                     inlineError.Message = _loc.GetErrorMessage(err);
                     inlineError.IsOpen = true;
+                    return;
+                }
+
+                if (addAnotherCheck.IsChecked == true)
+                {
+                    args.Cancel = true;
+                    nameBox.Text = string.Empty;
+                    openingInput.Text = string.Empty;
+                    inlineError.IsOpen = false;
+                    nameBox.Focus(FocusState.Programmatic);
                 }
             }
             finally
@@ -437,7 +508,70 @@ public sealed partial class AccountsPage : Page
             return;
         }
 
-        await ViewModel.DeleteAccountAsync(item);
+        var errKey = await ViewModel.DeleteAccountAsync(item);
+        if (string.Equals(errKey, "Accounts.Error.InUse", StringComparison.Ordinal))
+        {
+            await ShowAccountInUseDialogAsync(item);
+        }
+    }
+
+    private async Task ShowAccountInUseDialogAsync(AccountListItem item)
+    {
+        var confirmBox = new TextBox
+        {
+            Header = string.Format(
+                CultureInfo.CurrentCulture,
+                _loc.GetString("Accounts.ForceDeletePrompt", "Tài khoản đang có giao dịch. Gõ đúng tên \"{0}\" để xóa vĩnh viễn kèm giao dịch:"),
+                item.Name),
+            PlaceholderText = item.Name
+        };
+        ApplyStyleIfExists(confirmBox, "LedgerTextBoxStyle");
+
+        var hintText = new TextBlock
+        {
+            Text = _loc.GetString("Accounts.ForceDeleteHint", "Khuyến nghị chọn \"Lưu trữ\" để giữ nguyên toàn bộ lịch sử đối soát."),
+            FontSize = 12,
+            TextWrapping = TextWrapping.Wrap
+        };
+        if (ThemeService.ResolveBrush("Brush.Text.Secondary", ActualTheme) is Microsoft.UI.Xaml.Media.Brush secBrush)
+        {
+            hintText.Foreground = secBrush;
+        }
+
+        var panel = new StackPanel { Spacing = 10, MinWidth = 360 };
+        panel.Children.Add(hintText);
+        panel.Children.Add(confirmBox);
+
+        var dlg = new ContentDialog
+        {
+            Title = _loc.GetString("Accounts.InUseTitle", "Tài khoản đã có phát sinh"),
+            Content = panel,
+            PrimaryButtonText = _loc.GetString("Accounts.Archive", "Lưu trữ"),
+            SecondaryButtonText = _loc.GetString("Accounts.ForceDeleteBtn", "Xóa vĩnh viễn"),
+            CloseButtonText = _loc.GetString("Common.Cancel", "Hủy"),
+            DefaultButton = ContentDialogButton.Primary,
+            IsSecondaryButtonEnabled = false,
+            XamlRoot = XamlRoot
+        };
+        DialogService.ApplyObsidianDialogStyle(dlg);
+
+        confirmBox.TextChanged += (_, _) =>
+        {
+            dlg.IsSecondaryButtonEnabled = string.Equals(confirmBox.Text?.Trim(), item.Name, StringComparison.Ordinal);
+        };
+
+        var result = await dlg.ShowAsync();
+        if (result == ContentDialogResult.Primary)
+        {
+            if (!item.IsArchived)
+            {
+                await ViewModel.ToggleArchiveAsync(item);
+            }
+        }
+        else if (result == ContentDialogResult.Secondary)
+        {
+            await ViewModel.ForceDeleteAccountAsync(item);
+        }
     }
 
     private static void ApplyStyleIfExists(FrameworkElement element, string styleKey)

@@ -1,7 +1,10 @@
 using LedgerVault.App.WinUI.Controls.Shared;
+using LedgerVault.App.WinUI.Controls.UI;
 using LedgerVault.App.WinUI.Services;
 using LedgerVault.App.WinUI.ViewModels;
+using LedgerVault.Application.Interfaces;
 using LedgerVault.Domain.Entities;
+using LedgerVault.Domain.Enums;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -13,16 +16,33 @@ public sealed partial class BudgetsPage : Page
     public BudgetsViewModel ViewModel { get; }
     private readonly LocalizationService _loc;
     private readonly DialogService _dialogService;
+    private readonly ICategoryService _categoryService;
+    private readonly IVaultService _vaultService;
 
     public BudgetsPage()
     {
         ViewModel = App.Services.GetRequiredService<BudgetsViewModel>();
         _loc = App.Services.GetRequiredService<LocalizationService>();
         _dialogService = App.Services.GetRequiredService<DialogService>();
+        _categoryService = App.Services.GetRequiredService<ICategoryService>();
+        _vaultService = App.Services.GetRequiredService<IVaultService>();
         InitializeComponent();
         ApplyLocalizedText();
         Loaded += async (_, _) => await ViewModel.LoadAsync();
+        Unloaded += OnUnloaded;
+        _loc.LanguageChanged += OnLanguageChanged;
     }
+
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        Unloaded -= OnUnloaded;
+        _loc.LanguageChanged -= OnLanguageChanged;
+    }
+
+    private void OnLanguageChanged(object? sender, string _) => DispatcherQueue.TryEnqueue(ApplyLocalizedText);
+
+    private string ActiveVaultId =>
+        string.IsNullOrWhiteSpace(_vaultService.ActiveVaultId) ? "default" : _vaultService.ActiveVaultId;
 
     private void ApplyLocalizedText()
     {
@@ -38,6 +58,15 @@ public sealed partial class BudgetsPage : Page
         EmptyEnvelopesView.Title = _loc.GetString("Budgets.EmptyTitle", "No envelopes set for this month");
         EmptyEnvelopesView.Description = _loc.GetString("Budgets.EmptyDesc", "Allocate a monthly limit to an expense category to track daily burn rate.");
         EmptyEnvelopesView.ActionText = _loc.GetString("Budgets.Allocate", "Set Envelope");
+        ToolTipService.SetToolTip(MonthPickerButton, _loc.GetString("Budgets.PickMonthTooltip", "Chọn tháng/năm trên lịch"));
+    }
+
+    private async void OnBudgetCalendarDateSelected(CalendarView sender, CalendarViewSelectedDatesChangedEventArgs args)
+    {
+        if (args.AddedDates.Count == 0) return;
+        var picked = DateOnly.FromDateTime(args.AddedDates[0].DateTime);
+        BudgetMonthFlyout.Hide();
+        await ViewModel.SetMonthAsync(picked);
     }
 
     private void OnRetryClick(object sender, RoutedEventArgs e) => _ = ViewModel.LoadAsync();
@@ -79,51 +108,90 @@ public sealed partial class BudgetsPage : Page
 
     private async Task ShowAllocateDialogAsync(Category? preselected)
     {
-        var cats = ViewModel.UnallocatedCategories.ToList();
+        var isEn = string.Equals(_loc.CurrentLanguage, "en", StringComparison.OrdinalIgnoreCase);
+
+        // Load ALL expense categories so users can allocate new ones OR update existing envelope limits.
+        var allCatsRes = await _categoryService.ListCategoriesAsync(ActiveVaultId, CategoryKind.Expense);
+        var cats = allCatsRes.IsSuccess && allCatsRes.Value is not null
+            ? allCatsRes.Value.ToList()
+            : ViewModel.UnallocatedCategories.ToList();
+
         if (preselected is not null && !cats.Any(c => c.Id == preselected.Id))
         {
             cats.Insert(0, preselected);
         }
 
+        if (cats.Count == 0)
+        {
+            var goCats = await _dialogService.ConfirmAsync(
+                XamlRoot,
+                isEn ? "No expense categories yet" : "Chưa có danh mục chi tiêu",
+                isEn ? "Create at least one Expense category first before setting a budget envelope." : "Vui lòng tạo ít nhất 1 danh mục Chi tiêu trước khi đặt hạn mức ngân sách.",
+                DialogVariant.Standard,
+                isEn ? "Open Categories" : "Mở Danh mục");
+            if (goCats)
+            {
+                MainWindow.CurrentInstance?.NavigateToTag("categories");
+            }
+            return;
+        }
+
+        var initialSelection = preselected is not null
+            ? cats.FirstOrDefault(c => c.Id == preselected.Id) ?? cats[0]
+            : cats[0];
+
         var catCombo = new ComboBox
         {
-            Header = _loc.GetString("Budgets.Category", "Category"),
+            Header = _loc.GetString("Budgets.Category", isEn ? "Category" : "Danh mục chi tiêu"),
             ItemsSource = cats,
             DisplayMemberPath = "Name",
-            SelectedItem = preselected ?? cats.FirstOrDefault(),
+            SelectedItem = initialSelection,
             HorizontalAlignment = HorizontalAlignment.Stretch
         };
-        var amountBox = new NumberBox
+
+        var amountInput = new CurrencyInput
         {
-            Header = _loc.GetString("Budgets.AmountMinor", "Monthly Budget Amount"),
-            Minimum = 0,
-            Value = 2000000
+            Header = _loc.GetString("Budgets.AmountMinor", isEn ? "Monthly Budget Limit" : "Hạn mức ngân sách / tháng"),
+            CurrencyCode = "VND"
         };
+        amountInput.SetMinorValue(2_000_000);
+
         var rolloverToggle = new ToggleSwitch
         {
-            Header = _loc.GetString("Budgets.RolloverEnabled", "Enable Rollover to Next Month"),
+            Header = _loc.GetString("Budgets.RolloverEnabled", isEn ? "Enable Rollover to Next Month" : "Chuyển phần dư sang tháng sau"),
             IsOn = true
         };
 
         var panel = new StackPanel { Spacing = 10, MinWidth = 340 };
         panel.Children.Add(catCombo);
-        panel.Children.Add(amountBox);
+        panel.Children.Add(amountInput);
         panel.Children.Add(rolloverToggle);
 
         var dlg = new ContentDialog
         {
-            Title = _loc.GetString("Budgets.Allocate", "Set Budget Envelope"),
+            Title = _loc.GetString("Budgets.Allocate", isEn ? "Set Budget Envelope" : "Đặt hạn mức ngân sách"),
             Content = panel,
-            PrimaryButtonText = _loc.GetString("Common.Save", "Save"),
-            CloseButtonText = _loc.GetString("Common.Cancel", "Cancel"),
+            PrimaryButtonText = _loc.GetString("Common.Save", isEn ? "Save" : "Lưu"),
+            CloseButtonText = _loc.GetString("Common.Cancel", isEn ? "Cancel" : "Hủy"),
             DefaultButton = ContentDialogButton.Primary,
+            IsPrimaryButtonEnabled = catCombo.SelectedItem is Category && amountInput.TryParseMinor(out var initAmt) && initAmt > 0,
             XamlRoot = XamlRoot
         };
         DialogService.ApplyObsidianDialogStyle(dlg);
 
-        if (await dlg.ShowAsync() == ContentDialogResult.Primary && catCombo.SelectedItem is Category selected)
+        void Validate()
         {
-            var amt = double.IsNaN(amountBox.Value) ? 0L : (long)Math.Round(amountBox.Value);
+            dlg.IsPrimaryButtonEnabled =
+                catCombo.SelectedItem is Category
+                && amountInput.TryParseMinor(out var val) && val > 0;
+        }
+        catCombo.SelectionChanged += (_, _) => Validate();
+        amountInput.AmountMinorChanged += (_, _) => Validate();
+
+        if (await dlg.ShowAsync() == ContentDialogResult.Primary
+            && catCombo.SelectedItem is Category selected
+            && amountInput.TryParseMinor(out var amt) && amt > 0)
+        {
             await ViewModel.SaveEnvelopeAsync(selected.Id, amt, rolloverToggle.IsOn);
         }
     }

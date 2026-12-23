@@ -57,14 +57,18 @@
                         ToolTipService.ToolTip="Trang trước">
                     <FontIcon Glyph="&#xE76B;" FontSize="11" />
                 </Button>
-                <Border Background="{ThemeResource Brush.Badge.BrassBg}"
-                        CornerRadius="{StaticResource Radius.XS}"
+                <Border Style="{StaticResource LedgerBadgeStyle}"
+                        Background="{ThemeResource Brush.Badge.BrassBg}"
+                        MinHeight="28"
                         Padding="10,4"
                         VerticalAlignment="Center">
                     <TextBlock x:Name="PageIndicatorText"
                                Style="{StaticResource TabularValueTextStyle}"
                                FontSize="12"
+                               LineHeight="16"
                                FontWeight="SemiBold"
+                               TextWrapping="NoWrap"
+                               VerticalAlignment="Center"
                                Foreground="{ThemeResource Brush.Accent.Signature}" />
                 </Border>
                 <Button x:Name="NextButton"

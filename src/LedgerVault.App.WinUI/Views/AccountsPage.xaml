@@ -13,7 +13,7 @@
         <KeyboardAccelerator Key="F5" Invoked="OnRefreshShortcut" />
     </Page.KeyboardAccelerators>
 
-    <layout:AdaptivePageShell x:Name="PageShell">
+    <layout:AdaptivePageShell x:Name="PageShell" FillViewport="True">
         <layout:AdaptivePageShell.HeaderActions>
             <layout:ResponsiveWrapPanel HorizontalSpacing="8" VerticalSpacing="8">
                 <ToggleSwitch x:Name="ShowArchivedToggle"
@@ -25,6 +25,15 @@
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <FontIcon Glyph="&#xE72C;" FontSize="13" />
                         <TextBlock x:Name="RefreshText" />
+                    </StackPanel>
+                </Button>
+                <Button x:Name="StarterBundleButton"
+                        Style="{StaticResource LedgerButtonStyle}"
+                        Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay}"
+                        Click="OnCreateStarterBundleClick">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon Glyph="&#xE8F1;" FontSize="12" Foreground="{ThemeResource Brush.Accent.Signature}" />
+                        <TextBlock x:Name="StarterBundleText" />
                     </StackPanel>
                 </Button>
                 <Button x:Name="AddAccountButton"
@@ -50,9 +59,14 @@
             </StackPanel>
         </layout:AdaptivePageShell.Banners>
 
-        <StackPanel Spacing="16">
-            <!-- Responsive Summary KPI Cards (reuses MetricKpiCard) -->
-            <layout:ResponsiveFormGrid Columns="3" CollapseWidth="560" ColumnSpacing="12" RowSpacing="12">
+        <Grid RowSpacing="10">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- Responsive Summary KPI Cards (fixed top strip) -->
+            <layout:ResponsiveFormGrid Grid.Row="0" Columns="3" CollapseWidth="560" ColumnSpacing="10" RowSpacing="10">
                 <shared:MetricKpiCard x:Name="TotalAssetsCard"
                                       Value="{x:Bind ViewModel.TotalAssetsText, Mode=OneWay}"
                                       ValueTone="Income"
@@ -68,7 +82,7 @@
             </layout:ResponsiveFormGrid>
 
             <!-- State 1: Loading Skeleton -->
-            <StackPanel Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay}" Spacing="10">
+            <StackPanel Grid.Row="1" Visibility="{x:Bind ViewModel.IsLoading, Mode=OneWay}" Spacing="10">
                 <ui:SkeletonBlock Height="72" />
                 <ui:SkeletonBlock Height="72" />
                 <ui:SkeletonBlock Height="72" />
@@ -76,28 +90,32 @@
 
             <!-- State 2: Empty State -->
             <shared:EmptyState x:Name="EmptyStateView"
+                               Grid.Row="1"
                                Glyph="&#xE8C7;"
                                Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay}"
                                ActionClick="OnCreateAccountClick" />
 
-            <!-- State 5: Populated Responsive Wallet Grid (MinItemWidth=280 fits 760px+ seamlessly) -->
-            <ItemsRepeater ItemsSource="{x:Bind ViewModel.Accounts}"
-                           Visibility="{x:Bind ViewModel.IsPopulated, Mode=OneWay}">
+            <!-- State 5: Populated Responsive Wallet Grid (internal scroll only) -->
+            <ScrollViewer Grid.Row="1"
+                          VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled"
+                          Visibility="{x:Bind ViewModel.IsPopulated, Mode=OneWay}">
+            <ItemsRepeater ItemsSource="{x:Bind ViewModel.Accounts}">
                 <ItemsRepeater.Layout>
                     <UniformGridLayout MinItemWidth="280"
-                                       MinItemHeight="152"
-                                       MinColumnSpacing="14"
-                                       MinRowSpacing="14"
+                                       MinItemHeight="168"
+                                       MinColumnSpacing="10"
+                                       MinRowSpacing="10"
                                        ItemsStretch="Fill" />
                 </ItemsRepeater.Layout>
                 <ItemsRepeater.ItemTemplate>
                     <DataTemplate x:DataType="vm:AccountListItem">
                         <Border Background="{ThemeResource Brush.Surface.L2}"
-                                BorderBrush="{ThemeResource Brush.Border.Specular}"
+                                BorderBrush="{ThemeResource Brush.Border.Hairline}"
                                 BorderThickness="1"
                                 CornerRadius="{StaticResource Radius.MD}"
-                                Padding="16">
-                            <Grid RowSpacing="10">
+                                Padding="12">
+                            <Grid RowSpacing="8">
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto" />
                                     <RowDefinition Height="Auto" />
@@ -135,11 +153,15 @@
                                             BorderBrush="{ThemeResource Brush.Border.Hairline}"
                                             BorderThickness="1"
                                             CornerRadius="{StaticResource Radius.XS}"
-                                            Padding="6,2"
-                                            VerticalAlignment="Top">
+                                            Padding="7,3"
+                                            VerticalAlignment="Center"
+                                            UseLayoutRounding="True">
                                         <TextBlock Text="{x:Bind Currency}"
                                                    FontSize="10.5"
+                                                   LineHeight="14"
                                                    FontWeight="SemiBold"
+                                                   TextWrapping="NoWrap"
+                                                   VerticalAlignment="Center"
                                                    Foreground="{ThemeResource Brush.Text.Secondary}" />
                                     </Border>
                                 </Grid>
@@ -150,34 +172,43 @@
                                                FontSize="20"
                                                LineHeight="26"
                                                TextTrimming="CharacterEllipsis" />
-                                    <StackPanel Orientation="Horizontal" Spacing="6">
-                                        <Border Background="{ThemeResource Brush.Badge.BrassBg}"
-                                                CornerRadius="{StaticResource Radius.XS}"
-                                                Padding="6,1">
+                                    <layout:ResponsiveWrapPanel HorizontalSpacing="6" VerticalSpacing="4">
+                                        <Border Style="{StaticResource LedgerBadgeStyle}"
+                                                Background="{ThemeResource Brush.Badge.BrassBg}"
+                                                Padding="7,2">
                                             <TextBlock Text="{x:Bind TypeLabel}"
                                                        FontSize="10"
+                                                       LineHeight="14"
                                                        FontWeight="SemiBold"
+                                                       TextWrapping="NoWrap"
+                                                       VerticalAlignment="Center"
                                                        Foreground="{ThemeResource Brush.Accent.Signature}" />
                                         </Border>
                                         <Border Visibility="{x:Bind IsLiquid}"
+                                                Style="{StaticResource LedgerBadgeStyle}"
                                                 Background="{ThemeResource Brush.Badge.IncomeBg}"
-                                                CornerRadius="{StaticResource Radius.XS}"
-                                                Padding="6,1">
+                                                Padding="7,2">
                                             <TextBlock Text="{x:Bind LiquidBadgeText}"
                                                        FontSize="10"
+                                                       LineHeight="14"
                                                        FontWeight="SemiBold"
+                                                       TextWrapping="NoWrap"
+                                                       VerticalAlignment="Center"
                                                        Foreground="{ThemeResource Brush.Status.Income}" />
                                         </Border>
                                         <Border Visibility="{x:Bind IsArchived}"
+                                                Style="{StaticResource LedgerBadgeStyle}"
                                                 Background="{ThemeResource Brush.Surface.L3}"
-                                                CornerRadius="{StaticResource Radius.XS}"
-                                                Padding="6,1">
+                                                Padding="7,2">
                                             <TextBlock Text="{x:Bind ArchivedBadgeText}"
                                                        FontSize="10"
+                                                       LineHeight="14"
                                                        FontWeight="SemiBold"
+                                                       TextWrapping="NoWrap"
+                                                       VerticalAlignment="Center"
                                                        Foreground="{ThemeResource Brush.Text.Secondary}" />
                                         </Border>
-                                    </StackPanel>
+                                    </layout:ResponsiveWrapPanel>
                                 </StackPanel>
 
                                 <Border Grid.Row="2"
@@ -217,6 +248,7 @@
                     </DataTemplate>
                 </ItemsRepeater.ItemTemplate>
             </ItemsRepeater>
-        </StackPanel>
+            </ScrollViewer>
+        </Grid>
     </layout:AdaptivePageShell>
 </Page>

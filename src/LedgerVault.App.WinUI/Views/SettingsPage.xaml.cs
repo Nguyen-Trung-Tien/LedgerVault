@@ -161,6 +161,15 @@ public sealed partial class SettingsPage : Page
         GeneralHeading.Text = _loc.GetString("Settings.General", "Tùy chọn chung");
         LanguageCombo.Header = _loc.GetString("Settings.Language", "Ngôn ngữ");
         ThemeCombo.Header = _loc.GetString("Settings.Theme", "Giao diện");
+        foreach (var item in ThemeCombo.Items.OfType<ComboBoxItem>())
+        {
+            item.Content = (item.Tag as string) switch
+            {
+                "Light" => _loc.GetString("Settings.ThemeOptionLight", "Sáng (Warm Paper)"),
+                "Dark" => _loc.GetString("Settings.ThemeOptionDark", "Tối (Obsidian)"),
+                _ => _loc.GetString("Settings.ThemeOptionSystem", "Hệ thống (System)")
+            };
+        }
         AutoLockBox.Header = _loc.GetString("Settings.AutoLockMinutes", "Tự khóa sau (phút, 0 = tắt)");
         PrivacyDefaultToggle.Header = _loc.GetString("Settings.DefaultPrivacyMask", "Ẩn số tiền khi mở app");
         AskVaultOnStartupToggle.Header = _loc.GetString("Settings.AskVaultOnStartup", "Hỏi chọn két khi mở ứng dụng");
@@ -176,11 +185,14 @@ public sealed partial class SettingsPage : Page
         UpdatePinLockUi();
 
         BackupHeading.Text = _loc.GetString("Settings.BackupExport", "Bảo mật, Sao lưu & Xuất dữ liệu");
-        BackupDescription.Text = _loc.GetString("Settings.BackupDesc", "Tạo bản sao lưu .lvbackup mã hóa AES-256-GCM độc lập với Windows DPAPI, hoặc xuất sổ cái ra CSV.");
+        BackupDescription.Text = _loc.GetString("Settings.BackupDesc", "Tạo bản sao lưu .lvbackup mã hóa AES-256-GCM (gồm DB, manifest SHA-256 và hóa đơn), hoặc xuất sổ cái ra CSV/Excel/PDF.");
         CreateBackupText.Text = _loc.GetString("Settings.CreateBackupBtn", "Tạo .lvbackup");
         RestoreBackupText.Text = _loc.GetString("Settings.RestoreBackupBtn", "Khôi phục .lvbackup");
         ExportCsvText.Text = _loc.GetString("Settings.ExportCsvBtn", "Xuất CSV");
+        ExportExcelText.Text = _loc.GetString("Settings.ExportExcelBtn", "Xuất Excel");
+        ExportPdfText.Text = _loc.GetString("Settings.ExportPdfBtn", "Xuất PDF");
         RotateRecoveryText.Text = _loc.GetString("Settings.RotateRecoveryBtn", "Đổi Recovery Key");
+        RecentBackupsHeading.Text = _loc.GetString("Settings.RecentBackups", "Bản sao lưu gần đây");
         AuditHeading.Text = _loc.GetString("Settings.AuditLogs", "Nhật ký kiểm toán bảo mật (Append-Only)");
     }
 
@@ -319,15 +331,75 @@ public sealed partial class SettingsPage : Page
             return;
         }
 
-        var confirmed = await _dialogService.ConfirmAsync(
-            XamlRoot,
-            _loc.GetString("Vault.DeleteTitle", "Xóa két?"),
-            string.Format(
+        var lockService = App.Services.GetRequiredService<LedgerVault.Application.Interfaces.IAppLockService>();
+        var lockState = await lockService.GetStateAsync(vault.Id);
+        var hasPin = lockState.HasPinConfigured;
+
+        var verifyBox = hasPin
+            ? (Control)new PasswordBox { Header = _loc.GetString("Lock.DeleteVaultPinPrompt", "Nhập mã PIN hiện tại của két để xác nhận xóa vĩnh viễn:"), MaxLength = 6 }
+            : new TextBox { Header = string.Format(_loc.GetString("Lock.DeleteVaultNamePrompt", "Gõ đúng tên két \"{0}\" để xác nhận xóa vĩnh viễn:"), vault.Name), PlaceholderText = vault.Name };
+
+        var errText = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
+        if (ThemeService.ResolveBrush("Brush.Status.Expense", ActualTheme) is Microsoft.UI.Xaml.Media.Brush errBrush)
+        {
+            errText.Foreground = errBrush;
+        }
+
+        var panel = new StackPanel { Spacing = 10, MinWidth = 360 };
+        panel.Children.Add(new TextBlock
+        {
+            Text = string.Format(
                 _loc.GetString("Settings.DeleteVaultConfirm", "Xóa vĩnh viễn két \"{0}\" và toàn bộ dữ liệu mã hóa bên trong? Thao tác này không thể hoàn tác."),
                 vault.Name),
-            DialogVariant.Danger);
+            TextWrapping = TextWrapping.Wrap
+        });
+        panel.Children.Add(verifyBox);
+        panel.Children.Add(errText);
 
-        if (confirmed)
+        var dlg = new ContentDialog
+        {
+            Title = _loc.GetString("Vault.DeleteTitle", "Xóa két?"),
+            Content = panel,
+            PrimaryButtonText = _loc.GetString("Common.Delete", "Xóa vĩnh viễn"),
+            CloseButtonText = _loc.GetString("Common.Cancel", "Hủy"),
+            DefaultButton = ContentDialogButton.Close,
+            IsPrimaryButtonEnabled = false,
+            XamlRoot = XamlRoot
+        };
+        DialogService.ApplyObsidianDialogStyle(dlg);
+
+        if (verifyBox is PasswordBox pw)
+        {
+            pw.PasswordChanged += (_, _) => dlg.IsPrimaryButtonEnabled = pw.Password.Length == 6;
+        }
+        else if (verifyBox is TextBox tb)
+        {
+            tb.TextChanged += (_, _) => dlg.IsPrimaryButtonEnabled = string.Equals(tb.Text?.Trim(), vault.Name, StringComparison.Ordinal);
+        }
+
+        dlg.PrimaryButtonClick += async (_, args) =>
+        {
+            if (verifyBox is PasswordBox p)
+            {
+                var deferral = args.GetDeferral();
+                try
+                {
+                    var verify = await lockService.VerifyPinAndUnlockAsync(vault.Id, p.Password);
+                    if (!verify.IsSuccess)
+                    {
+                        errText.Text = _loc.GetString("Error.Crypto.InvalidPin", "Mã PIN không đúng.");
+                        errText.Visibility = Visibility.Visible;
+                        args.Cancel = true;
+                    }
+                }
+                finally
+                {
+                    deferral.Complete();
+                }
+            }
+        };
+
+        if (await dlg.ShowAsync() == ContentDialogResult.Primary)
         {
             await ViewModel.DeleteVaultAsync(vault.Id);
         }
@@ -528,42 +600,134 @@ public sealed partial class SettingsPage : Page
 
     private async void OnCreateBackupClick(object sender, RoutedEventArgs e)
     {
-        var pwBox = new PasswordBox { Header = _loc.GetString("Settings.BackupPasswordPrompt", "Backup Password (min 8 chars)") };
+        var pwBox = new PasswordBox { Header = _loc.GetString("Settings.BackupPasswordPrompt", "Mật khẩu sao lưu (tối thiểu 10 ký tự)") };
+        var confirmPwBox = new PasswordBox { Header = _loc.GetString("Settings.BackupConfirmPassword", "Xác nhận mật khẩu sao lưu") };
+        var destBox = new TextBox
+        {
+            Header = _loc.GetString("Settings.BackupChooseLocation", "Đường dẫn lưu (để trống = thư mục mặc định)"),
+            PlaceholderText = $"LedgerVault_{ViewModel.ActiveVaultId}.lvbackup"
+        };
+        var browseBtn = new Button
+        {
+            Content = _loc.GetString("Import.BrowseFile", "Chọn nơi lưu"),
+            HorizontalAlignment = HorizontalAlignment.Left
+        };
+        browseBtn.Click += async (_, _) =>
+        {
+            if (MainWindow.CurrentInstance is null) return;
+            var picker = new Windows.Storage.Pickers.FileSavePicker();
+            picker.SuggestedFileName = $"LedgerVault_{ViewModel.ActiveVaultId}_{DateTimeOffset.Now:yyyyMMdd_HHmm}";
+            picker.FileTypeChoices.Add("LedgerVault Backup", [".lvbackup"]);
+            WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(MainWindow.CurrentInstance));
+            var file = await picker.PickSaveFileAsync();
+            if (file is not null) destBox.Text = file.Path;
+        };
+
+        var panel = new StackPanel { Spacing = 10, MinWidth = 380 };
+        panel.Children.Add(pwBox);
+        panel.Children.Add(confirmPwBox);
+        panel.Children.Add(destBox);
+        panel.Children.Add(browseBtn);
+
         var dlg = new ContentDialog
         {
-            Title = _loc.GetString("Settings.CreateBackupBtn", "Create Encrypted Backup"),
-            Content = pwBox,
-            PrimaryButtonText = _loc.GetString("Common.Confirm", "Create"),
-            CloseButtonText = _loc.GetString("Common.Cancel", "Cancel"),
+            Title = _loc.GetString("Settings.CreateBackupBtn", "Tạo .lvbackup"),
+            Content = panel,
+            PrimaryButtonText = _loc.GetString("Common.Confirm", "Tạo"),
+            CloseButtonText = _loc.GetString("Common.Cancel", "Hủy"),
             DefaultButton = ContentDialogButton.Primary,
+            IsPrimaryButtonEnabled = false,
             XamlRoot = XamlRoot
         };
         DialogService.ApplyObsidianDialogStyle(dlg);
 
+        void Validate()
+        {
+            dlg.IsPrimaryButtonEnabled =
+                pwBox.Password.Length >= 10
+                && string.Equals(pwBox.Password, confirmPwBox.Password, StringComparison.Ordinal);
+        }
+        pwBox.PasswordChanged += (_, _) => Validate();
+        confirmPwBox.PasswordChanged += (_, _) => Validate();
+
         if (await dlg.ShowAsync() == ContentDialogResult.Primary)
         {
-            await ViewModel.CreateBackupAsync(pwBox.Password);
+            await ViewModel.CreateBackupAsync(pwBox.Password, string.IsNullOrWhiteSpace(destBox.Text) ? null : destBox.Text.Trim());
         }
     }
 
-    private async void OnRestoreBackupClick(object sender, RoutedEventArgs e)
+    private async void OnRestoreBackupClick(object sender, RoutedEventArgs e) => await ShowRestoreDialogAsync(null);
+
+    private async void OnRestoreListedBackupClick(object sender, RoutedEventArgs e)
     {
-        var pathBox = new TextBox { Header = _loc.GetString("Settings.BackupPathField", "Backup File Path (.lvbackup)") };
-        var pwBox = new PasswordBox { Header = _loc.GetString("Settings.BackupPasswordPrompt", "Backup Password") };
+        if (sender is Button { Tag: string path })
+        {
+            await ShowRestoreDialogAsync(path);
+        }
+    }
+
+    private async void OnDeleteBackupClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: LedgerVault.Application.Interfaces.BackupFileInfo backup }) return;
+
+        var ok = await _dialogService.ConfirmAsync(
+            XamlRoot,
+            _loc.GetString("Common.Delete", "Xóa"),
+            backup.FileName,
+            DialogVariant.Danger);
+        if (ok)
+        {
+            await ViewModel.DeleteBackupAsync(backup);
+        }
+    }
+
+    private async Task ShowRestoreDialogAsync(string? initialPath)
+    {
+        var pathBox = new TextBox
+        {
+            Header = _loc.GetString("Settings.BackupPathField", "Backup File Path (.lvbackup)"),
+            Text = initialPath ?? string.Empty
+        };
+        var browseBtn = new Button
+        {
+            Content = _loc.GetString("Import.BrowseFile", "Chọn file"),
+            HorizontalAlignment = HorizontalAlignment.Left
+        };
+        browseBtn.Click += async (_, _) =>
+        {
+            if (MainWindow.CurrentInstance is null) return;
+            var picker = new Windows.Storage.Pickers.FileOpenPicker();
+            picker.FileTypeFilter.Add(".lvbackup");
+            WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(MainWindow.CurrentInstance));
+            var file = await picker.PickSingleFileAsync();
+            if (file is not null) pathBox.Text = file.Path;
+        };
+
+        var pwBox = new PasswordBox { Header = _loc.GetString("Settings.BackupPasswordPrompt", "Mật khẩu sao lưu (tối thiểu 10 ký tự)") };
         var panel = new StackPanel { Spacing = 10, MinWidth = 380 };
         panel.Children.Add(pathBox);
+        panel.Children.Add(browseBtn);
         panel.Children.Add(pwBox);
 
         var dlg = new ContentDialog
         {
-            Title = _loc.GetString("Settings.RestoreBackupBtn", "Restore Encrypted Backup"),
+            Title = _loc.GetString("Settings.RestoreBackupBtn", "Khôi phục .lvbackup"),
             Content = panel,
-            PrimaryButtonText = _loc.GetString("Common.Confirm", "Restore"),
-            CloseButtonText = _loc.GetString("Common.Cancel", "Cancel"),
+            PrimaryButtonText = _loc.GetString("Common.Confirm", "Khôi phục"),
+            CloseButtonText = _loc.GetString("Common.Cancel", "Hủy"),
             DefaultButton = ContentDialogButton.Close,
+            IsPrimaryButtonEnabled = false,
             XamlRoot = XamlRoot
         };
         DialogService.ApplyObsidianDialogStyle(dlg);
+
+        void Validate()
+        {
+            dlg.IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(pathBox.Text) && pwBox.Password.Length >= 10;
+        }
+        pathBox.TextChanged += (_, _) => Validate();
+        pwBox.PasswordChanged += (_, _) => Validate();
+        Validate();
 
         if (await dlg.ShowAsync() == ContentDialogResult.Primary && !string.IsNullOrWhiteSpace(pathBox.Text))
         {
@@ -572,6 +736,8 @@ public sealed partial class SettingsPage : Page
     }
 
     private async void OnExportCsvClick(object sender, RoutedEventArgs e) => await ViewModel.ExportCsvAsync();
+    private async void OnExportExcelClick(object sender, RoutedEventArgs e) => await ViewModel.ExportExcelAsync();
+    private async void OnExportPdfClick(object sender, RoutedEventArgs e) => await ViewModel.ExportPdfAsync();
 
     private async void OnRotateRecoveryClick(object sender, RoutedEventArgs e)
     {

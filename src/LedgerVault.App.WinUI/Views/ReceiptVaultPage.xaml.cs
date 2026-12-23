@@ -23,8 +23,18 @@ public sealed partial class ReceiptVaultPage : Page
         InitializeComponent();
         ApplyLocalizedText();
         Loaded += async (_, _) => await ViewModel.LoadAsync();
-        Unloaded += (_, _) => PreviewImage.Source = null;
+        Unloaded += OnUnloaded;
+        _loc.LanguageChanged += OnLanguageChanged;
     }
+
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        PreviewImage.Source = null;
+        Unloaded -= OnUnloaded;
+        _loc.LanguageChanged -= OnLanguageChanged;
+    }
+
+    private void OnLanguageChanged(object? sender, string _) => DispatcherQueue.TryEnqueue(ApplyLocalizedText);
 
     private void ApplyLocalizedText()
     {
@@ -33,6 +43,9 @@ public sealed partial class ReceiptVaultPage : Page
         RefreshText.Text = _loc.GetString("Common.Refresh", "Refresh");
         AttachBtnText.Text = _loc.GetString("Receipts.Attach", "Attach Receipt");
         PreviewHeading.Text = _loc.GetString("Receipts.Preview", "Decrypted Preview");
+        StatePresenter.EmptyTitle = _loc.GetString("Receipts.EmptyTitle", "Chưa có hóa đơn mã hóa nào");
+        StatePresenter.EmptyDescription = _loc.GetString("Receipts.EmptyDesc", "Đính kèm ảnh PNG, JPG, WebP hoặc PDF vào giao dịch với mã hóa AES-256-GCM.");
+        StatePresenter.EmptyActionText = _loc.GetString("Receipts.Attach", "Attach Receipt");
     }
 
     private void OnRetryClick(object sender, RoutedEventArgs e) => _ = ViewModel.LoadAsync();
@@ -70,9 +83,11 @@ public sealed partial class ReceiptVaultPage : Page
 
     private async void OnAttachReceiptClick(object sender, RoutedEventArgs e)
     {
+        var isEn = string.Equals(_loc.CurrentLanguage, "en", StringComparison.OrdinalIgnoreCase);
+
         var entryCombo = new ComboBox
         {
-            Header = "Linked Journal Entry",
+            Header = isEn ? "Linked Transaction" : "Giao dịch liên kết",
             ItemsSource = ViewModel.RecentEntries,
             DisplayMemberPath = "Entry.Description",
             HorizontalAlignment = HorizontalAlignment.Stretch
@@ -81,24 +96,52 @@ public sealed partial class ReceiptVaultPage : Page
 
         var pathBox = new TextBox
         {
-            Header = "Image / PDF File Path (.png, .jpg, .webp, .pdf)",
-            PlaceholderText = @"C:\path\to\receipt.png"
+            Header = isEn ? "Receipt File (.png, .jpg, .webp, .pdf)" : "File ảnh / PDF hóa đơn (.png, .jpg, .webp, .pdf)",
+            PlaceholderText = isEn ? "Click Choose file..." : "Bấm Chọn file..."
         };
 
-        var panel = new StackPanel { Spacing = 10, MinWidth = 380 };
+        var browseBtn = new Button
+        {
+            Content = _loc.GetString("Import.BrowseFile", isEn ? "Choose file" : "Chọn file"),
+            HorizontalAlignment = HorizontalAlignment.Left
+        };
+        browseBtn.Click += async (_, _) =>
+        {
+            if (MainWindow.CurrentInstance is null) return;
+            var picker = new Windows.Storage.Pickers.FileOpenPicker();
+            picker.FileTypeFilter.Add(".png");
+            picker.FileTypeFilter.Add(".jpg");
+            picker.FileTypeFilter.Add(".jpeg");
+            picker.FileTypeFilter.Add(".webp");
+            picker.FileTypeFilter.Add(".pdf");
+            WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(MainWindow.CurrentInstance));
+            var file = await picker.PickSingleFileAsync();
+            if (file is not null) pathBox.Text = file.Path;
+        };
+
+        var panel = new StackPanel { Spacing = 8, MinWidth = 380 };
         panel.Children.Add(entryCombo);
         panel.Children.Add(pathBox);
+        panel.Children.Add(browseBtn);
 
         var dlg = new ContentDialog
         {
-            Title = _loc.GetString("Receipts.Attach", "Attach Encrypted Receipt"),
+            Title = _loc.GetString("Receipts.Attach", isEn ? "Attach Encrypted Receipt" : "Đính kèm hóa đơn mã hóa"),
             Content = panel,
-            PrimaryButtonText = _loc.GetString("Common.Save", "Encrypt & Store"),
-            CloseButtonText = _loc.GetString("Common.Cancel", "Cancel"),
+            PrimaryButtonText = _loc.GetString("Common.Save", isEn ? "Save" : "Mã hóa & Lưu"),
+            CloseButtonText = _loc.GetString("Common.Cancel", isEn ? "Cancel" : "Hủy"),
             DefaultButton = ContentDialogButton.Primary,
+            IsPrimaryButtonEnabled = false,
             XamlRoot = XamlRoot
         };
         DialogService.ApplyObsidianDialogStyle(dlg);
+
+        void Validate()
+        {
+            dlg.IsPrimaryButtonEnabled = entryCombo.SelectedItem is JournalEntrySummary && !string.IsNullOrWhiteSpace(pathBox.Text);
+        }
+        entryCombo.SelectionChanged += (_, _) => Validate();
+        pathBox.TextChanged += (_, _) => Validate();
 
         if (await dlg.ShowAsync() == ContentDialogResult.Primary
             && entryCombo.SelectedItem is JournalEntrySummary entry

@@ -141,15 +141,20 @@ public sealed partial class AboutPage : Page
         var versionPill = new Border
         {
             CornerRadius = new CornerRadius(4),
-            Padding = new Thickness(8, 2, 8, 2),
+            Padding = new Thickness(8, 3, 8, 3),
             Background = emeraldBgBrush,
             BorderThickness = new Thickness(1),
             BorderBrush = emeraldBrush,
+            VerticalAlignment = VerticalAlignment.Center,
+            UseLayoutRounding = true,
             Child = new TextBlock
             {
                 Text = $"v{entry.Version}",
                 FontSize = 11.5,
+                LineHeight = 15,
                 FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                TextWrapping = TextWrapping.NoWrap,
+                VerticalAlignment = VerticalAlignment.Center,
                 Foreground = emeraldBrush
             }
         };

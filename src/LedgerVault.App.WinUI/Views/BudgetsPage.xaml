@@ -8,22 +8,31 @@
     xmlns:vm="using:LedgerVault.App.WinUI.ViewModels"
     Background="{ThemeResource Brush.Canvas}">
 
-    <layout:AdaptivePageShell x:Name="PageShell">
+    <layout:AdaptivePageShell x:Name="PageShell" FillViewport="True">
         <layout:AdaptivePageShell.HeaderActions>
             <layout:ResponsiveWrapPanel HorizontalSpacing="8" VerticalSpacing="8">
                 <Button Style="{StaticResource LedgerButtonStyle}" Command="{x:Bind ViewModel.PreviousMonthCommand}">
                     <FontIcon Glyph="&#xE76B;" FontSize="12" />
                 </Button>
-                <Border Background="{ThemeResource Brush.Surface.L2}"
-                        BorderBrush="{ThemeResource Brush.Border.Hairline}"
-                        BorderThickness="1"
-                        CornerRadius="{StaticResource Radius.SM}"
-                        Padding="12,6"
+                <Button x:Name="MonthPickerButton"
+                        Style="{StaticResource LedgerButtonStyle}"
+                        Padding="12,5"
                         VerticalAlignment="Center">
-                    <TextBlock Text="{x:Bind ViewModel.MonthKey, Mode=OneWay}"
-                               Style="{StaticResource TabularValueTextStyle}"
-                               FontWeight="SemiBold" />
-                </Border>
+                    <Button.Flyout>
+                        <Flyout x:Name="BudgetMonthFlyout" Placement="Bottom">
+                            <CalendarView x:Name="BudgetMonthCalendar"
+                                          DisplayMode="Year"
+                                          SelectionMode="Single"
+                                          SelectedDatesChanged="OnBudgetCalendarDateSelected" />
+                        </Flyout>
+                    </Button.Flyout>
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon Glyph="&#xE787;" FontSize="12" Foreground="{ThemeResource Brush.Accent.Signature}" />
+                        <TextBlock Text="{x:Bind ViewModel.MonthKey, Mode=OneWay}"
+                                   Style="{StaticResource TabularValueTextStyle}"
+                                   FontWeight="SemiBold" />
+                    </StackPanel>
+                </Button>
                 <Button Style="{StaticResource LedgerButtonStyle}" Command="{x:Bind ViewModel.NextMonthCommand}">
                     <FontIcon Glyph="&#xE76C;" FontSize="12" />
                 </Button>
@@ -54,11 +63,16 @@
                                    ErrorCode="{x:Bind ViewModel.ErrorCode, Mode=OneWay}"
                                    ErrorMessage="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
                                    RetryClick="OnRetryClick">
-            <StackPanel Spacing="16">
-                <!-- KPI Summary -->
-                <layout:AsymmetricSplitView PrimaryStar="62" SecondaryStar="38" CollapseWidth="840" CompactMode="StackVertically">
+            <Grid RowSpacing="10">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!-- KPI Summary (fixed) -->
+                <layout:AsymmetricSplitView Grid.Row="0" PrimaryStar="62" SecondaryStar="38" CollapseWidth="840" CompactMode="StackVertically">
                     <layout:AsymmetricSplitView.PrimaryContent>
-                        <Grid ColumnSpacing="12">
+                        <Grid ColumnSpacing="10">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="*" />
@@ -76,92 +90,109 @@
                     </layout:AsymmetricSplitView.SecondaryContent>
                 </layout:AsymmetricSplitView>
 
-                <!-- 62 : 38 Envelopes List & Unallocated Categories -->
-                <layout:AsymmetricSplitView PrimaryStar="62" SecondaryStar="38" CollapseWidth="920" CompactMode="StackVertically">
+                <!-- 62 : 38 Envelopes List & Unallocated Categories (internal scroll only) -->
+                <layout:AsymmetricSplitView Grid.Row="1" PrimaryStar="62" SecondaryStar="38" CollapseWidth="920" CompactMode="StackVertically">
                     <layout:AsymmetricSplitView.PrimaryContent>
                         <Border Style="{StaticResource ObsidianCardStyle}">
-                            <StackPanel Spacing="12">
-                                <TextBlock x:Name="EnvelopesHeading" Style="{StaticResource SectionTitleTextStyle}" />
+                            <Grid RowSpacing="8">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <TextBlock x:Name="EnvelopesHeading" Grid.Row="0" Style="{StaticResource SectionTitleTextStyle}" />
                                 <shared:EmptyState x:Name="EmptyEnvelopesView"
+                                                   Grid.Row="1"
                                                    Glyph="&#xE9D2;"
                                                    Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay}"
                                                    ActionClick="OnAllocateEnvelopeClick" />
-                                <ItemsRepeater ItemsSource="{x:Bind ViewModel.Envelopes}">
-                                    <ItemsRepeater.Layout>
-                                        <StackLayout Spacing="10" />
-                                    </ItemsRepeater.Layout>
-                                    <ItemsRepeater.ItemTemplate>
-                                        <DataTemplate x:DataType="vm:BudgetEnvelopeDisplayItem">
-                                            <Border Background="{ThemeResource Brush.Surface.L1}"
-                                                    BorderBrush="{ThemeResource Brush.Border.Hairline}"
-                                                    BorderThickness="1"
-                                                    CornerRadius="{StaticResource Radius.SM}"
-                                                    Padding="12">
-                                                <StackPanel Spacing="6">
-                                                    <Grid ColumnSpacing="8">
-                                                        <Grid.ColumnDefinitions>
-                                                            <ColumnDefinition Width="*" />
-                                                            <ColumnDefinition Width="Auto" />
-                                                            <ColumnDefinition Width="Auto" />
-                                                        </Grid.ColumnDefinitions>
-                                                        <TextBlock Grid.Column="0" Text="{x:Bind CategoryName}" FontWeight="SemiBold" FontSize="13.5" VerticalAlignment="Center" />
-                                                        <TextBlock Grid.Column="1" Text="{x:Bind RemainingText}" Style="{StaticResource TabularValueTextStyle}" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                                        <Button Grid.Column="2"
-                                                                Style="{StaticResource LedgerDangerButtonStyle}"
-                                                                MinHeight="28" Height="28" MinWidth="30" Padding="0"
-                                                                Tag="{x:Bind}"
-                                                                Click="OnDeleteEnvelopeClick"
-                                                                ToolTipService.ToolTip="Xóa phong bì ngân sách">
-                                                            <FontIcon Glyph="&#xE74D;" FontSize="12" />
-                                                        </Button>
-                                                    </Grid>
-                                                    <ProgressBar Value="{x:Bind UsagePercent}" Maximum="100" />
-                                                    <Grid ColumnSpacing="8">
-                                                        <Grid.ColumnDefinitions>
-                                                            <ColumnDefinition Width="*" />
-                                                            <ColumnDefinition Width="Auto" />
-                                                        </Grid.ColumnDefinitions>
-                                                        <TextBlock Grid.Column="0" FontSize="11.5" Foreground="{ThemeResource Brush.Text.Secondary}">
-                                                            <Run Text="{x:Bind SpentText}" /><Run Text=" / " /><Run Text="{x:Bind AllocatedText}" />
-                                                        </TextBlock>
-                                                        <TextBlock Grid.Column="1" FontSize="11.5" Style="{StaticResource TabularValueTextStyle}" Foreground="{ThemeResource Brush.Text.Secondary}">
-                                                            <Run Text="Burn: " /><Run Text="{x:Bind DailyBurnText}" />
-                                                        </TextBlock>
-                                                    </Grid>
-                                                </StackPanel>
-                                            </Border>
-                                        </DataTemplate>
-                                    </ItemsRepeater.ItemTemplate>
-                                </ItemsRepeater>
-                            </StackPanel>
+                                <ScrollViewer Grid.Row="1"
+                                              VerticalScrollBarVisibility="Auto"
+                                              HorizontalScrollBarVisibility="Disabled">
+                                    <ItemsRepeater ItemsSource="{x:Bind ViewModel.Envelopes}">
+                                        <ItemsRepeater.Layout>
+                                            <StackLayout Spacing="6" />
+                                        </ItemsRepeater.Layout>
+                                        <ItemsRepeater.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:BudgetEnvelopeDisplayItem">
+                                                <Border Background="{ThemeResource Brush.Surface.L1}"
+                                                        BorderBrush="{ThemeResource Brush.Border.Hairline}"
+                                                        BorderThickness="1"
+                                                        CornerRadius="{StaticResource Radius.SM}"
+                                                        Padding="10,8">
+                                                    <StackPanel Spacing="4">
+                                                        <Grid ColumnSpacing="8">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <TextBlock Grid.Column="0" Text="{x:Bind CategoryName}" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" />
+                                                            <TextBlock Grid.Column="1" Text="{x:Bind RemainingText}" Style="{StaticResource TabularValueTextStyle}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                            <Button Grid.Column="2"
+                                                                    Style="{StaticResource LedgerDangerButtonStyle}"
+                                                                    MinHeight="26" Height="26" MinWidth="28" Padding="0"
+                                                                    Tag="{x:Bind}"
+                                                                    Click="OnDeleteEnvelopeClick"
+                                                                    ToolTipService.ToolTip="Xóa phong bì ngân sách">
+                                                                <FontIcon Glyph="&#xE74D;" FontSize="11.5" />
+                                                            </Button>
+                                                        </Grid>
+                                                        <ProgressBar Value="{x:Bind UsagePercent}" Maximum="100" />
+                                                        <Grid ColumnSpacing="8">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <TextBlock Grid.Column="0" FontSize="11" Foreground="{ThemeResource Brush.Text.Secondary}">
+                                                                <Run Text="{x:Bind SpentText}" /><Run Text=" / " /><Run Text="{x:Bind AllocatedText}" />
+                                                            </TextBlock>
+                                                            <TextBlock Grid.Column="1" FontSize="11" Style="{StaticResource TabularValueTextStyle}" Foreground="{ThemeResource Brush.Text.Secondary}">
+                                                                <Run Text="Burn: " /><Run Text="{x:Bind DailyBurnText}" />
+                                                            </TextBlock>
+                                                        </Grid>
+                                                    </StackPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsRepeater.ItemTemplate>
+                                    </ItemsRepeater>
+                                </ScrollViewer>
+                            </Grid>
                         </Border>
                     </layout:AsymmetricSplitView.PrimaryContent>
 
                     <layout:AsymmetricSplitView.SecondaryContent>
                         <Border Style="{StaticResource ObsidianCardStyle}">
-                            <StackPanel Spacing="10">
-                                <TextBlock x:Name="UnallocatedHeading" Style="{StaticResource SectionTitleTextStyle}" />
-                                <ItemsRepeater ItemsSource="{x:Bind ViewModel.UnallocatedCategories}">
-                                    <ItemsRepeater.Layout>
-                                        <StackLayout Spacing="6" />
-                                    </ItemsRepeater.Layout>
-                                    <ItemsRepeater.ItemTemplate>
-                                        <DataTemplate x:DataType="ent:Category">
-                                            <Grid Padding="8,6" Background="{ThemeResource Brush.Surface.L1}" CornerRadius="{StaticResource Radius.XS}">
-                                                <TextBlock Text="{x:Bind Name}" FontSize="12.5" VerticalAlignment="Center" />
-                                                <Button Style="{StaticResource LedgerButtonStyle}" MinHeight="26" Padding="8,2"
-                                                        HorizontalAlignment="Right" Tag="{x:Bind}" Click="OnQuickAllocateCategoryClick">
-                                                    <TextBlock Text="+" FontSize="12" />
-                                                </Button>
-                                            </Grid>
-                                        </DataTemplate>
-                                    </ItemsRepeater.ItemTemplate>
-                                </ItemsRepeater>
-                            </StackPanel>
+                            <Grid RowSpacing="8">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <TextBlock x:Name="UnallocatedHeading" Grid.Row="0" Style="{StaticResource SectionTitleTextStyle}" />
+                                <ScrollViewer Grid.Row="1"
+                                              VerticalScrollBarVisibility="Auto"
+                                              HorizontalScrollBarVisibility="Disabled">
+                                    <ItemsRepeater ItemsSource="{x:Bind ViewModel.UnallocatedCategories}">
+                                        <ItemsRepeater.Layout>
+                                            <StackLayout Spacing="4" />
+                                        </ItemsRepeater.Layout>
+                                        <ItemsRepeater.ItemTemplate>
+                                            <DataTemplate x:DataType="ent:Category">
+                                                <Grid Padding="8,5" Background="{ThemeResource Brush.Surface.L1}" CornerRadius="{StaticResource Radius.XS}">
+                                                    <TextBlock Text="{x:Bind Name}" FontSize="12" VerticalAlignment="Center" />
+                                                    <Button Style="{StaticResource LedgerButtonStyle}" MinHeight="24" Padding="8,1"
+                                                            HorizontalAlignment="Right" Tag="{x:Bind}" Click="OnQuickAllocateCategoryClick">
+                                                        <TextBlock Text="+" FontSize="12" />
+                                                    </Button>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsRepeater.ItemTemplate>
+                                    </ItemsRepeater>
+                                </ScrollViewer>
+                            </Grid>
                         </Border>
                     </layout:AsymmetricSplitView.SecondaryContent>
                 </layout:AsymmetricSplitView>
-            </StackPanel>
+            </Grid>
         </shared:PageStatePresenter>
     </layout:AdaptivePageShell>
 </Page>

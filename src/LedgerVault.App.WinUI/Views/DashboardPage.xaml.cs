@@ -73,6 +73,10 @@ public sealed partial class DashboardPage : Page, IPageShortcutTarget
         PageShell.Subtitle = _loc.GetString("Dashboard.Subtitle", "Net Worth, Runway, Cashflow & Actionable Alerts · 100% Local-First");
         RefreshText.Text = _loc.GetString("Common.Refresh", "Refresh");
         QuickAddText.Text = _loc.GetString("Transactions.NewEntry", "New Entry");
+        QuickExpenseText.Text = _loc.GetString("QuickTx.Expense", "Chi tiêu");
+        QuickIncomeText.Text = _loc.GetString("QuickTx.Income", "Thu nhập");
+        QuickTransferText.Text = _loc.GetString("QuickTx.Transfer", "Chuyển khoản");
+        QuickWalletText.Text = _loc.GetString("Dashboard.QuickWallet", "Ví mới");
         SyncPrivacyMaskButton(_privacyMask.IsMasked);
         RecoveredInfoBar.Title = _loc.GetString("Dashboard.SettingsRecoveredTitle", "Settings Recovered");
         RecoveredInfoBar.Message = _loc.GetString("Dashboard.SettingsRecoveredMessage", "Corrupt settings.json was backed up and defaults restored.");
@@ -105,6 +109,21 @@ public sealed partial class DashboardPage : Page, IPageShortcutTarget
         if (MainWindow.CurrentInstance is not null)
         {
             await MainWindow.CurrentInstance.ShowQuickTransactionDialogAsync();
+        }
+    }
+
+    private async void OnQuickExpenseClick(object sender, RoutedEventArgs e) => await OpenQuickModeAsync(Controls.Shared.QuickTransactionMode.Expense);
+    private async void OnQuickIncomeClick(object sender, RoutedEventArgs e) => await OpenQuickModeAsync(Controls.Shared.QuickTransactionMode.Income);
+    private async void OnQuickTransferClick(object sender, RoutedEventArgs e) => await OpenQuickModeAsync(Controls.Shared.QuickTransactionMode.Transfer);
+    private void OnQuickNewWalletClick(object sender, RoutedEventArgs e) => MainWindow.CurrentInstance?.NavigateToTag("accounts");
+
+    private async Task OpenQuickModeAsync(Controls.Shared.QuickTransactionMode mode)
+    {
+        var dlg = new Controls.Shared.QuickTransactionDialog(mode) { XamlRoot = XamlRoot };
+        await dlg.ShowAsync();
+        if (dlg.HasSavedAny)
+        {
+            await ViewModel.InitializeAsync();
         }
     }
 

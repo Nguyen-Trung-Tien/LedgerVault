@@ -83,6 +83,63 @@ public sealed class SecretStoreAndBackupIntegrationTests : IDisposable
         _ = new CorrelationContext();
     }
 
+    [Fact]
+    public async Task BackupRestoreService_CreateListRestoreDelete_NoDeadlockAndRoundTripsReceipts()
+    {
+        const string vaultId = "bkp-roundtrip-vault";
+        var paths = new AppPaths(_tempRoot);
+        var keyStore = new DpapiKeyStore(paths, NullLogger<DpapiKeyStore>.Instance);
+        var settings = new SettingsStore(paths, NullLogger<SettingsStore>.Instance);
+        var correlation = new CorrelationContext();
+        using var factory = new SqliteConnectionFactory(paths, keyStore, NullLogger<SqliteConnectionFactory>.Instance);
+        var migrationRunner = new MigrationRunner(factory, paths, NullLogger<MigrationRunner>.Instance);
+        var seedRunner = new SeedRunner(factory, NullLogger<SeedRunner>.Instance);
+        var auditLog = new AuditLogService(factory, NullLogger<AuditLogService>.Instance);
+        var bootstrapper = new DatabaseBootstrapper(
+            paths, settings, correlation, factory, migrationRunner, seedRunner, auditLog, NullLogger<DatabaseBootstrapper>.Instance);
+        var crypto = new VaultCryptoService(paths, auditLog, NullLogger<VaultCryptoService>.Instance, VaultCryptoService.MinKdfIterations);
+        var backupSvc = new BackupRestoreService(factory, crypto, paths, auditLog, NullLogger<BackupRestoreService>.Instance);
+
+        var boot = await bootstrapper.BootstrapAsync(vaultId);
+        Assert.True(boot.IsSuccess);
+
+        // Seed a fake encrypted receipt file to verify v2 ZIP packaging
+        var receiptsDir = Path.Combine(paths.GetVaultDirectory(vaultId), "receipts", "2026", "12");
+        Directory.CreateDirectory(receiptsDir);
+        var receiptPath = Path.Combine(receiptsDir, "sample.lvrcpt");
+        var receiptBytes = Encoding.UTF8.GetBytes("encrypted-receipt-payload");
+        await File.WriteAllBytesAsync(receiptPath, receiptBytes);
+
+        var backupDir = paths.GetVaultBackupsDirectory(vaultId);
+        Directory.CreateDirectory(backupDir);
+        var backupFile = Path.Combine(backupDir, "test_v2.lvbackup");
+        const string backupPwd = "StrongBackupPass#2026";
+
+        // Timeout ensures any WriteGate deadlock fails fast instead of hanging CI.
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var createRes = await backupSvc.CreateEncryptedBackupAsync(vaultId, backupFile, backupPwd, cts.Token);
+        Assert.True(createRes.IsSuccess);
+        Assert.True(File.Exists(backupFile));
+
+        var listRes = await backupSvc.ListBackupsAsync(vaultId, cts.Token);
+        Assert.True(listRes.IsSuccess);
+        Assert.Contains(listRes.Value!, b => string.Equals(b.FilePath, backupFile, StringComparison.OrdinalIgnoreCase));
+
+        // Remove receipt and restore backup -> receipt must return intact
+        File.Delete(receiptPath);
+        Assert.False(File.Exists(receiptPath));
+
+        var restoreRes = await backupSvc.RestoreEncryptedBackupAsync(vaultId, backupFile, backupPwd, cts.Token);
+        Assert.True(restoreRes.IsSuccess);
+        Assert.True(File.Exists(receiptPath));
+        Assert.Equal(receiptBytes, await File.ReadAllBytesAsync(receiptPath));
+
+        // Delete backup cleanly
+        var delRes = await backupSvc.DeleteBackupAsync(vaultId, backupFile, cts.Token);
+        Assert.True(delRes.IsSuccess);
+        Assert.False(File.Exists(backupFile));
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_tempRoot))

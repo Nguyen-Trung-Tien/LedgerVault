@@ -23,7 +23,20 @@ public sealed partial class ImportWizardPage : Page
         InitializeComponent();
         ApplyLocalizedText();
         Loaded += OnLoaded;
+        Unloaded += OnUnloaded;
+        _loc.LanguageChanged += OnLanguageChanged;
+        EncodingCombo.SelectedIndex = 0;
+        DecimalSepCombo.SelectedIndex = 0;
     }
+
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        Loaded -= OnLoaded;
+        Unloaded -= OnUnloaded;
+        _loc.LanguageChanged -= OnLanguageChanged;
+    }
+
+    private void OnLanguageChanged(object? sender, string _) => DispatcherQueue.TryEnqueue(ApplyLocalizedText);
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
@@ -35,15 +48,19 @@ public sealed partial class ImportWizardPage : Page
     private void ApplyLocalizedText()
     {
         PageShell.Title = _loc.GetString("Nav.Import", "Statement Import & Auto-Rules");
-        PageShell.Subtitle = _loc.GetString("Import.Subtitle", "CSV bank statement import with SHA-256 deduplication, 100ms ReDoS-safe Auto-Rules & background execution.");
+        PageShell.Subtitle = _loc.GetString("Import.Subtitle", "CSV/Excel bank statement import with SHA-256 deduplication, 100ms ReDoS-safe Auto-Rules & background execution.");
         AddRuleText.Text = _loc.GetString("Import.AddRule", "Add Rule");
-        PreviewBtnText.Text = _loc.GetString("Import.Preview", "Preview CSV");
+        PreviewBtnText.Text = _loc.GetString("Import.Preview", "Preview File");
         CommitBtnText.Text = _loc.GetString("Import.Commit", "Import Rows");
         CancelBtnText.Text = _loc.GetString("Common.Cancel", "Cancel");
 
-        Step1Heading.Text = _loc.GetString("Import.Step1Heading", "1. CSV File & Column Mapping");
-        FilePathBox.Header = _loc.GetString("Import.FilePath", "CSV File Path");
-        FilePathBox.PlaceholderText = @"C:\path\to\bank-statement.csv";
+        Step1Heading.Text = _loc.GetString("Import.Step1Heading", "1. CSV/Excel File & Column Mapping");
+        TemplateCombo.Header = _loc.GetString("Import.TemplateLabel", "Import Template");
+        SaveTemplateText.Text = _loc.GetString("Import.SaveTemplate", "Save Template");
+        FilePathBox.Header = _loc.GetString("Import.FilePath", "CSV / Excel File Path");
+        FilePathBox.PlaceholderText = @"C:\path\to\bank-statement.xlsx";
+        EncodingCombo.Header = _loc.GetString("Import.EncodingLabel", "Encoding");
+        DecimalSepCombo.Header = _loc.GetString("Import.DecimalLabel", "Number Format");
         DelimiterBox.Header = _loc.GetString("Import.Delimiter", "Delimiter");
         DateColBox.Header = _loc.GetString("Import.DateCol", "Date Col");
         DescColBox.Header = _loc.GetString("Import.DescCol", "Desc Col");
@@ -66,6 +83,7 @@ public sealed partial class ImportWizardPage : Page
 
         var picker = new Windows.Storage.Pickers.FileOpenPicker();
         picker.FileTypeFilter.Add(".csv");
+        picker.FileTypeFilter.Add(".xlsx");
         picker.FileTypeFilter.Add(".txt");
 
         var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(MainWindow.CurrentInstance);
@@ -75,6 +93,71 @@ public sealed partial class ImportWizardPage : Page
         if (file is not null)
         {
             ViewModel.FilePath = file.Path;
+        }
+    }
+
+    private void OnEncodingSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (EncodingCombo.SelectedItem is ComboBoxItem { Tag: string enc })
+        {
+            ViewModel.EncodingName = enc;
+        }
+    }
+
+    private void OnDecimalSepSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (DecimalSepCombo.SelectedItem is ComboBoxItem { Tag: string sep })
+        {
+            ViewModel.DecimalSeparator = sep;
+        }
+    }
+
+    private void OnTemplateSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        var selected = TemplateCombo.SelectedItem as ImportTemplateRecord;
+        DeleteTemplateButton.IsEnabled = selected is not null;
+        if (selected is null)
+        {
+            return;
+        }
+
+        ViewModel.ApplyTemplate(selected);
+        EncodingCombo.SelectedIndex = string.Equals(selected.Encoding, "windows-1258", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+        DecimalSepCombo.SelectedIndex = selected.DecimalSeparator == "," ? 1 : 0;
+    }
+
+    private async void OnSaveTemplateClick(object sender, RoutedEventArgs e)
+    {
+        var nameBox = new TextBox
+        {
+            Header = _loc.GetString("Import.TemplateName", "Template Name"),
+            PlaceholderText = "Vietcombank / Techcombank..."
+        };
+        var dlg = new ContentDialog
+        {
+            Title = _loc.GetString("Import.SaveTemplate", "Save Template"),
+            Content = nameBox,
+            PrimaryButtonText = _loc.GetString("Common.Save", "Save"),
+            CloseButtonText = _loc.GetString("Common.Cancel", "Cancel"),
+            DefaultButton = ContentDialogButton.Primary,
+            IsPrimaryButtonEnabled = false,
+            XamlRoot = XamlRoot
+        };
+        DialogService.ApplyObsidianDialogStyle(dlg);
+        nameBox.TextChanged += (_, _) => dlg.IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(nameBox.Text);
+
+        if (await dlg.ShowAsync() == ContentDialogResult.Primary)
+        {
+            await ViewModel.SaveTemplateAsync(nameBox.Text.Trim());
+        }
+    }
+
+    private async void OnDeleteTemplateClick(object sender, RoutedEventArgs e)
+    {
+        if (TemplateCombo.SelectedItem is ImportTemplateRecord tpl)
+        {
+            await ViewModel.DeleteTemplateAsync(tpl.Id);
+            TemplateCombo.SelectedItem = null;
         }
     }
 

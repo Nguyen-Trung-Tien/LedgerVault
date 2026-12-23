@@ -31,13 +31,18 @@
 
                 <Border x:Name="BadgeBorder"
                         Grid.Column="2"
+                        Style="{StaticResource LedgerBadgeStyle}"
                         Background="{ThemeResource Brush.Badge.BrassBg}"
-                        CornerRadius="{StaticResource Radius.XS}"
-                        Padding="6,2"
+                        Padding="7,3"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Center"
                         Visibility="Collapsed">
                     <TextBlock x:Name="BadgeBlock"
                                FontSize="10.5"
+                               LineHeight="14"
                                FontWeight="SemiBold"
+                               TextWrapping="NoWrap"
+                               VerticalAlignment="Center"
                                Typography.NumeralAlignment="Tabular"
                                Typography.NumeralStyle="Lining"
                                Foreground="{ThemeResource Brush.Accent.Signature}" />

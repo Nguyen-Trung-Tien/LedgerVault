@@ -21,6 +21,10 @@
     <PackageVersion Include="Serilog.Sinks.File" Version="8.0.0" />
     <PackageVersion Include="Serilog.Extensions.Logging" Version="10.0.0" />
 
+    <!-- Import / Export (Excel & PDF) -->
+    <PackageVersion Include="ClosedXML" Version="0.105.1" />
+    <PackageVersion Include="QuestPDF" Version="2026.9.2" />
+
     <!-- WinUI 3 -->
     <PackageVersion Include="Microsoft.WindowsAppSDK" Version="2.7.2" />
     <PackageVersion Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />

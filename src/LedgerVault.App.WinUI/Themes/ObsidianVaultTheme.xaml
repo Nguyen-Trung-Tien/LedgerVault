@@ -78,6 +78,7 @@
             <SolidColorBrush x:Key="Brush.Row.Hover" Color="#121C1917" />
             <SolidColorBrush x:Key="Brush.Row.Selected" Color="#1C1E3A5F" />
             <SolidColorBrush x:Key="Brush.Skeleton.Base" Color="#1F57534E" />
+            <SolidColorBrush x:Key="Brush.Overlay.Scrim" Color="#66000000" />
 
             <!-- Focus Visual Overrides -->
             <SolidColorBrush x:Key="FocusVisualPrimaryBrush" Color="#1E3A5F" />
@@ -157,6 +158,7 @@
             <SolidColorBrush x:Key="Brush.Row.Hover" Color="#14FFFFFF" />
             <SolidColorBrush x:Key="Brush.Row.Selected" Color="#283B82F6" />
             <SolidColorBrush x:Key="Brush.Skeleton.Base" Color="#24A39E93" />
+            <SolidColorBrush x:Key="Brush.Overlay.Scrim" Color="#88000000" />
 
             <!-- Focus Visual Overrides -->
             <SolidColorBrush x:Key="FocusVisualPrimaryBrush" Color="#3B82F6" />
@@ -164,12 +166,12 @@
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
 
-    <!-- Synchronized Radius Scale (Button/Input 8px, Card 12px, Dialog 14px) -->
+    <!-- Synchronized Radius Scale (docs/05-design-system-ui-spec.md: XS=4, SM=6, MD=8, LG=12) -->
     <CornerRadius x:Key="Radius.None">0</CornerRadius>
     <CornerRadius x:Key="Radius.XS">4</CornerRadius>
-    <CornerRadius x:Key="Radius.SM">8</CornerRadius>
-    <CornerRadius x:Key="Radius.MD">12</CornerRadius>
-    <CornerRadius x:Key="Radius.LG">14</CornerRadius>
+    <CornerRadius x:Key="Radius.SM">6</CornerRadius>
+    <CornerRadius x:Key="Radius.MD">8</CornerRadius>
+    <CornerRadius x:Key="Radius.LG">12</CornerRadius>
     <CornerRadius x:Key="Radius.Pill">999</CornerRadius>
 
     <!-- Font Families (sharp Vietnamese diacritics at 100%-200% DPI) -->
@@ -180,13 +182,13 @@
     <!-- Global Border Thickness Token -->
     <Thickness x:Key="Border.Standard">1</Thickness>
 
-    <!-- Surface L2 Card Style (1px top-edge specular bevel, solid background, NO glassmorphism) -->
+    <!-- Surface L2 Card Style (crisp solid 1px hairline border, NO gradient border clipping) -->
     <Style x:Key="ObsidianCardStyle" TargetType="Border">
         <Setter Property="Background" Value="{ThemeResource Brush.Surface.L2}" />
-        <Setter Property="BorderBrush" Value="{ThemeResource Brush.Border.Specular}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource Brush.Border.Hairline}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="{StaticResource Radius.MD}" />
-        <Setter Property="Padding" Value="20" />
+        <Setter Property="Padding" Value="14" />
     </Style>
 
     <!-- Elevated L2/L3 Card Style (subtle 3D bevel + ThemeShadow for hero/lock/about cards) -->
@@ -199,21 +201,34 @@
         </Setter>
     </Style>
 
-    <!-- Tactile Icon Badge with subtle 3D depth -->
+    <!-- Tactile Icon Badge with crisp solid 1px border -->
     <Style x:Key="TactileIconBadgeStyle" TargetType="Border">
         <Setter Property="Width" Value="30" />
         <Setter Property="Height" Value="30" />
         <Setter Property="CornerRadius" Value="{StaticResource Radius.SM}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="BorderBrush" Value="{ThemeResource Brush.Border.Specular}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource Brush.Border.Hairline}" />
         <Setter Property="Background" Value="{ThemeResource Brush.Surface.L3}" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="UseLayoutRounding" Value="True" />
+    </Style>
+
+    <!-- Standard Status/Meta Badge Container (no stretching, crisp diacritics padding) -->
+    <Style x:Key="LedgerBadgeStyle" TargetType="Border">
+        <Setter Property="CornerRadius" Value="{StaticResource Radius.XS}" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="8,3" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="UseLayoutRounding" Value="True" />
     </Style>
 
     <!-- Surface L3 Elevated Dialog / Palette Container -->
     <!-- Note: set Translation="0,0,24" directly on the Border element because UIElement.Translation is not a DependencyProperty -->
     <Style x:Key="ObsidianSurfaceL3Style" TargetType="Border">
         <Setter Property="Background" Value="{ThemeResource Brush.Surface.L3}" />
-        <Setter Property="BorderBrush" Value="{ThemeResource Brush.Border.Specular}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource Brush.Border.Hairline}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="{StaticResource Radius.LG}" />
         <Setter Property="Padding" Value="20" />
@@ -229,7 +244,7 @@
         <Setter Property="MinHeight" Value="34" />
         <Setter Property="Padding" Value="12,5" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="BorderBrush" Value="{ThemeResource Brush.Border.Specular}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource Brush.Border.Hairline}" />
         <Setter Property="Background" Value="{ThemeResource Brush.Surface.L2}" />
         <Setter Property="Foreground" Value="{ThemeResource Brush.Text.Primary}" />
         <Setter Property="CornerRadius" Value="{StaticResource Radius.SM}" />
@@ -237,10 +252,10 @@
         <Setter Property="UseSystemFocusVisuals" Value="True" />
     </Style>
 
-    <!-- Primary Emerald-Teal Tactile Button (top-edge specular bevel, anti-layout-shift) -->
+    <!-- Primary Emerald-Teal Tactile Button (solid crisp border, anti-layout-shift) -->
     <Style x:Key="LedgerPrimaryButtonStyle" TargetType="Button" BasedOn="{StaticResource LedgerButtonStyle}">
-        <Setter Property="Background" Value="{ThemeResource Brush.Button.Primary.Gradient}" />
-        <Setter Property="BorderBrush" Value="{ThemeResource Brush.Button.Primary.Border}" />
+        <Setter Property="Background" Value="{ThemeResource Brush.Accent.Emerald}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource Brush.Accent.Emerald}" />
         <Setter Property="Foreground" Value="{ThemeResource Brush.Text.OnAccent}" />
         <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
@@ -300,10 +315,10 @@
         <Setter Property="FontFamily" Value="{StaticResource Font.UI}" />
     </Style>
 
-    <!-- Synchronized ContentDialog Style (Light/Dark L3 surface, 1px specular border, Radius.LG 14px) -->
+    <!-- Synchronized ContentDialog Style (Light/Dark L3 surface, 1px hairline border, Radius.LG 12px) -->
     <Style x:Key="ObsidianContentDialogStyle" TargetType="ContentDialog">
         <Setter Property="Background" Value="{ThemeResource Brush.Surface.L3}" />
-        <Setter Property="BorderBrush" Value="{ThemeResource Brush.Border.Specular}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource Brush.Border.Hairline}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Foreground" Value="{ThemeResource Brush.Text.Primary}" />
         <Setter Property="CornerRadius" Value="{StaticResource Radius.LG}" />

@@ -11,7 +11,26 @@ public sealed record CsvColumnMapping(
     int DateColumnIndex = 0,
     int DescriptionColumnIndex = 1,
     int AmountColumnIndex = 2,
-    int SkipHeaderRows = 1);
+    int SkipHeaderRows = 1,
+    string EncodingName = "utf-8",
+    string DecimalSeparator = ".");
+
+public sealed record ImportTemplateRecord(
+    string Id,
+    string Name,
+    string Delimiter,
+    string Encoding,
+    string DateFormat,
+    string DecimalSeparator,
+    CsvColumnMapping ColumnMapping,
+    int SkipHeaderRows);
+
+public sealed record SaveImportTemplateRequest(
+    string VaultId,
+    string? TemplateId,
+    string Name,
+    string DateFormat,
+    CsvColumnMapping ColumnMapping);
 
 public sealed record ImportPreviewRow(
     int RowNumber,
@@ -71,6 +90,10 @@ public interface IStatementImportService
     Task<Result<IReadOnlyList<AutoRule>>> ListAutoRulesAsync(string vaultId, CancellationToken ct = default);
     Task<Result<AutoRule>> SaveAutoRuleAsync(SaveAutoRuleRequest request, CancellationToken ct = default);
     Task<Result<Unit>> DeleteAutoRuleAsync(string vaultId, string ruleId, CancellationToken ct = default);
+
+    Task<Result<IReadOnlyList<ImportTemplateRecord>>> ListImportTemplatesAsync(string vaultId, CancellationToken ct = default);
+    Task<Result<ImportTemplateRecord>> SaveImportTemplateAsync(SaveImportTemplateRequest request, CancellationToken ct = default);
+    Task<Result<Unit>> DeleteImportTemplateAsync(string vaultId, string templateId, CancellationToken ct = default);
 }
 
 // ── Slice 5: Envelope Budgeting & Burn Rate ───────────────────────────────────

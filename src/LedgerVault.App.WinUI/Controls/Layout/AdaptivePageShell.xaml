@@ -11,8 +11,8 @@
                       VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled">
             <Grid x:Name="ScrollInnerGrid"
-                  Padding="24"
-                  RowSpacing="16"
+                  Padding="16,12,16,14"
+                  RowSpacing="10"
                   HorizontalAlignment="Stretch">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
@@ -29,8 +29,8 @@
         <!-- Mode B: Viewport-filling Page (for virtualized ListView / SplitView — zero double vertical scroll) -->
         <Grid x:Name="ViewportGrid"
               Visibility="Collapsed"
-              Padding="24"
-              RowSpacing="14">
+              Padding="16,12,16,14"
+              RowSpacing="10">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />

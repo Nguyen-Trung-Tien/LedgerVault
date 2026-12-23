@@ -24,7 +24,17 @@ public sealed partial class DebtsPage : Page
         InitializeComponent();
         ApplyLocalizedText();
         Loaded += async (_, _) => await ViewModel.LoadAsync();
+        Unloaded += OnUnloaded;
+        _loc.LanguageChanged += OnLanguageChanged;
     }
+
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        Unloaded -= OnUnloaded;
+        _loc.LanguageChanged -= OnLanguageChanged;
+    }
+
+    private void OnLanguageChanged(object? sender, string _) => DispatcherQueue.TryEnqueue(ApplyLocalizedText);
 
     private void ApplyLocalizedText()
     {
@@ -41,6 +51,9 @@ public sealed partial class DebtsPage : Page
         SnowballCard.Label = "SNOWBALL (SMALLEST BALANCE FIRST)";
         AvalancheCard.Label = "AVALANCHE (HIGHEST APR FIRST)";
         SavingsCard.Label = _loc.GetString("Debts.InterestSaved", "INTEREST SAVED BY AVALANCHE");
+        StatePresenter.EmptyTitle = _loc.GetString("Debts.EmptyTitle", "Chưa có thẻ tín dụng hoặc hồ sơ nợ");
+        StatePresenter.EmptyDescription = _loc.GetString("Debts.EmptyDesc", "Cấu hình thẻ tín dụng hoặc khoản vay để theo dõi ngày sao kê, hạn thanh toán và mô phỏng Snowball vs Avalanche.");
+        StatePresenter.EmptyActionText = _loc.GetString("Debts.Configure", "Configure Profile");
     }
 
     private void OnRetryClick(object sender, RoutedEventArgs e) => _ = ViewModel.LoadAsync();
@@ -68,29 +81,50 @@ public sealed partial class DebtsPage : Page
 
     private async void OnConfigureDebtClick(object sender, RoutedEventArgs e)
     {
-        if (ViewModel.AllAccounts.Count == 0) return;
+        var isEn = string.Equals(_loc.CurrentLanguage, "en", StringComparison.OrdinalIgnoreCase);
+        if (ViewModel.AllAccounts.Count == 0)
+        {
+            await _dialogService.ConfirmAsync(
+                XamlRoot,
+                isEn ? "No accounts yet" : "Chưa có tài khoản / ví",
+                isEn ? "Create a credit card or loan account in Accounts & Wallets first." : "Vui lòng tạo ít nhất 1 thẻ tín dụng hoặc khoản vay ở mục Tài khoản & Ví trước.",
+                DialogVariant.Standard,
+                _loc.GetString("Common.Close", isEn ? "Close" : "Đóng"));
+            return;
+        }
 
-        var accCombo = new ComboBox { Header = "Account", ItemsSource = ViewModel.AllAccounts, DisplayMemberPath = "Account.Name", SelectedIndex = 0, HorizontalAlignment = HorizontalAlignment.Stretch };
-        var limitBox = new NumberBox { Header = "Credit Limit", Minimum = 0, Value = 30_000_000 };
-        var aprBox = new NumberBox { Header = "Annual Interest Rate (%)", Minimum = 0, Maximum = 100, Value = 24 };
-        var minPayBox = new NumberBox { Header = "Minimum Monthly Payment", Minimum = 0, Value = 1_500_000 };
-        var stmtBox = new NumberBox { Header = "Statement Day (1-28)", Minimum = 1, Maximum = 28, Value = 20 };
-        var dueBox = new NumberBox { Header = "Due Day (1-28)", Minimum = 1, Maximum = 28, Value = 5 };
+        var accCombo = new ComboBox
+        {
+            Header = isEn ? "Account / Card" : "Tài khoản / Thẻ",
+            ItemsSource = ViewModel.AllAccounts,
+            DisplayMemberPath = "Account.Name",
+            SelectedIndex = 0,
+            HorizontalAlignment = HorizontalAlignment.Stretch
+        };
+        var limitInput = new Controls.UI.CurrencyInput { Header = isEn ? "Credit Limit" : "Hạn mức tín dụng", CurrencyCode = "VND" };
+        limitInput.SetMinorValue(30_000_000);
+
+        var aprBox = new NumberBox { Header = isEn ? "Annual Interest Rate (%)" : "Lãi suất năm (%)", Minimum = 0, Maximum = 100, Value = 24 };
+        var minPayInput = new Controls.UI.CurrencyInput { Header = isEn ? "Minimum Monthly Payment" : "Thanh toán tối thiểu / tháng", CurrencyCode = "VND" };
+        minPayInput.SetMinorValue(1_500_000);
+
+        var stmtBox = new NumberBox { Header = isEn ? "Statement Day (1-28)" : "Ngày chốt sao kê (1-28)", Minimum = 1, Maximum = 28, Value = 20 };
+        var dueBox = new NumberBox { Header = isEn ? "Due Day (1-28)" : "Ngày đến hạn thanh toán (1-28)", Minimum = 1, Maximum = 28, Value = 5 };
 
         var panel = new StackPanel { Spacing = 8, MinWidth = 360 };
         panel.Children.Add(accCombo);
-        panel.Children.Add(limitBox);
+        panel.Children.Add(limitInput);
         panel.Children.Add(aprBox);
-        panel.Children.Add(minPayBox);
+        panel.Children.Add(minPayInput);
         panel.Children.Add(stmtBox);
         panel.Children.Add(dueBox);
 
         var dlg = new ContentDialog
         {
-            Title = _loc.GetString("Debts.Configure", "Configure Debt Profile"),
+            Title = _loc.GetString("Debts.Configure", isEn ? "Configure Debt Profile" : "Cấu hình Thẻ & Khoản nợ"),
             Content = panel,
-            PrimaryButtonText = _loc.GetString("Common.Save", "Save"),
-            CloseButtonText = _loc.GetString("Common.Cancel", "Cancel"),
+            PrimaryButtonText = _loc.GetString("Common.Save", isEn ? "Save" : "Lưu"),
+            CloseButtonText = _loc.GetString("Common.Cancel", isEn ? "Cancel" : "Hủy"),
             DefaultButton = ContentDialogButton.Primary,
             XamlRoot = XamlRoot
         };
@@ -98,14 +132,16 @@ public sealed partial class DebtsPage : Page
 
         if (await dlg.ShowAsync() == ContentDialogResult.Primary && accCombo.SelectedItem is AccountSummary acc)
         {
+            limitInput.TryParseMinor(out var limitMinor);
+            minPayInput.TryParseMinor(out var minPayMinor);
             var vaultId = string.IsNullOrWhiteSpace(_vaultService.ActiveVaultId) ? "default" : _vaultService.ActiveVaultId;
             await ViewModel.SaveProfileAsync(new UpsertDebtProfileRequest(
                 vaultId, acc.Account.Id,
-                (long)Math.Round(limitBox.Value),
+                Math.Max(0, limitMinor),
                 (int)Math.Round(stmtBox.Value),
                 (int)Math.Round(dueBox.Value),
                 (decimal)aprBox.Value,
-                (long)Math.Round(minPayBox.Value)));
+                Math.Max(0, minPayMinor)));
         }
     }
 }

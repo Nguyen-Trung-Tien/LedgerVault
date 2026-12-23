@@ -26,8 +26,12 @@ public sealed class VaultCryptoService(
     private const int SaltSizeBytes = 16;
     private const int NonceSizeBytes = 12;
     private const int TagSizeBytes = 16;
-    private const int ChecksumSizeBytes = 3; // 32 entropy + 3 checksum = 35 bytes = 56 Base32 chars (8 x 7)
-    private const int RecoveryPayloadBytes = KeySizeBytes + ChecksumSizeBytes;
+    private const int ShortRecoveryEntropyBytes = 8;  // 8 entropy + 2 checksum = 10 bytes = 16 Base32 chars (4 x 4)
+    private const int ShortRecoveryChecksumBytes = 2;
+    private const int ShortRecoveryPayloadBytes = ShortRecoveryEntropyBytes + ShortRecoveryChecksumBytes;
+
+    private const int LegacyChecksumSizeBytes = 3; // 32 entropy + 3 checksum = 35 bytes = 56 Base32 chars (8 x 7)
+    private const int LegacyRecoveryPayloadBytes = KeySizeBytes + LegacyChecksumSizeBytes;
     private const byte FormatVersion = 1;
     private const byte KdfPbkdf2Sha512 = 1;
     private const string Base32Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
@@ -39,22 +43,16 @@ public sealed class VaultCryptoService(
 
     public string GenerateRecoveryKey()
     {
-        var raw = new byte[RecoveryPayloadBytes];
+        var raw = new byte[ShortRecoveryPayloadBytes];
         try
         {
-            RandomNumberGenerator.Fill(raw.AsSpan(0, KeySizeBytes));
-            var checksum = SHA256.HashData(raw.AsSpan(0, KeySizeBytes));
-            checksum.AsSpan(0, ChecksumSizeBytes).CopyTo(raw.AsSpan(KeySizeBytes, ChecksumSizeBytes));
+            RandomNumberGenerator.Fill(raw.AsSpan(0, ShortRecoveryEntropyBytes));
+            var checksum = SHA256.HashData(raw.AsSpan(0, ShortRecoveryEntropyBytes));
+            checksum.AsSpan(0, ShortRecoveryChecksumBytes).CopyTo(raw.AsSpan(ShortRecoveryEntropyBytes, ShortRecoveryChecksumBytes));
 
             var encoded = Base32Encode(raw);
-            // Format as 8 groups of 7 characters for readability.
-            var groups = new string[8];
-            for (var i = 0; i < 8; i++)
-            {
-                groups[i] = encoded.Substring(i * 7, 7);
-            }
-
-            return string.Join('-', groups);
+            // Format as 4 compact groups of 4 characters: XXXX-XXXX-XXXX-XXXX
+            return $"{encoded[..4]}-{encoded.Substring(4, 4)}-{encoded.Substring(8, 4)}-{encoded.Substring(12, 4)}";
         }
         finally
         {
@@ -606,26 +604,41 @@ public sealed class VaultCryptoService(
             .Select(char.ToUpperInvariant)
             .ToArray());
 
-        if (cleaned.Length != 56)
+        int entropyLen;
+        int checksumLen;
+        int payloadLen;
+        if (cleaned.Length == 16)
+        {
+            entropyLen = ShortRecoveryEntropyBytes;
+            checksumLen = ShortRecoveryChecksumBytes;
+            payloadLen = ShortRecoveryPayloadBytes;
+        }
+        else if (cleaned.Length == 56)
+        {
+            entropyLen = KeySizeBytes;
+            checksumLen = LegacyChecksumSizeBytes;
+            payloadLen = LegacyRecoveryPayloadBytes;
+        }
+        else
         {
             return false;
         }
 
-        if (!TryBase32Decode(cleaned, RecoveryPayloadBytes, out var raw))
+        if (!TryBase32Decode(cleaned, payloadLen, out var raw))
         {
             return false;
         }
 
         try
         {
-            var expectedChecksum = SHA256.HashData(raw.AsSpan(0, KeySizeBytes)).AsSpan(0, ChecksumSizeBytes);
-            var actualChecksum = raw.AsSpan(KeySizeBytes, ChecksumSizeBytes);
+            var expectedChecksum = SHA256.HashData(raw.AsSpan(0, entropyLen)).AsSpan(0, checksumLen);
+            var actualChecksum = raw.AsSpan(entropyLen, checksumLen);
             if (!CryptographicOperations.FixedTimeEquals(expectedChecksum, actualChecksum))
             {
                 return false;
             }
 
-            entropyBytes = raw.AsSpan(0, KeySizeBytes).ToArray();
+            entropyBytes = raw.AsSpan(0, entropyLen).ToArray();
             return true;
         }
         finally

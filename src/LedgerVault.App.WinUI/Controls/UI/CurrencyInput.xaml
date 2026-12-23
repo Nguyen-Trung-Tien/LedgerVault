@@ -29,13 +29,19 @@
                     Padding="10,0"
                     VerticalAlignment="Stretch">
                 <TextBlock x:Name="CurrencyLabel"
-                           Text="VND"
+                           Text="₫ · VND"
                            FontSize="12"
                            FontWeight="SemiBold"
                            VerticalAlignment="Center"
-                           Foreground="{ThemeResource Brush.Text.Secondary}" />
+                           Foreground="{ThemeResource Brush.Accent.Signature}" />
             </Border>
         </Grid>
+        <TextBlock x:Name="ReadableHintBlock"
+                   FontSize="11"
+                   HorizontalAlignment="Right"
+                   Typography.NumeralAlignment="Tabular"
+                   Foreground="{ThemeResource Brush.Text.Secondary}"
+                   Visibility="Collapsed" />
         <TextBlock x:Name="ErrorBlock"
                    FontSize="11.5"
                    Foreground="{ThemeResource Brush.Status.Expense}"

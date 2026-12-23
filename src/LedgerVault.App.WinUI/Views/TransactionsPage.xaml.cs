@@ -88,6 +88,10 @@ public sealed partial class TransactionsPage : Page, IPageShortcutTarget
         DoubleLineTotalRule.Label = _loc.GetString("Transactions.TotalRuleLabel", "TỔNG (NỢ = CÓ)");
         SearchBox.PlaceholderText = _loc.GetString("Transactions.SearchPlaceholder", "Tìm mô tả hoặc tài khoản...");
         RefreshText.Text = _loc.GetString("Common.Refresh", "Làm mới");
+        CalendarFilterText.Text = string.IsNullOrWhiteSpace(ViewModel.SelectedDateFilter)
+            ? _loc.GetString("Transactions.CalendarFilter", "Lịch")
+            : ViewModel.SelectedDateFilter;
+        ClearDateFilterText.Text = _loc.GetString("Transactions.ClearDateFilter", "Bỏ lọc ngày");
         NewEntryText.Text = _loc.GetString("Transactions.NewEntry", "Thêm giao dịch");
         VolumeCard.Label = _loc.GetString("Transactions.VolumeLabel", "TỔNG PHÁT SINH (VND)");
         CountCard.Label = _loc.GetString("Transactions.CountLabel", "SỐ BÚT TOÁN");
@@ -109,6 +113,25 @@ public sealed partial class TransactionsPage : Page, IPageShortcutTarget
     }
 
     private void OnFilterKeyChanged(object? sender, string key) => ViewModel.ActiveFilterKey = key;
+
+    private void OnTxCalendarDateSelected(CalendarView sender, CalendarViewSelectedDatesChangedEventArgs args)
+    {
+        if (args.AddedDates.Count == 0) return;
+        var dateStr = args.AddedDates[0].ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+        ViewModel.SelectedDateFilter = dateStr;
+        CalendarFilterText.Text = dateStr;
+        ClearDateFilterButton.Visibility = Visibility.Visible;
+        TxCalendarFlyout.Hide();
+    }
+
+    private void OnClearDateFilterClick(object sender, RoutedEventArgs e)
+    {
+        ViewModel.SelectedDateFilter = null;
+        TxFilterCalendar.SelectedDates.Clear();
+        CalendarFilterText.Text = _loc.GetString("Transactions.CalendarFilter", "Lịch");
+        ClearDateFilterButton.Visibility = Visibility.Collapsed;
+        TxCalendarFlyout.Hide();
+    }
     private void OnPageChanged(object? sender, int page) => ViewModel.SetPage(page);
     private void OnPageSizeChanged(object? sender, int pageSize) => ViewModel.SetPageSize(pageSize);
 

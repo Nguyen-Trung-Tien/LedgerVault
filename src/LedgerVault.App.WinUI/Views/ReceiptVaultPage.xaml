@@ -10,11 +10,17 @@
     <layout:AdaptivePageShell x:Name="PageShell">
         <layout:AdaptivePageShell.HeaderActions>
             <layout:ResponsiveWrapPanel HorizontalSpacing="8" VerticalSpacing="8">
-                <Border Background="{ThemeResource Brush.Badge.BrassBg}" CornerRadius="{StaticResource Radius.XS}" Padding="8,4" VerticalAlignment="Center">
+                <Border Style="{StaticResource LedgerBadgeStyle}"
+                        Background="{ThemeResource Brush.Badge.BrassBg}"
+                        Padding="8,4"
+                        VerticalAlignment="Center">
                     <TextBlock Text="{x:Bind ViewModel.CacheUsageText, Mode=OneWay}"
                                Style="{StaticResource TabularValueTextStyle}"
                                FontSize="11.5"
+                               LineHeight="15"
                                FontWeight="SemiBold"
+                               TextWrapping="NoWrap"
+                               VerticalAlignment="Center"
                                Foreground="{ThemeResource Brush.Accent.Signature}" />
                 </Border>
                 <Button Style="{StaticResource LedgerButtonStyle}" Command="{x:Bind ViewModel.LoadCommand}">
@@ -39,7 +45,8 @@
                      Message="{x:Bind ViewModel.StatusMessage, Mode=OneWay}" />
         </layout:AdaptivePageShell.Banners>
 
-        <shared:PageStatePresenter IsLoading="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
+        <shared:PageStatePresenter x:Name="StatePresenter"
+                                   IsLoading="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
                                    HasError="{x:Bind ViewModel.HasError, Mode=OneWay}"
                                    ErrorCode="{x:Bind ViewModel.ErrorCode, Mode=OneWay}"
                                    ErrorMessage="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"

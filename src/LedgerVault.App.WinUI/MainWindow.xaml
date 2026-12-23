@@ -47,7 +47,10 @@
                        VerticalAlignment="Center"
                        AutomationProperties.Name="LedgerVault Logo">
                     <Image.Source>
-                        <BitmapImage UriSource="ms-appx:///Assets/logo-mark-64.png" />
+                        <BitmapImage UriSource="ms-appx:///Assets/logo-mark-64.png"
+                                     DecodePixelType="Logical"
+                                     DecodePixelWidth="24"
+                                     DecodePixelHeight="24" />
                     </Image.Source>
                 </Image>
                 <TextBlock x:Name="BrandTitleText"

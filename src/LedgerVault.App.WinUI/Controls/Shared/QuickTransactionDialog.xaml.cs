@@ -39,6 +39,7 @@ public sealed partial class QuickTransactionDialog : ContentDialog
     private List<Category> _categories = [];
     private string? _preselectedAccountId;
     private bool _hasSavedAny;
+    private bool _suppressAccountSwap;
 
     public bool HasSavedAny => _hasSavedAny;
 
@@ -106,6 +107,15 @@ public sealed partial class QuickTransactionDialog : ContentDialog
         DescriptionBox.PlaceholderText = _loc.GetString("QuickTx.DescriptionPlaceholder", "Ví dụ: Ăn trưa, Lương tháng...");
         NotesBox.Header = _loc.GetString("QuickTx.Notes", "Ghi chú (tùy chọn)");
         AddAnotherCheckBox.Content = _loc.GetString("QuickTx.SaveAndAddAnother", "Lưu & thêm giao dịch tiếp");
+
+        NeedTwoWalletsInfoBar.Message = _loc.GetString("QuickTx.NeedTwoWallets", "Cần ít nhất 2 tài khoản/ví để chuyển khoản nội bộ.");
+        QuickCreateWalletToggleText.Text = _loc.GetString("QuickTx.CreateWalletBtn", "Tạo ví mới nhanh");
+        NewWalletNameBox.PlaceholderText = _loc.GetString("QuickTx.NewWalletPlaceholder", "Tên ví mới (VD: Techcombank)...");
+        CreateQuickWalletBtnText.Text = _loc.GetString("Common.Add", "Thêm");
+        NewWalletCurrencyCombo.Items.Clear();
+        NewWalletCurrencyCombo.Items.Add("VND");
+        NewWalletCurrencyCombo.Items.Add("USD");
+        NewWalletCurrencyCombo.SelectedIndex = 0;
     }
 
     private async Task LoadDataAsync()
@@ -132,26 +142,45 @@ public sealed partial class QuickTransactionDialog : ContentDialog
         PopulateCategories();
     }
 
-    private void PopulateAccounts()
+    private void PopulateAccounts(string? selectDestinationId = null)
     {
         var options = _walletAccounts
             .Select(a => new AccountOption(a, $"{a.Account.Name} ({a.Account.Currency})"))
             .ToList();
 
-        PrimaryAccountCombo.ItemsSource = options;
-        DestinationAccountCombo.ItemsSource = options;
-
-        if (options.Count > 0)
+        _suppressAccountSwap = true;
+        try
         {
-            var preIdx = !string.IsNullOrEmpty(_preselectedAccountId)
-                ? options.FindIndex(o => o.Value.Account.Id == _preselectedAccountId)
-                : 0;
-            PrimaryAccountCombo.SelectedIndex = preIdx >= 0 ? preIdx : 0;
+            PrimaryAccountCombo.ItemsSource = options;
+            DestinationAccountCombo.ItemsSource = options;
 
-            if (options.Count > 1)
+            if (options.Count > 0)
             {
-                DestinationAccountCombo.SelectedIndex = PrimaryAccountCombo.SelectedIndex == 0 ? 1 : 0;
+                var preIdx = !string.IsNullOrEmpty(_preselectedAccountId)
+                    ? options.FindIndex(o => o.Value.Account.Id == _preselectedAccountId)
+                    : 0;
+                PrimaryAccountCombo.SelectedIndex = preIdx >= 0 ? preIdx : 0;
+
+                if (options.Count > 1)
+                {
+                    var destIdx = !string.IsNullOrEmpty(selectDestinationId)
+                        ? options.FindIndex(o => o.Value.Account.Id == selectDestinationId)
+                        : -1;
+                    if (destIdx < 0 || destIdx == PrimaryAccountCombo.SelectedIndex)
+                    {
+                        destIdx = PrimaryAccountCombo.SelectedIndex == 0 ? 1 : 0;
+                    }
+                    DestinationAccountCombo.SelectedIndex = destIdx;
+                }
+                else
+                {
+                    DestinationAccountCombo.SelectedIndex = -1;
+                }
             }
+        }
+        finally
+        {
+            _suppressAccountSwap = false;
         }
     }
 
@@ -199,9 +228,13 @@ public sealed partial class QuickTransactionDialog : ContentDialog
         StyleTab(TransferTab, mode == QuickTransactionMode.Transfer, "Brush.Badge.TransferBg", "Brush.Status.Transfer");
 
         var isTransfer = mode == QuickTransactionMode.Transfer;
-        DestinationAccountCombo.Visibility = isTransfer ? Visibility.Visible : Visibility.Collapsed;
+        var hasEnoughWallets = _walletAccounts.Count >= 2;
+        DestinationAccountCombo.Visibility = isTransfer && hasEnoughWallets ? Visibility.Visible : Visibility.Collapsed;
+        TransferNeedTwoWalletsPanel.Visibility = isTransfer && !hasEnoughWallets ? Visibility.Visible : Visibility.Collapsed;
+        QuickWalletRow.Visibility = Visibility.Collapsed;
         CategorySection.Visibility = isTransfer ? Visibility.Collapsed : Visibility.Visible;
         QuickCategoryRow.Visibility = Visibility.Collapsed;
+        IsPrimaryButtonEnabled = !isTransfer || hasEnoughWallets;
 
         PrimaryAccountCombo.Header = mode switch
         {
@@ -238,6 +271,92 @@ public sealed partial class QuickTransactionDialog : ContentDialog
         if (PrimaryAccountCombo.SelectedItem is AccountOption opt)
         {
             AmountInput.CurrencyCode = opt.Value.Account.Currency;
+        }
+
+        if (_suppressAccountSwap || _mode != QuickTransactionMode.Transfer || _walletAccounts.Count < 2)
+        {
+            return;
+        }
+
+        if (PrimaryAccountCombo.SelectedIndex >= 0 && PrimaryAccountCombo.SelectedIndex == DestinationAccountCombo.SelectedIndex)
+        {
+            _suppressAccountSwap = true;
+            try
+            {
+                DestinationAccountCombo.SelectedIndex = PrimaryAccountCombo.SelectedIndex == 0 ? 1 : 0;
+            }
+            finally
+            {
+                _suppressAccountSwap = false;
+            }
+        }
+    }
+
+    private void OnDestinationAccountChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressAccountSwap || _mode != QuickTransactionMode.Transfer || _walletAccounts.Count < 2)
+        {
+            return;
+        }
+
+        if (DestinationAccountCombo.SelectedIndex >= 0 && DestinationAccountCombo.SelectedIndex == PrimaryAccountCombo.SelectedIndex)
+        {
+            _suppressAccountSwap = true;
+            try
+            {
+                PrimaryAccountCombo.SelectedIndex = DestinationAccountCombo.SelectedIndex == 0 ? 1 : 0;
+            }
+            finally
+            {
+                _suppressAccountSwap = false;
+            }
+        }
+    }
+
+    private void OnToggleQuickWalletClick(object sender, RoutedEventArgs e)
+    {
+        QuickWalletRow.Visibility = QuickWalletRow.Visibility == Visibility.Visible
+            ? Visibility.Collapsed
+            : Visibility.Visible;
+        if (QuickWalletRow.Visibility == Visibility.Visible)
+        {
+            NewWalletNameBox.Focus(FocusState.Programmatic);
+        }
+    }
+
+    private async void OnCreateQuickWalletClick(object sender, RoutedEventArgs e)
+    {
+        var name = NewWalletNameBox.Text?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return;
+        }
+
+        var currency = NewWalletCurrencyCombo.SelectedItem as string
+            ?? (PrimaryAccountCombo.SelectedItem as AccountOption)?.Value.Account.Currency
+            ?? "VND";
+
+        var createRes = await _accountService.CreateAccountAsync(new CreateAccountRequest(
+            VaultId: ActiveVaultId,
+            Name: name,
+            Type: AccountType.Asset,
+            SubType: AccountSubType.Bank,
+            Currency: currency,
+            IsLiquid: true,
+            OpeningBalanceMinor: 0));
+
+        if (createRes.IsSuccess && createRes.Value is not null)
+        {
+            _allAccounts.Add(createRes.Value);
+            _walletAccounts.Add(createRes.Value);
+            NewWalletNameBox.Text = string.Empty;
+            QuickWalletRow.Visibility = Visibility.Collapsed;
+            PopulateAccounts(selectDestinationId: createRes.Value.Account.Id);
+            SetMode(QuickTransactionMode.Transfer);
+        }
+        else if (createRes.Error is { } err)
+        {
+            ShowError(_loc.GetErrorMessage(err));
         }
     }
 

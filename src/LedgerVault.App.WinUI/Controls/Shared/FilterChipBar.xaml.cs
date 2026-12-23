@@ -1,7 +1,6 @@
 using LedgerVault.App.WinUI.Services;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Media;
 
 namespace LedgerVault.App.WinUI.Controls.Shared;
@@ -10,11 +9,12 @@ public sealed record FilterChipOption(string Key, string Label);
 
 /// <summary>
 /// Reusable wrapping filter chip bar with Obsidian Vault theme styling.
+/// Uses plain Button (single source of truth via SelectedKey) to avoid WinUI ToggleButton
+/// VisualState overrides and accidental uncheck flicker when switching status tabs.
 /// </summary>
 public sealed partial class FilterChipBar : UserControl
 {
-    private readonly List<ToggleButton> _buttons = [];
-    private bool _suppressEvent;
+    private readonly List<Button> _buttons = [];
 
     public string SelectedKey { get; private set; } = string.Empty;
 
@@ -31,11 +31,13 @@ public sealed partial class FilterChipBar : UserControl
         ChipHost.Children.Clear();
         _buttons.Clear();
 
-        SelectedKey = selectedKey ?? options.FirstOrDefault()?.Key ?? string.Empty;
+        SelectedKey = !string.IsNullOrEmpty(selectedKey)
+            ? selectedKey
+            : options.FirstOrDefault()?.Key ?? string.Empty;
 
         foreach (var opt in options)
         {
-            var btn = new ToggleButton
+            var btn = new Button
             {
                 Content = opt.Label,
                 Tag = opt.Key,
@@ -43,8 +45,7 @@ public sealed partial class FilterChipBar : UserControl
                 Padding = new Thickness(12, 4, 12, 4),
                 FontSize = 12,
                 CornerRadius = new CornerRadius(14),
-                BorderThickness = new Thickness(1),
-                IsChecked = string.Equals(opt.Key, SelectedKey, StringComparison.OrdinalIgnoreCase)
+                BorderThickness = new Thickness(1)
             };
             btn.Click += OnChipClick;
             _buttons.Add(btn);
@@ -56,22 +57,11 @@ public sealed partial class FilterChipBar : UserControl
 
     public void SelectKey(string key, bool raiseEvent = false)
     {
+        var changed = !string.Equals(SelectedKey, key, StringComparison.OrdinalIgnoreCase);
         SelectedKey = key;
-        _suppressEvent = true;
-        try
-        {
-            foreach (var btn in _buttons)
-            {
-                btn.IsChecked = string.Equals(btn.Tag as string, key, StringComparison.OrdinalIgnoreCase);
-            }
-        }
-        finally
-        {
-            _suppressEvent = false;
-        }
-
         UpdateChipStyles();
-        if (raiseEvent)
+
+        if (raiseEvent && changed)
         {
             SelectedKeyChanged?.Invoke(this, SelectedKey);
         }
@@ -79,7 +69,7 @@ public sealed partial class FilterChipBar : UserControl
 
     private void OnChipClick(object sender, RoutedEventArgs e)
     {
-        if (_suppressEvent || sender is not ToggleButton clicked || clicked.Tag is not string key)
+        if (sender is not Button clicked || clicked.Tag is not string key)
         {
             return;
         }
@@ -99,7 +89,7 @@ public sealed partial class FilterChipBar : UserControl
 
         foreach (var btn in _buttons)
         {
-            var isSelected = btn.IsChecked == true;
+            var isSelected = string.Equals(btn.Tag as string, SelectedKey, StringComparison.OrdinalIgnoreCase);
             if (isSelected)
             {
                 if (activeBg is Brush ab) btn.Background = ab;

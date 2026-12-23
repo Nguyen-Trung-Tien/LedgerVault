@@ -62,6 +62,13 @@ public sealed partial class BudgetsViewModel : ObservableObject
     private string ActiveVaultId => string.IsNullOrWhiteSpace(_vaultService.ActiveVaultId) ? "default" : _vaultService.ActiveVaultId;
 
     [RelayCommand]
+    public async Task SetMonthAsync(DateOnly date)
+    {
+        _currentMonth = new DateOnly(date.Year, date.Month, 1);
+        await LoadAsync();
+    }
+
+    [RelayCommand]
     public async Task LoadAsync()
     {
         IsLoading = true;

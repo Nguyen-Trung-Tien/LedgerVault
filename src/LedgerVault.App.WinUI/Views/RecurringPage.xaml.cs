@@ -48,6 +48,48 @@ public sealed partial class RecurringPage : Page, IPageShortcutTarget
         MonthlyCard.Label = _loc.GetString("Recurring.MonthlyTotal", "ƯỚC TÍNH / THÁNG");
         YearlyCard.Label = _loc.GetString("Recurring.YearlyTotal", "ƯỚC TÍNH / NĂM");
         DueCountCard.Label = _loc.GetString("Recurring.DueSoonCount", "QUÁ HẠN / SẮP ĐẾN HẠN");
+        CalendarHeading.Text = _loc.GetString("Recurring.CalendarHeading", "Lịch nhắc đến hạn");
+        StatePresenter.EmptyTitle = _loc.GetString("Recurring.EmptyTitle", "Chưa có khoản định kỳ nào");
+        StatePresenter.EmptyDescription = _loc.GetString("Recurring.EmptyDesc", "Theo dõi tiền nhà, điện nước, đăng ký dịch vụ định kỳ và ghi sổ tự động chỉ với 1 chạm.");
+        StatePresenter.EmptyActionText = _loc.GetString("Recurring.AddRule", "Thêm lịch định kỳ");
+        UpdateSelectedDaySummary(DateOnly.FromDateTime(DateTime.Now));
+    }
+
+    private void OnCalendarDayItemChanging(CalendarView sender, CalendarViewDayItemChangingEventArgs args)
+    {
+        if (args.InRecycleQueue) return;
+        var dateStr = args.Item.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var matching = ViewModel.Rules.Where(r => string.Equals(r.NextDueDate, dateStr, StringComparison.Ordinal)).ToList();
+        if (matching.Count == 0)
+        {
+            args.Item.SetDensityColors([]);
+            return;
+        }
+
+        var colors = matching.Take(5).Select(r =>
+            r.DueBucket == "Overdue"
+                ? Windows.UI.Color.FromArgb(255, 190, 18, 60)
+                : Windows.UI.Color.FromArgb(255, 212, 165, 90));
+        args.Item.SetDensityColors(colors);
+    }
+
+    private void OnCalendarSelectedDatesChanged(CalendarView sender, CalendarViewSelectedDatesChangedEventArgs args)
+    {
+        if (args.AddedDates.Count == 0) return;
+        UpdateSelectedDaySummary(DateOnly.FromDateTime(args.AddedDates[0].DateTime));
+    }
+
+    private void UpdateSelectedDaySummary(DateOnly day)
+    {
+        var dateStr = day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var matching = ViewModel.Rules.Where(r => string.Equals(r.NextDueDate, dateStr, StringComparison.Ordinal)).ToList();
+        if (matching.Count == 0)
+        {
+            SelectedDaySummaryText.Text = $"{dateStr}: {_loc.GetString("Recurring.CalendarEmptyDay", "Không có khoản đến hạn.")}";
+            return;
+        }
+
+        SelectedDaySummaryText.Text = $"{dateStr}: {string.Join(" · ", matching.Select(m => $"{m.Name} ({m.FormattedAmount})"))}";
     }
 
     private void OnRetryClick(object sender, RoutedEventArgs e) => _ = ViewModel.LoadAsync();

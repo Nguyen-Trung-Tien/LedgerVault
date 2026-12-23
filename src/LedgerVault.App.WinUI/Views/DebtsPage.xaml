@@ -25,7 +25,8 @@
             </layout:ResponsiveWrapPanel>
         </layout:AdaptivePageShell.HeaderActions>
 
-        <shared:PageStatePresenter IsLoading="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
+        <shared:PageStatePresenter x:Name="StatePresenter"
+                                   IsLoading="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
                                    HasError="{x:Bind ViewModel.HasError, Mode=OneWay}"
                                    ErrorCode="{x:Bind ViewModel.ErrorCode, Mode=OneWay}"
                                    ErrorMessage="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"

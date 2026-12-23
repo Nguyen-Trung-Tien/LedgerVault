@@ -1,5 +1,93 @@
 [
   {
+    "version": "1.1.0",
+    "date": "2026-12-23",
+    "tag": {
+      "vi": "Cập nhật tính năng",
+      "en": "Feature Update"
+    },
+    "title": {
+      "vi": "Sao lưu v2, Nhập Excel, Lịch gốc & trải nghiệm dễ dùng hơn",
+      "en": "Backup v2, Excel Import, Native Calendars & Smoother UX"
+    },
+    "summary": {
+      "vi": "Bản nâng cấp v1.1.0 tập trung vào 3 điểm nhấn thực tế: sao lưu an toàn kèm ảnh hóa đơn và xuất Excel/PDF, nhập sao kê .xlsx linh hoạt, cùng hệ thống lịch gốc và ô nhập tiền thông minh trên toàn ứng dụng.",
+      "en": "LedgerVault v1.1.0 focuses on three practical highlights: Backup v2 with receipts and Excel/PDF exports, flexible .xlsx statement import, and native calendars plus smart currency inputs across the app."
+    },
+    "sections": [
+      {
+        "heading": {
+          "vi": "3 Điểm nhấn nổi bật",
+          "en": "3 Key Highlights"
+        },
+        "items": {
+          "vi": [
+            "Sao lưu v2 & Xuất báo cáo: đóng gói ZIP kèm manifest.json SHA-256 và thư mục receipts/, mật khẩu tối thiểu 10 ký tự, danh sách/xóa bản sao lưu, chọn nơi lưu qua hộp thoại hệ thống, xuất báo cáo Excel (.xlsx) và PDF.",
+            "Nhập sao kê & Kho hóa đơn nâng cấp: hỗ trợ file .xlsx, bảng mã Windows-1258, nhận diện số tiền kiểu Việt Nam/Mỹ, quản lý mẫu nhập (CRUD), kiểm tra định dạng thật của ảnh hóa đơn, tự nén/xóa EXIF và xóa sạch bộ nhớ đệm khi đóng.",
+            "Lịch gốc & Nhập tiền thông minh: tích hợp CalendarView ngay trong Giao dịch, Ngân sách phong bì và Định kỳ; ô nhập tiền tự động tách hàng nghìn trực tiếp (VND/USD/EUR), hiển thị badge đơn vị và gợi ý quy đổi dễ đọc."
+          ],
+          "en": [
+            "Backup v2 & Exports: ZIP archives with SHA-256 manifest.json and receipts/, 10-char minimum password, backup listing/deletion, native save/open pickers, plus Excel (.xlsx) and PDF report exports.",
+            "Upgraded Statement Import & Receipt Vault: .xlsx support, Windows-1258 encoding, VN/US amount parsing, saved import template CRUD, image magic-byte validation, automatic resize/EXIF stripping, and ZeroMemory buffer cleanup.",
+            "Native Calendars & Smart Currency Input: inline CalendarView in Transactions, Budgets, and Recurring; live thousand-separator formatting (VND/USD/EUR) with currency unit badge and readable magnitude hints."
+          ]
+        }
+      },
+      {
+        "heading": {
+          "vi": "Nâng cấp khác",
+          "en": "Other Improvements"
+        },
+        "items": {
+          "vi": [
+            "Quản lý Ví & Tài khoản thân thiện hơn: 20 mẫu ví gợi ý, gói ví khởi tạo, nút Lưu & thêm ví khác, ẩn tài khoản hệ thống INCOME/EXPENSE và xóa ví có xác nhận tên.",
+            "Tái cấu trúc trang Danh mục 2 cột (Chi tiêu | Thu nhập) có bật/tắt Thiết yếu trực tiếp; cố định khung hiển thị cho Tài khoản, Ngân sách, Dự báo và Cài đặt để hạn chế cuộn thừa.",
+            "Tăng cường bảo mật két: bắt buộc PIN 6 chữ số khi tạo két, Recovery Key 16 ký tự dễ ghi nhớ (tương thích ngược khóa 56 ký tự cũ), hỗ trợ đặt lại PIN bằng Recovery Key và xác nhận khi xóa két."
+          ],
+          "en": [
+            "Friendlier Wallets & Accounts: 20 wallet presets, starter wallet bundle, Save & add another flow, hidden system INCOME/EXPENSE offset accounts, and typed-name delete confirmation.",
+            "Restructured Categories into dual Expense | Income columns with inline Essential toggle; fixed-viewport layouts for Accounts, Budgets, Forecast, and Settings to avoid excessive scrolling.",
+            "Stronger Vault Security: mandatory 6-digit PIN on vault creation, concise 16-character Recovery Key (backward-compatible with legacy 56-character keys), PIN reset via Recovery Key, and confirmed vault deletion."
+          ]
+        }
+      },
+      {
+        "heading": {
+          "vi": "Đã khắc phục",
+          "en": "Fixes"
+        },
+        "items": {
+          "vi": [
+            "Sửa lỗi deadlock khi tạo sao lưu (WriteGate re-entrancy), lỗi mất thanh điều hướng khi khởi động, lỗi chữ Settings chưa dịch, lỗi chuyển trạng thái FilterChipBar và lỗi nút Đặt hạn mức.",
+            "Thay toàn bộ viền gradient bị lỗi hiển thị bằng viền đơn sắc 1px sắc nét, đồng bộ thang bo góc (6 / 8 / 12) và sửa toàn bộ badge bị kéo giãn hoặc cắt dấu tiếng Việt.",
+            "Làm sạch gói cài đặt Assets và khôi phục icon bộ cài hợp lệ."
+          ],
+          "en": [
+            "Fixed backup creation deadlock (WriteGate re-entrancy), missing navigation menu on startup, untranslated Settings label, FilterChipBar state switching, and Budget limit button.",
+            "Replaced clipped gradient borders with crisp solid 1px hairline borders, synchronized corner radius tokens (6 / 8 / 12), and fixed stretched or clipped badges across all pages.",
+            "Cleaned packaged Assets allowlist and restored valid installer icon."
+          ]
+        }
+      },
+      {
+        "heading": {
+          "vi": "An toàn khi nâng cấp từ v1.0.0",
+          "en": "Safe Upgrade from v1.0.0"
+        },
+        "items": {
+          "vi": [
+            "Cài đè trực tiếp để nâng cấp — toàn bộ dữ liệu két tại %LocalAppData%\\LedgerVault\\vaults\\ luôn được giữ nguyên.",
+            "Mã PIN và Recovery Key cũ (kể cả định dạng 56 ký tự) tiếp tục hoạt động bình thường."
+          ],
+          "en": [
+            "Install directly over v1.0.0 — all vault data under %LocalAppData%\\LedgerVault\\vaults\\ is always preserved.",
+            "Existing PINs and Recovery Keys (including legacy 56-character keys) remain fully compatible."
+          ]
+        }
+      }
+    ]
+  },
+  {
     "version": "1.0.0",
     "date": "2026-12-22",
     "tag": {

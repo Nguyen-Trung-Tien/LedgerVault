@@ -435,21 +435,25 @@
   <data name="Settings.AuditLogs" xml:space="preserve"><value>Security Audit Logs (Append-Only)</value></data>
   <data name="Settings.AutoLockMinutes" xml:space="preserve"><value>Auto-lock after (minutes, 0 = off)</value></data>
   <data name="Settings.BackupCreated" xml:space="preserve"><value>Encrypted backup created</value></data>
-  <data name="Settings.BackupDesc" xml:space="preserve"><value>Create an AES-256-GCM .lvbackup independent of Windows DPAPI, or export ledger entries to CSV.</value></data>
+  <data name="Settings.BackupDesc" xml:space="preserve"><value>Create an AES-256-GCM .lvbackup (DB, SHA-256 manifest, and receipts) independent of Windows DPAPI, or export ledger entries to CSV/Excel/PDF.</value></data>
   <data name="Settings.BackupExport" xml:space="preserve"><value>Security, Backup &amp; Export</value></data>
-  <data name="Settings.BackupPasswordPrompt" xml:space="preserve"><value>Backup Password (min 8 chars)</value></data>
+  <data name="Settings.BackupPasswordPrompt" xml:space="preserve"><value>Backup Password (min 10 chars)</value></data>
   <data name="Settings.BackupPathField" xml:space="preserve"><value>Backup File Path (.lvbackup)</value></data>
   <data name="Settings.BackupRestored" xml:space="preserve"><value>Vault restored from encrypted backup.</value></data>
   <data name="Settings.ChangePin" xml:space="preserve"><value>Change PIN</value></data>
   <data name="Settings.CreateBackupBtn" xml:space="preserve"><value>Create .lvbackup</value></data>
   <data name="Settings.CreateVault" xml:space="preserve"><value>Create Vault</value></data>
   <data name="Settings.CsvExported" xml:space="preserve"><value>CSV exported</value></data>
+  <data name="Settings.ExcelExported" xml:space="preserve"><value>Excel exported</value></data>
+  <data name="Settings.PdfExported" xml:space="preserve"><value>PDF exported</value></data>
   <data name="Settings.DefaultPrivacyMask" xml:space="preserve"><value>Mask amounts on startup</value></data>
   <data name="Settings.AskVaultOnStartup" xml:space="preserve"><value>Ask to choose vault on startup</value></data>
   <data name="TitleBar.ManageVaults" xml:space="preserve"><value>Manage Vaults...</value></data>
   <data name="Lock.OpenVaultButton" xml:space="preserve"><value>Open Vault</value></data>
   <data name="Settings.EnablePin" xml:space="preserve"><value>Set PIN</value></data>
   <data name="Settings.ExportCsvBtn" xml:space="preserve"><value>Export CSV</value></data>
+  <data name="Settings.ExportExcelBtn" xml:space="preserve"><value>Export Excel</value></data>
+  <data name="Settings.ExportPdfBtn" xml:space="preserve"><value>Export PDF</value></data>
   <data name="Settings.General" xml:space="preserve"><value>General Preferences</value></data>
   <data name="Settings.Language" xml:space="preserve"><value>Language</value></data>
   <data name="Settings.LockNow" xml:space="preserve"><value>Lock now (Ctrl+L)</value></data>
@@ -471,4 +475,53 @@
   <data name="Settings.VaultCreatedTitle" xml:space="preserve"><value>Vault Created — Save Recovery Key</value></data>
   <data name="Settings.VaultSwitched" xml:space="preserve"><value>Active vault switched.</value></data>
   <data name="Transactions.NewEntry" xml:space="preserve"><value>New Entry</value></data>
+  <data name="QuickTx.NeedTwoWallets" xml:space="preserve"><value>At least 2 wallet accounts are required for an internal transfer.</value></data>
+  <data name="QuickTx.CreateWalletBtn" xml:space="preserve"><value>Quick create wallet</value></data>
+  <data name="QuickTx.NewWalletPlaceholder" xml:space="preserve"><value>New wallet name (e.g. Checking)...</value></data>
+  <data name="Accounts.ForceDeletePrompt" xml:space="preserve"><value>This account has existing entries. Type "{0}" to permanently delete it and its related entries:</value></data>
+  <data name="Accounts.ForceDeleteHint" xml:space="preserve"><value>Recommended: choose "Archive" to keep full reconciliation history.</value></data>
+  <data name="Accounts.InUseTitle" xml:space="preserve"><value>Account Has Transactions</value></data>
+  <data name="Accounts.ForceDeleteBtn" xml:space="preserve"><value>Delete Permanently</value></data>
+  <data name="Lock.ForgotPin" xml:space="preserve"><value>Forgot PIN?</value></data>
+  <data name="Lock.ForgotPinTitle" xml:space="preserve"><value>Reset PIN with Recovery Key</value></data>
+  <data name="Lock.ResetPinConfirm" xml:space="preserve"><value>Reset PIN &amp; Unlock</value></data>
+  <data name="Lock.DeleteVaultPinPrompt" xml:space="preserve"><value>Enter the vault's current PIN to confirm permanent deletion:</value></data>
+  <data name="Lock.DeleteVaultNamePrompt" xml:space="preserve"><value>Type the exact vault name "{0}" to confirm permanent deletion:</value></data>
+  <data name="Vault.TemplateHeader" xml:space="preserve"><value>Starter template</value></data>
+  <data name="Settings.ThemeOptionSystem" xml:space="preserve"><value>System Default</value></data>
+  <data name="Settings.ThemeOptionLight" xml:space="preserve"><value>Light (Warm Paper)</value></data>
+  <data name="Settings.ThemeOptionDark" xml:space="preserve"><value>Dark (Obsidian)</value></data>
+  <data name="Categories.EmptyTitle" xml:space="preserve"><value>No categories yet</value></data>
+  <data name="Categories.EmptyDesc" xml:space="preserve"><value>Create Income and Expense categories to classify transactions and budgets.</value></data>
+  <data name="Recurring.EmptyTitle" xml:space="preserve"><value>No recurring rules yet</value></data>
+  <data name="Recurring.EmptyDesc" xml:space="preserve"><value>Track rent, utilities, and subscriptions and post them in one click.</value></data>
+  <data name="Import.TemplateLabel" xml:space="preserve"><value>Import Template</value></data>
+  <data name="Import.TemplateName" xml:space="preserve"><value>Template Name</value></data>
+  <data name="Import.SaveTemplate" xml:space="preserve"><value>Save Template</value></data>
+  <data name="Import.EncodingLabel" xml:space="preserve"><value>Encoding</value></data>
+  <data name="Import.DecimalLabel" xml:space="preserve"><value>Number Format</value></data>
+  <data name="Assets.EmptyTitle" xml:space="preserve"><value>No asset accounts yet</value></data>
+  <data name="Assets.EmptyDesc" xml:space="preserve"><value>Create cash, bank, savings, gold, or investment accounts to track allocation and P&amp;L.</value></data>
+  <data name="Debts.EmptyTitle" xml:space="preserve"><value>No credit cards or debt profiles</value></data>
+  <data name="Debts.EmptyDesc" xml:space="preserve"><value>Configure a credit card or loan account to track statement dates, due dates, and Snowball vs Avalanche payoff.</value></data>
+  <data name="Receipts.EmptyTitle" xml:space="preserve"><value>No encrypted receipts stored yet</value></data>
+  <data name="Receipts.EmptyDesc" xml:space="preserve"><value>Attach PNG, JPG, WebP, or PDF receipts to ledger entries with AES-256-GCM encryption.</value></data>
+  <data name="Categories.EssentialCount" xml:space="preserve"><value>ESSENTIAL CATEGORIES</value></data>
+  <data name="Categories.FilterEssential" xml:space="preserve"><value>Essential only</value></data>
+  <data name="Categories.ExpenseSection" xml:space="preserve"><value>Expense Categories</value></data>
+  <data name="Categories.IncomeSection" xml:space="preserve"><value>Income Categories</value></data>
+  <data name="Categories.EmptyColumn" xml:space="preserve"><value>No matching categories.</value></data>
+  <data name="Settings.BackupConfirmPassword" xml:space="preserve"><value>Confirm Backup Password</value></data>
+  <data name="Settings.BackupChooseLocation" xml:space="preserve"><value>Save path (leave empty for default folder)</value></data>
+  <data name="Settings.RecentBackups" xml:space="preserve"><value>Recent Backups</value></data>
+  <data name="Settings.BackupDeleted" xml:space="preserve"><value>Backup file deleted.</value></data>
+  <data name="Recurring.CalendarHeading" xml:space="preserve"><value>Due Date Calendar</value></data>
+  <data name="Recurring.CalendarEmptyDay" xml:space="preserve"><value>No bills due.</value></data>
+  <data name="Transactions.CalendarFilter" xml:space="preserve"><value>Calendar</value></data>
+  <data name="Transactions.ClearDateFilter" xml:space="preserve"><value>Clear date filter</value></data>
+  <data name="Budgets.PickMonthTooltip" xml:space="preserve"><value>Pick month/year on calendar</value></data>
+  <data name="Accounts.QuickPresets" xml:space="preserve"><value>Quick presets:</value></data>
+  <data name="Accounts.SaveAndAddAnother" xml:space="preserve"><value>Save &amp; add another</value></data>
+  <data name="Accounts.CreateStarterBundle" xml:space="preserve"><value>Create starter wallets</value></data>
+  <data name="Dashboard.QuickWallet" xml:space="preserve"><value>New Wallet</value></data>
 </root>

@@ -4,10 +4,10 @@
 > **Repo Mode:** `GREENFIELD`  
 > **Topology:** `LOCAL_EMBEDDED`  
 > **Platform:** Windows 11 Native (x64 / ARM64)  
-> **Stack:** C# `.NET 10 LTS` + WinUI 3 (Windows App SDK Stable) + MVVM (`CommunityToolkit.Mvvm`) + SQLite WAL + SQLCipher + `LiveCharts2` / `SkiaSharp`  
+> **Stack:** C# `.NET 10 LTS` + WinUI 3 (Windows App SDK Stable) + MVVM (`CommunityToolkit.Mvvm`) + SQLite WAL + SQLCipher + Native WinUI `Canvas` Charts  
 > **Theme Chốt (Bước 0.5):** Phương án B — **Obsidian Vault** (`Warm Paper` / `Obsidian` + `Navy/Sapphire` & `Burnished Brass`)  
-> **Packaging & Runtime:** `Self-Contained` + `MSIX App Installer` (chi tiết tại [ADR-001](adr/ADR-001-topology-dotnet10-packaging.md))
-> **Charting Engine (Chốt cứng):** **`LiveCharts2` (`LiveChartsCore.SkiaSharpView.WinUI`) + `SkiaSharp`** (render GPU/Skia native). **CẤM DÙNG `WebView2`** để vẽ biểu đồ nhằm giữ RAM thấp (`< 180 MB` idle) và mượt `60fps`.
+> **Packaging & Runtime:** `Unpackaged Self-Contained` + `Inno Setup (win-x64)` + `GitHub Releases Auto-Updater` (chi tiết tại [ADR-001](adr/ADR-001-topology-dotnet10-packaging.md))
+> **Charting Engine (Chốt cứng):** **Native WinUI 3 `Canvas` Charts** (`AllocationBarChart`, `CashflowBarChart`, `ForecastLineChart`, `SparklineChart`). **CẤM DÙNG `WebView2`** để vẽ biểu đồ nhằm giữ RAM thấp (`< 180 MB` idle) và mượt `60fps`.
 
 ---
 

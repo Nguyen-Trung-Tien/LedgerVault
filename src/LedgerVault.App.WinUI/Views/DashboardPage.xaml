@@ -27,11 +27,32 @@
                               Click="OnPrivacyMaskClick">
                     <FontIcon x:Name="PrivacyMaskIcon" Glyph="&#xE7B3;" FontSize="14" />
                 </ToggleButton>
-                <Button Style="{StaticResource LedgerPrimaryButtonStyle}" Click="OnQuickTransactionClick">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <FontIcon Glyph="&#xE710;" FontSize="13" />
-                        <TextBlock x:Name="QuickAddText" />
+                <Button Style="{StaticResource LedgerButtonStyle}" Click="OnQuickExpenseClick">
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                        <FontIcon Glyph="&#xE74B;" FontSize="12" Foreground="{ThemeResource Brush.Status.Expense}" />
+                        <TextBlock x:Name="QuickExpenseText" FontSize="12" />
                     </StackPanel>
+                </Button>
+                <Button Style="{StaticResource LedgerButtonStyle}" Click="OnQuickIncomeClick">
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                        <FontIcon Glyph="&#xE74A;" FontSize="12" Foreground="{ThemeResource Brush.Status.Income}" />
+                        <TextBlock x:Name="QuickIncomeText" FontSize="12" />
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource LedgerButtonStyle}" Click="OnQuickTransferClick">
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                        <FontIcon Glyph="&#xE8AB;" FontSize="12" Foreground="{ThemeResource Brush.Accent.Signature}" />
+                        <TextBlock x:Name="QuickTransferText" FontSize="12" />
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource LedgerPrimaryButtonStyle}" Click="OnQuickNewWalletClick">
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                        <FontIcon Glyph="&#xE8C7;" FontSize="12" />
+                        <TextBlock x:Name="QuickWalletText" FontSize="12" />
+                    </StackPanel>
+                </Button>
+                <Button x:Name="QuickAddFallbackButton" Visibility="Collapsed" Click="OnQuickTransactionClick">
+                    <TextBlock x:Name="QuickAddText" />
                 </Button>
             </layout:ResponsiveWrapPanel>
         </layout:AdaptivePageShell.HeaderActions>

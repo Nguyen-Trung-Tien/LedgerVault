@@ -107,7 +107,7 @@ public sealed partial class ToastHostControl : UserControl
         var accentBrush = ThemeService.ResolveBrush(accentKey, theme);
         var badgeBgBrush = ThemeService.ResolveBrush(badgeBgKey, theme);
         var surfaceBrush = ThemeService.ResolveBrush("Brush.Surface.L2", theme);
-        var borderBrush = ThemeService.ResolveBrush("Brush.Border.Specular", theme);
+        var borderBrush = ThemeService.ResolveBrush("Brush.Border.Hairline", theme);
         var titleBrush = ThemeService.ResolveBrush("Brush.Text.Primary", theme);
         var msgBrush = ThemeService.ResolveBrush("Brush.Text.Secondary", theme);
 
@@ -154,9 +154,10 @@ public sealed partial class ToastHostControl : UserControl
         {
             Width = 30,
             Height = 30,
-            CornerRadius = new CornerRadius(8),
+            CornerRadius = new CornerRadius(6),
             Background = badgeBgBrush,
             VerticalAlignment = VerticalAlignment.Center,
+            UseLayoutRounding = true,
             Margin = new Thickness(0, 12, 0, 12)
         };
         iconBadge.Child = new FontIcon

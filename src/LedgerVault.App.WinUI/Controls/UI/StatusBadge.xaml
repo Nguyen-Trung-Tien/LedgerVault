@@ -1,18 +1,26 @@
 <UserControl
     x:Class="LedgerVault.App.WinUI.Controls.UI.StatusBadge"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    HorizontalAlignment="Left"
+    VerticalAlignment="Center"
+    UseLayoutRounding="True">
 
     <Border x:Name="BadgeBorder"
             CornerRadius="{StaticResource Radius.XS}"
-            Padding="8,2"
+            Padding="8,3"
             BorderThickness="0"
-            VerticalAlignment="Center">
+            HorizontalAlignment="Left"
+            VerticalAlignment="Center"
+            UseLayoutRounding="True">
         <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-            <FontIcon x:Name="BadgeIcon" FontSize="11" Visibility="Collapsed" />
+            <FontIcon x:Name="BadgeIcon" FontSize="11" VerticalAlignment="Center" Visibility="Collapsed" />
             <TextBlock x:Name="BadgeText"
                        FontSize="11"
+                       LineHeight="15"
                        FontWeight="SemiBold"
+                       TextWrapping="NoWrap"
+                       VerticalAlignment="Center"
                        Typography.NumeralAlignment="Tabular"
                        Typography.NumeralStyle="Lining" />
         </StackPanel>

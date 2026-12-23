@@ -23,6 +23,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public ObservableCollection<VaultSummary> Vaults { get; } = [];
     public ObservableCollection<AuditLog> RecentAudits { get; } = [];
+    public ObservableCollection<BackupFileInfo> Backups { get; } = [];
 
     [ObservableProperty] public partial string SelectedLanguage { get; set; } = "vi";
     [ObservableProperty] public partial string SelectedThemeMode { get; set; } = "System";
@@ -100,6 +101,16 @@ public sealed partial class SettingsViewModel : ObservableObject
                 foreach (var a in auditsRes.Value)
                 {
                     RecentAudits.Add(a);
+                }
+            }
+
+            var backupsRes = await _backupRestoreService.ListBackupsAsync(ActiveVaultId);
+            Backups.Clear();
+            if (backupsRes.IsSuccess && backupsRes.Value is not null)
+            {
+                foreach (var b in backupsRes.Value)
+                {
+                    Backups.Add(b);
                 }
             }
         }
@@ -220,11 +231,16 @@ public sealed partial class SettingsViewModel : ObservableObject
         return res.Value;
     }
 
-    public async Task<bool> CreateBackupAsync(string password)
+    public async Task<bool> CreateBackupAsync(string password, string? customDestinationPath = null)
     {
-        var backupsDir = _appPaths.GetVaultBackupsDirectory(ActiveVaultId);
-        Directory.CreateDirectory(backupsDir);
-        var path = Path.Combine(backupsDir, $"LedgerVault_{ActiveVaultId}_{DateTimeOffset.UtcNow:yyyyMMdd_HHmmss}.lvbackup");
+        var path = customDestinationPath;
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            var backupsDir = _appPaths.GetVaultBackupsDirectory(ActiveVaultId);
+            Directory.CreateDirectory(backupsDir);
+            path = Path.Combine(backupsDir, $"LedgerVault_{ActiveVaultId}_{DateTimeOffset.UtcNow:yyyyMMdd_HHmmss}.lvbackup");
+        }
+
         var res = await _backupRestoreService.CreateEncryptedBackupAsync(ActiveVaultId, path, password);
         if (!res.IsSuccess || res.Value is null)
         {
@@ -234,6 +250,22 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
 
         StatusMessage = $"{_loc.GetString("Settings.BackupCreated", "Encrypted backup created")}: {res.Value.BackupFilePath}";
+        HasStatusMessage = true;
+        await LoadAsync();
+        return true;
+    }
+
+    public async Task<bool> DeleteBackupAsync(BackupFileInfo backup)
+    {
+        var res = await _backupRestoreService.DeleteBackupAsync(ActiveVaultId, backup.FilePath);
+        if (!res.IsSuccess)
+        {
+            ErrorMessage = res.Error is { } e ? _loc.GetErrorMessage(e.I18nKey, e.Code) : "Delete failed.";
+            HasError = true;
+            return false;
+        }
+
+        StatusMessage = _loc.GetString("Settings.BackupDeleted", "Đã xóa bản sao lưu.");
         HasStatusMessage = true;
         await LoadAsync();
         return true;
@@ -315,6 +347,42 @@ public sealed partial class SettingsViewModel : ObservableObject
         }
 
         StatusMessage = $"{_loc.GetString("Settings.CsvExported", "CSV exported")}: {res.Value}";
+        HasStatusMessage = true;
+        return true;
+    }
+
+    public async Task<bool> ExportExcelAsync()
+    {
+        var backupsDir = _appPaths.GetVaultBackupsDirectory(ActiveVaultId);
+        Directory.CreateDirectory(backupsDir);
+        var path = Path.Combine(backupsDir, $"LedgerVault_{ActiveVaultId}_{DateTimeOffset.UtcNow:yyyyMMdd_HHmmss}.xlsx");
+        var res = await _backupRestoreService.ExportLedgerExcelAsync(ActiveVaultId, path);
+        if (!res.IsSuccess)
+        {
+            ErrorMessage = res.Error is { } e ? _loc.GetErrorMessage(e.I18nKey, e.Code) : "Export failed.";
+            HasError = true;
+            return false;
+        }
+
+        StatusMessage = $"{_loc.GetString("Settings.ExcelExported", "Excel exported")}: {res.Value}";
+        HasStatusMessage = true;
+        return true;
+    }
+
+    public async Task<bool> ExportPdfAsync()
+    {
+        var backupsDir = _appPaths.GetVaultBackupsDirectory(ActiveVaultId);
+        Directory.CreateDirectory(backupsDir);
+        var path = Path.Combine(backupsDir, $"LedgerVault_{ActiveVaultId}_{DateTimeOffset.UtcNow:yyyyMMdd_HHmmss}.pdf");
+        var res = await _backupRestoreService.ExportLedgerPdfAsync(ActiveVaultId, path);
+        if (!res.IsSuccess)
+        {
+            ErrorMessage = res.Error is { } e ? _loc.GetErrorMessage(e.I18nKey, e.Code) : "Export failed.";
+            HasError = true;
+            return false;
+        }
+
+        StatusMessage = $"{_loc.GetString("Settings.PdfExported", "PDF exported")}: {res.Value}";
         HasStatusMessage = true;
         return true;
     }

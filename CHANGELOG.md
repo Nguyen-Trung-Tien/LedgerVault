@@ -3,6 +3,31 @@
 All notable changes to **LedgerVault** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-23
+
+### Highlights
+1. **Backup v2 & Report Exports:** ZIP v2 archives with SHA-256 `manifest.json` and `receipts/`, 10-character minimum password, backup list/delete management, native save/open pickers, plus Excel (`.xlsx`) and PDF export (`ClosedXML`, `QuestPDF`).
+2. **Statement Import & Receipt Vault Upgrades:** Added `.xlsx` import, `Windows-1258` encoding, VN/US localized number parsing, `import_templates` CRUD, image magic-byte validation, automatic resize/compression/EXIF stripping, and `ZeroMemory` cleanup.
+3. **Native Calendars & Smart Currency Input:** Embedded WinUI `CalendarView` in `RecurringPage`, `BudgetsPage`, and `TransactionsPage`; upgraded `CurrencyInput` with live thousand-separator formatting (`VND`/`USD`/`EUR`), currency unit badge, and readable magnitude hints.
+
+### Other Improvements
+- **Accounts & Wallets:** Added 20 wallet presets, starter wallet bundle, "Save & add another", hidden system `INCOME`/`EXPENSE` offset accounts, and Force Delete with typed-name confirmation.
+- **Categories & Viewport Density:** Restructured `CategoriesPage` into dual Expense | Income columns with inline Essential toggle; fixed-viewport layouts across `AccountsPage`, `BudgetsPage`, `ForecastPage`, and `SettingsPage`.
+- **Vault Security:** Mandatory 6-digit PIN on vault creation, concise 16-character Recovery Key (`XXXX-XXXX-XXXX-XXXX`, backward-compatible with legacy 56-character keys), Forgot PIN reset via Recovery Key, and confirmed vault deletion.
+- **Dashboard Quick Actions:** Added 1-tap quick actions bar for expense, income, transfer, and new wallet creation.
+- **Localization:** Synchronized `501` `vi`/`en` resource keys.
+
+### Fixed
+- Fixed `BackupRestoreService` `WriteGate` re-entrancy deadlock during backup audit logging.
+- Fixed missing `NavigationView` on startup when `AskVaultOnStartup` is enabled without a PIN, and localized the `Settings` nav item on `NavView.Loaded`.
+- Fixed `FilterChipBar` status-switching flicker (`ToggleButton` → plain `Button`) and `BudgetsPage` "Set limit" button loading all Expense categories.
+- Replaced clipped `Brush.Border.Specular` gradient borders with solid `1px` `Brush.Border.Hairline`, synchronized `Radius.SM=6 / MD=8 / LG=12`, added `LedgerBadgeStyle`, and fixed stretched/clipped badges across `StatusBadge`, `MetricKpiCard`, `TransactionsPage`, `AccountsPage`, `AboutPage`, `PaginationBar`, `ReceiptVaultPage`, `SettingsPage`, and `ToastHostControl`.
+- Cleaned packaged `Assets` allowlist to the 3 runtime files and restored a valid `installer/assets/setup-icon.ico`.
+
+### Upgrade Safety from v1.0.0
+- Direct in-place upgrade preserves all vaults in `%LocalAppData%\LedgerVault\vaults\`.
+- Existing PINs and legacy 56-character Recovery Keys remain compatible.
+
 ## [1.0.0] - 2026-12-22
 
 ### Added

@@ -28,7 +28,7 @@
         <!-- Overlay Drawer (used in Compact/Narrow when CompactMode == OverlayDrawer) -->
         <Grid x:Name="OverlayHost" Visibility="Collapsed">
             <Border x:Name="OverlayBackdrop"
-                    Background="#66000000"
+                    Background="{ThemeResource Brush.Overlay.Scrim}"
                     Tapped="OnOverlayBackdropTapped" />
 
             <Border x:Name="OverlayDrawerBorder"

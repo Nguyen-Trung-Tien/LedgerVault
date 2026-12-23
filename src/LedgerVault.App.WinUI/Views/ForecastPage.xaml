@@ -8,7 +8,7 @@
     xmlns:vm="using:LedgerVault.App.WinUI.ViewModels"
     Background="{ThemeResource Brush.Canvas}">
 
-    <layout:AdaptivePageShell x:Name="PageShell">
+    <layout:AdaptivePageShell x:Name="PageShell" FillViewport="True">
         <layout:AdaptivePageShell.HeaderActions>
             <layout:ResponsiveWrapPanel HorizontalSpacing="8" VerticalSpacing="8">
                 <ComboBox x:Name="HorizonCombo" Style="{StaticResource LedgerComboBoxStyle}" Width="120" SelectionChanged="OnHorizonChanged">
@@ -43,15 +43,22 @@
                                    ErrorCode="{x:Bind ViewModel.ErrorCode, Mode=OneWay}"
                                    ErrorMessage="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
                                    RetryClick="OnRetryClick">
-            <!-- 35 : 65 Forecast & What-If Simulator -->
+            <!-- 35 : 65 Forecast & What-If Simulator (fixed viewport, internal scroll only) -->
             <layout:AsymmetricSplitView PrimaryStar="35" SecondaryStar="65" CollapseWidth="940" CompactMode="StackVertically">
                 <layout:AsymmetricSplitView.PrimaryContent>
                     <Border Style="{StaticResource ObsidianCardStyle}">
-                        <StackPanel Spacing="12">
-                            <TextBlock x:Name="ScenarioHeading" Style="{StaticResource SectionTitleTextStyle}" />
-                            <shared:MetricKpiCard x:Name="LiquidCard" Value="{x:Bind ViewModel.CurrentLiquidText, Mode=OneWay}" ValueTone="Signature" Glyph="&#xE8C7;" />
+                        <Grid RowSpacing="8">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <TextBlock x:Name="ScenarioHeading" Grid.Row="0" Style="{StaticResource SectionTitleTextStyle}" />
+                            <shared:MetricKpiCard x:Name="LiquidCard" Grid.Row="1" Value="{x:Bind ViewModel.CurrentLiquidText, Mode=OneWay}" ValueTone="Signature" Glyph="&#xE8C7;" />
 
-                            <Grid ColumnSpacing="8">
+                            <Grid Grid.Row="2" ColumnSpacing="8">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
@@ -62,75 +69,92 @@
                                 </Button>
                             </Grid>
 
-                            <TextBlock x:Name="WhatIfHeading" Style="{StaticResource MicroLabelTextStyle}" />
-                            <ItemsRepeater ItemsSource="{x:Bind ViewModel.WhatIfItems}">
-                                <ItemsRepeater.Layout>
-                                    <StackLayout Spacing="8" />
-                                </ItemsRepeater.Layout>
-                                <ItemsRepeater.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:ForecastItemToggle">
-                                        <Grid Padding="10,8" Background="{ThemeResource Brush.Surface.L1}" CornerRadius="{StaticResource Radius.SM}" ColumnSpacing="8">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="Auto" />
-                                                <ColumnDefinition Width="Auto" />
-                                            </Grid.ColumnDefinitions>
-                                            <StackPanel Grid.Column="0" Spacing="1">
-                                                <TextBlock Text="{x:Bind Name}" FontWeight="SemiBold" FontSize="12.5" />
-                                                <TextBlock FontSize="11" Foreground="{ThemeResource Brush.Text.Secondary}">
-                                                    <Run Text="{x:Bind AmountText}" /><Run Text=" · " /><Run Text="{x:Bind ScheduleText}" />
-                                                </TextBlock>
-                                            </StackPanel>
-                                            <ToggleSwitch Grid.Column="1" MinWidth="0" OnContent="" OffContent="" IsOn="{x:Bind IsEnabled}" Tag="{x:Bind Id}" Toggled="OnWhatIfToggled" />
-                                            <Button Grid.Column="2" Style="{StaticResource LedgerDangerButtonStyle}" MinHeight="30" Height="30" MinWidth="32" Padding="0" Tag="{x:Bind Id}" Click="OnDeleteWhatIfClick" ToolTipService.ToolTip="Xóa kịch bản">
-                                                <FontIcon Glyph="&#xE74D;" FontSize="12" />
-                                            </Button>
-                                        </Grid>
-                                    </DataTemplate>
-                                </ItemsRepeater.ItemTemplate>
-                            </ItemsRepeater>
-                        </StackPanel>
+                            <TextBlock x:Name="WhatIfHeading" Grid.Row="3" Style="{StaticResource MicroLabelTextStyle}" />
+                            <ScrollViewer Grid.Row="4"
+                                          VerticalScrollBarVisibility="Auto"
+                                          HorizontalScrollBarVisibility="Disabled">
+                                <ItemsRepeater ItemsSource="{x:Bind ViewModel.WhatIfItems}">
+                                    <ItemsRepeater.Layout>
+                                        <StackLayout Spacing="6" />
+                                    </ItemsRepeater.Layout>
+                                    <ItemsRepeater.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:ForecastItemToggle">
+                                            <Grid Padding="8,6" Background="{ThemeResource Brush.Surface.L1}" CornerRadius="{StaticResource Radius.SM}" ColumnSpacing="8">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0" Spacing="1">
+                                                    <TextBlock Text="{x:Bind Name}" FontWeight="SemiBold" FontSize="12" />
+                                                    <TextBlock FontSize="11" Foreground="{ThemeResource Brush.Text.Secondary}">
+                                                        <Run Text="{x:Bind AmountText}" /><Run Text=" · " /><Run Text="{x:Bind ScheduleText}" />
+                                                    </TextBlock>
+                                                </StackPanel>
+                                                <ToggleSwitch Grid.Column="1" MinWidth="0" OnContent="" OffContent="" IsOn="{x:Bind IsEnabled}" Tag="{x:Bind Id}" Toggled="OnWhatIfToggled" />
+                                                <Button Grid.Column="2" Style="{StaticResource LedgerDangerButtonStyle}" MinHeight="28" Height="28" MinWidth="30" Padding="0" Tag="{x:Bind Id}" Click="OnDeleteWhatIfClick" ToolTipService.ToolTip="Xóa kịch bản">
+                                                    <FontIcon Glyph="&#xE74D;" FontSize="11.5" />
+                                                </Button>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsRepeater.ItemTemplate>
+                                </ItemsRepeater>
+                            </ScrollViewer>
+                        </Grid>
                     </Border>
                 </layout:AsymmetricSplitView.PrimaryContent>
 
                 <layout:AsymmetricSplitView.SecondaryContent>
-                    <StackPanel Spacing="14">
-                        <Border Style="{StaticResource ObsidianCardStyle}">
-                            <StackPanel Spacing="10">
+                    <Grid RowSpacing="10">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+
+                        <Border Grid.Row="0" Style="{StaticResource ObsidianCardStyle}">
+                            <StackPanel Spacing="6">
                                 <TextBlock x:Name="ChartHeading" Style="{StaticResource SectionTitleTextStyle}" />
-                                <charts:ForecastLineChart Height="230"
+                                <charts:ForecastLineChart Height="195"
                                                           Points="{x:Bind ViewModel.ChartPoints, Mode=OneWay}"
                                                           SafetyBuffer="{x:Bind ViewModel.SafetyBufferDecimal, Mode=OneWay}" />
                             </StackPanel>
                         </Border>
 
-                        <Border Style="{StaticResource ObsidianCardStyle}" Padding="14">
-                            <StackPanel Spacing="8">
-                                <TextBlock x:Name="TableHeading" Style="{StaticResource SectionTitleTextStyle}" />
-                                <ItemsRepeater ItemsSource="{x:Bind ViewModel.MonthRows}">
-                                    <ItemsRepeater.Layout>
-                                        <StackLayout Spacing="4" />
-                                    </ItemsRepeater.Layout>
-                                    <ItemsRepeater.ItemTemplate>
-                                        <DataTemplate x:DataType="vm:ForecastMonthDisplay">
-                                            <Grid Padding="8,6" Background="{ThemeResource Brush.Surface.L1}" CornerRadius="{StaticResource Radius.XS}" ColumnSpacing="8">
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="72" />
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="*" />
-                                                </Grid.ColumnDefinitions>
-                                                <TextBlock Grid.Column="0" Text="{x:Bind MonthKey}" Style="{StaticResource TabularValueTextStyle}" FontWeight="SemiBold" FontSize="12" />
-                                                <TextBlock Grid.Column="1" Text="{x:Bind IncomeText}" Style="{StaticResource TabularValueTextStyle}" FontSize="12" Foreground="{ThemeResource Brush.Status.Income}" />
-                                                <TextBlock Grid.Column="2" Text="{x:Bind ExpenseText}" Style="{StaticResource TabularValueTextStyle}" FontSize="12" Foreground="{ThemeResource Brush.Status.Expense}" />
-                                                <TextBlock Grid.Column="3" Text="{x:Bind EndingBalanceText}" Style="{StaticResource TabularValueTextStyle}" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Right" />
-                                            </Grid>
-                                        </DataTemplate>
-                                    </ItemsRepeater.ItemTemplate>
-                                </ItemsRepeater>
-                            </StackPanel>
+                        <Border Grid.Row="1" Style="{StaticResource ObsidianCardStyle}" Padding="12">
+                            <Grid RowSpacing="6">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <TextBlock x:Name="TableHeading" Grid.Row="0" Style="{StaticResource SectionTitleTextStyle}" />
+                                <ScrollViewer Grid.Row="1"
+                                              VerticalScrollBarVisibility="Auto"
+                                              HorizontalScrollBarVisibility="Disabled">
+                                    <ItemsRepeater ItemsSource="{x:Bind ViewModel.MonthRows}">
+                                        <ItemsRepeater.Layout>
+                                            <StackLayout Spacing="3" />
+                                        </ItemsRepeater.Layout>
+                                        <ItemsRepeater.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:ForecastMonthDisplay">
+                                                <Grid Padding="8,4" Background="{ThemeResource Brush.Surface.L1}" CornerRadius="{StaticResource Radius.XS}" ColumnSpacing="8">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="68" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="*" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Grid.Column="0" Text="{x:Bind MonthKey}" Style="{StaticResource TabularValueTextStyle}" FontWeight="SemiBold" FontSize="11.5" />
+                                                    <TextBlock Grid.Column="1" Text="{x:Bind IncomeText}" Style="{StaticResource TabularValueTextStyle}" FontSize="11.5" Foreground="{ThemeResource Brush.Status.Income}" />
+                                                    <TextBlock Grid.Column="2" Text="{x:Bind ExpenseText}" Style="{StaticResource TabularValueTextStyle}" FontSize="11.5" Foreground="{ThemeResource Brush.Status.Expense}" />
+                                                    <TextBlock Grid.Column="3" Text="{x:Bind EndingBalanceText}" Style="{StaticResource TabularValueTextStyle}" FontSize="11.5" FontWeight="SemiBold" HorizontalAlignment="Right" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsRepeater.ItemTemplate>
+                                    </ItemsRepeater>
+                                </ScrollViewer>
+                            </Grid>
                         </Border>
-                    </StackPanel>
+                    </Grid>
                 </layout:AsymmetricSplitView.SecondaryContent>
             </layout:AsymmetricSplitView>
         </shared:PageStatePresenter>

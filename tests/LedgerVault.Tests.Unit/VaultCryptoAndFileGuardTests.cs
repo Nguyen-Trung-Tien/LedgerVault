@@ -32,6 +32,7 @@ public sealed class VaultCryptoAndFileGuardTests : IDisposable
         Assert.True(env1.IsSuccess);
         Assert.NotNull(env1.Value);
         Assert.True(File.Exists(env1.Value.EnvelopePath));
+        Assert.Matches(@"^[A-Z2-7]{4}-[A-Z2-7]{4}-[A-Z2-7]{4}-[A-Z2-7]{4}$", env1.Value.RecoveryKeyFormatted);
         Assert.True(crypto.ValidateRecoveryKeyFormat(env1.Value.RecoveryKeyFormatted));
         Assert.False(crypto.ValidateRecoveryKeyFormat("INVALID-KEY"));
 

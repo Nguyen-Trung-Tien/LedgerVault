@@ -1,11 +1,13 @@
+using System.Globalization;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 
 namespace LedgerVault.App.WinUI.Controls.UI;
 
 /// <summary>
-/// Currency input with tabular-nums right alignment, currency unit badge, and inline validation error.
-/// Uses long minor units — zero float/double.
+/// Currency input with live thousand-separator formatting for both VND (1.000.000) and USD/EUR (1,250.50),
+/// caret position preservation, strict character filtering, clear currency symbol+code badge,
+/// and human-readable magnitude hint (e.g. "1,5 triệu ₫"). Uses long/decimal — zero float/double.
 /// </summary>
 public sealed partial class CurrencyInput : UserControl
 {
@@ -23,9 +25,12 @@ public sealed partial class CurrencyInput : UserControl
 
     public event EventHandler<long?>? AmountMinorChanged;
 
+    private bool _isFormatting;
+
     public CurrencyInput()
     {
         InitializeComponent();
+        UpdateCurrencyBadge(CurrencyCode);
     }
 
     public string Header
@@ -52,8 +57,6 @@ public sealed partial class CurrencyInput : UserControl
         set => SetValue(TextProperty, value);
     }
 
-    private bool _isFormatting;
-
     public bool TryParseMinor(out long amountMinor)
     {
         amountMinor = 0;
@@ -63,18 +66,15 @@ public sealed partial class CurrencyInput : UserControl
             return false;
         }
 
-        var isZeroDecimal = string.Equals(CurrencyCode, "VND", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(CurrencyCode, "JPY", StringComparison.OrdinalIgnoreCase);
-
-        if (isZeroDecimal)
+        if (IsZeroDecimalCurrency(CurrencyCode))
         {
             var digits = new string(raw.Where(char.IsDigit).ToArray());
-            return !string.IsNullOrEmpty(digits) && long.TryParse(digits, out amountMinor);
+            return !string.IsNullOrEmpty(digits) && long.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out amountMinor);
         }
 
-        // Support 2-decimal currencies (USD/EUR) using decimal (zero float/double).
-        var normalized = raw.Replace(" ", string.Empty).Replace(",", string.Empty);
-        if (!decimal.TryParse(normalized, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var dec))
+        var normalized = raw.Replace(" ", string.Empty, StringComparison.Ordinal)
+                            .Replace(",", string.Empty, StringComparison.Ordinal);
+        if (!decimal.TryParse(normalized, NumberStyles.Number, CultureInfo.InvariantCulture, out var dec))
         {
             return false;
         }
@@ -85,27 +85,194 @@ public sealed partial class CurrencyInput : UserControl
 
     public void SetMinorValue(long amountMinor)
     {
-        var isZeroDecimal = string.Equals(CurrencyCode, "VND", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(CurrencyCode, "JPY", StringComparison.OrdinalIgnoreCase);
-
         _isFormatting = true;
         try
         {
-            if (isZeroDecimal)
+            if (IsZeroDecimalCurrency(CurrencyCode))
             {
-                AmountBox.Text = amountMinor.ToString("#,##0", System.Globalization.CultureInfo.GetCultureInfo("vi-VN"));
+                AmountBox.Text = amountMinor.ToString("#,##0", CultureInfo.GetCultureInfo("vi-VN"));
             }
             else
             {
                 var dec = amountMinor / 100m;
-                AmountBox.Text = dec.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+                AmountBox.Text = dec.ToString("#,##0.##", CultureInfo.InvariantCulture);
             }
+
             Text = AmountBox.Text ?? string.Empty;
+            UpdateReadableHint(amountMinor);
         }
         finally
         {
             _isFormatting = false;
         }
+    }
+
+    public static void FormatLiveInput(
+        string raw,
+        string currencyCode,
+        int caretIndex,
+        out string formatted,
+        out int newCaretIndex)
+    {
+        raw ??= string.Empty;
+        caretIndex = Math.Clamp(caretIndex, 0, raw.Length);
+
+        var isZeroDecimal = IsZeroDecimalCurrency(currencyCode);
+        var significantBeforeCaret = CountSignificantChars(raw.AsSpan(0, caretIndex), isZeroDecimal);
+
+        if (isZeroDecimal)
+        {
+            var digits = new string(raw.Where(char.IsDigit).ToArray());
+            if (digits.Length == 0)
+            {
+                formatted = string.Empty;
+                newCaretIndex = 0;
+                return;
+            }
+
+            digits = TrimLeadingZeros(digits);
+            formatted = long.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out var minor)
+                ? minor.ToString("#,##0", CultureInfo.GetCultureInfo("vi-VN"))
+                : digits;
+        }
+        else
+        {
+            // Keep digits and at most one decimal dot (max 2 fraction digits)
+            var dotSeen = false;
+            var intPart = new System.Text.StringBuilder();
+            var fracPart = new System.Text.StringBuilder();
+
+            foreach (var ch in raw)
+            {
+                if (char.IsDigit(ch))
+                {
+                    if (!dotSeen) intPart.Append(ch);
+                    else if (fracPart.Length < 2) fracPart.Append(ch);
+                }
+                else if (ch == '.' && !dotSeen)
+                {
+                    dotSeen = true;
+                }
+            }
+
+            var intStr = intPart.Length == 0 ? (dotSeen ? "0" : string.Empty) : TrimLeadingZeros(intPart.ToString());
+            if (intStr.Length == 0 && !dotSeen)
+            {
+                formatted = string.Empty;
+                newCaretIndex = 0;
+                return;
+            }
+
+            var formattedInt = long.TryParse(intStr, NumberStyles.None, CultureInfo.InvariantCulture, out var whole)
+                ? whole.ToString("#,##0", CultureInfo.InvariantCulture)
+                : intStr;
+
+            formatted = dotSeen ? $"{formattedInt}.{fracPart}" : formattedInt;
+        }
+
+        // Restore caret based on significant character count to the left.
+        if (significantBeforeCaret == 0)
+        {
+            newCaretIndex = 0;
+            return;
+        }
+
+        var seen = 0;
+        newCaretIndex = formatted.Length;
+        for (var i = 0; i < formatted.Length; i++)
+        {
+            var ch = formatted[i];
+            if (char.IsDigit(ch) || (!isZeroDecimal && ch == '.'))
+            {
+                seen++;
+                if (seen >= significantBeforeCaret)
+                {
+                    newCaretIndex = i + 1;
+                    break;
+                }
+            }
+        }
+    }
+
+    public static string BuildReadableHint(long amountMinor, string currencyCode)
+    {
+        if (amountMinor <= 0)
+        {
+            return string.Empty;
+        }
+
+        var code = (currencyCode ?? "VND").ToUpperInvariant();
+        if (code == "VND")
+        {
+            if (amountMinor >= 1_000_000_000L)
+            {
+                return $"≈ {(amountMinor / 1_000_000_000m).ToString("0.##", CultureInfo.GetCultureInfo("vi-VN"))} tỷ ₫";
+            }
+            if (amountMinor >= 1_000_000L)
+            {
+                return $"≈ {(amountMinor / 1_000_000m).ToString("0.##", CultureInfo.GetCultureInfo("vi-VN"))} triệu ₫";
+            }
+            if (amountMinor >= 1_000L)
+            {
+                return $"≈ {(amountMinor / 1_000m).ToString("0.##", CultureInfo.GetCultureInfo("vi-VN"))} nghìn ₫";
+            }
+            return $"{amountMinor} ₫";
+        }
+
+        var dec = amountMinor / 100m;
+        var symbol = GetCurrencySymbol(code);
+        return $"{symbol}{dec.ToString("#,##0.00", CultureInfo.InvariantCulture)} {code}";
+    }
+
+    private static string GetCurrencySymbol(string code) => code.ToUpperInvariant() switch
+    {
+        "USD" => "$",
+        "EUR" => "€",
+        "JPY" => "¥",
+        _ => "₫"
+    };
+
+    private static bool IsZeroDecimalCurrency(string? code) =>
+        string.Equals(code, "VND", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(code, "JPY", StringComparison.OrdinalIgnoreCase);
+
+    private static int CountSignificantChars(ReadOnlySpan<char> slice, bool isZeroDecimal)
+    {
+        var count = 0;
+        var dotSeen = false;
+        foreach (var ch in slice)
+        {
+            if (char.IsDigit(ch))
+            {
+                count++;
+            }
+            else if (!isZeroDecimal && ch == '.' && !dotSeen)
+            {
+                dotSeen = true;
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private static string TrimLeadingZeros(string digits)
+    {
+        var trimmed = digits.TrimStart('0');
+        return trimmed.Length == 0 ? "0" : trimmed;
+    }
+
+    private void UpdateCurrencyBadge(string? currencyCode)
+    {
+        var code = string.IsNullOrWhiteSpace(currencyCode) ? "VND" : currencyCode.Trim().ToUpperInvariant();
+        var symbol = GetCurrencySymbol(code);
+        CurrencyLabel.Text = $"{symbol} · {code}";
+    }
+
+    private void UpdateReadableHint(long? amountMinor)
+    {
+        var hint = amountMinor is > 0 ? BuildReadableHint(amountMinor.Value, CurrencyCode) : string.Empty;
+        ReadableHintBlock.Text = hint;
+        ReadableHintBlock.Visibility = string.IsNullOrEmpty(hint) ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private static void OnHeaderChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
@@ -122,7 +289,8 @@ public sealed partial class CurrencyInput : UserControl
     {
         if (d is CurrencyInput input)
         {
-            input.CurrencyLabel.Text = (e.NewValue as string ?? "VND").ToUpperInvariant();
+            input.UpdateCurrencyBadge(e.NewValue as string);
+            input.UpdateReadableHint(input.TryParseMinor(out var minor) ? minor : null);
         }
     }
 
@@ -155,32 +323,27 @@ public sealed partial class CurrencyInput : UserControl
             return;
         }
 
-        var isZeroDecimal = string.Equals(CurrencyCode, "VND", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(CurrencyCode, "JPY", StringComparison.OrdinalIgnoreCase);
+        var raw = AmountBox.Text ?? string.Empty;
+        var caret = AmountBox.SelectionStart;
 
-        if (isZeroDecimal)
+        FormatLiveInput(raw, CurrencyCode, caret, out var formatted, out var newCaret);
+        if (!string.Equals(raw, formatted, StringComparison.Ordinal))
         {
-            var digits = new string((AmountBox.Text ?? string.Empty).Where(char.IsDigit).ToArray());
-            if (!string.IsNullOrEmpty(digits) && long.TryParse(digits, out var minor))
+            _isFormatting = true;
+            try
             {
-                var formatted = minor.ToString("#,##0", System.Globalization.CultureInfo.GetCultureInfo("vi-VN"));
-                if (!string.Equals(AmountBox.Text, formatted, StringComparison.Ordinal))
-                {
-                    _isFormatting = true;
-                    try
-                    {
-                        AmountBox.Text = formatted;
-                        AmountBox.SelectionStart = formatted.Length;
-                    }
-                    finally
-                    {
-                        _isFormatting = false;
-                    }
-                }
+                AmountBox.Text = formatted;
+                AmountBox.SelectionStart = Math.Clamp(newCaret, 0, formatted.Length);
+            }
+            finally
+            {
+                _isFormatting = false;
             }
         }
 
         Text = AmountBox.Text ?? string.Empty;
-        AmountMinorChanged?.Invoke(this, TryParseMinor(out var parsedMinor) ? parsedMinor : null);
+        long? parsed = TryParseMinor(out var parsedMinor) ? parsedMinor : null;
+        UpdateReadableHint(parsed);
+        AmountMinorChanged?.Invoke(this, parsed);
     }
 }

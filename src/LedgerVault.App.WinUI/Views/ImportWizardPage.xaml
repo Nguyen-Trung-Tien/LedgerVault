@@ -67,6 +67,44 @@
                     <Border Style="{StaticResource ObsidianCardStyle}">
                         <StackPanel Spacing="12">
                             <TextBlock x:Name="Step1Heading" Style="{StaticResource SectionTitleTextStyle}" />
+                            <!-- Template Selector Row -->
+                            <Grid ColumnSpacing="6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <ComboBox x:Name="TemplateCombo"
+                                          Grid.Column="0"
+                                          Style="{StaticResource LedgerComboBoxStyle}"
+                                          HorizontalAlignment="Stretch"
+                                          ItemsSource="{x:Bind ViewModel.Templates}"
+                                          DisplayMemberPath="Name"
+                                          SelectionChanged="OnTemplateSelectionChanged" />
+                                <Button x:Name="SaveTemplateButton"
+                                        Grid.Column="1"
+                                        Style="{StaticResource LedgerButtonStyle}"
+                                        VerticalAlignment="Bottom"
+                                        MinHeight="32"
+                                        Click="OnSaveTemplateClick">
+                                    <StackPanel Orientation="Horizontal" Spacing="5">
+                                        <FontIcon Glyph="&#xE74E;" FontSize="12" />
+                                        <TextBlock x:Name="SaveTemplateText" FontSize="12" />
+                                    </StackPanel>
+                                </Button>
+                                <Button x:Name="DeleteTemplateButton"
+                                        Grid.Column="2"
+                                        Style="{StaticResource LedgerDangerButtonStyle}"
+                                        VerticalAlignment="Bottom"
+                                        MinHeight="32"
+                                        MinWidth="32"
+                                        Padding="0"
+                                        IsEnabled="False"
+                                        Click="OnDeleteTemplateClick">
+                                    <FontIcon Glyph="&#xE74D;" FontSize="12" />
+                                </Button>
+                            </Grid>
+
                             <Grid ColumnSpacing="8">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
@@ -99,6 +137,20 @@
                                            Value="{x:Bind ViewModel.AmountColumnIndex, Mode=TwoWay}" />
                                 <NumberBox x:Name="SkipRowsBox" Style="{StaticResource LedgerNumberBoxStyle}" Minimum="0" Maximum="10"
                                            Value="{x:Bind ViewModel.SkipHeaderRows, Mode=TwoWay}" />
+                                <ComboBox x:Name="EncodingCombo"
+                                          Style="{StaticResource LedgerComboBoxStyle}"
+                                          HorizontalAlignment="Stretch"
+                                          SelectionChanged="OnEncodingSelectionChanged">
+                                    <ComboBoxItem Content="UTF-8" Tag="utf-8" />
+                                    <ComboBoxItem Content="Windows-1258 (VN)" Tag="windows-1258" />
+                                </ComboBox>
+                                <ComboBox x:Name="DecimalSepCombo"
+                                          Style="{StaticResource LedgerComboBoxStyle}"
+                                          HorizontalAlignment="Stretch"
+                                          SelectionChanged="OnDecimalSepSelectionChanged">
+                                    <ComboBoxItem Content="1,250.50 (US)" Tag="." />
+                                    <ComboBoxItem Content="1.250,50 (VN)" Tag="," />
+                                </ComboBox>
                             </layout:ResponsiveFormGrid>
 
                             <layout:ResponsiveFormGrid Columns="2" CollapseWidth="460" ColumnSpacing="12" RowSpacing="10">

@@ -435,21 +435,25 @@
   <data name="Settings.AuditLogs" xml:space="preserve"><value>Nhật ký kiểm toán bảo mật (Append-Only)</value></data>
   <data name="Settings.AutoLockMinutes" xml:space="preserve"><value>Tự khóa sau (phút, 0 = tắt)</value></data>
   <data name="Settings.BackupCreated" xml:space="preserve"><value>Đã tạo bản sao lưu mã hóa</value></data>
-  <data name="Settings.BackupDesc" xml:space="preserve"><value>Tạo bản sao lưu .lvbackup mã hóa AES-256-GCM độc lập với Windows DPAPI, hoặc xuất sổ cái ra CSV.</value></data>
+  <data name="Settings.BackupDesc" xml:space="preserve"><value>Tạo bản sao lưu .lvbackup mã hóa AES-256-GCM (gồm DB, manifest SHA-256 và hóa đơn) độc lập với Windows DPAPI, hoặc xuất sổ cái ra CSV/Excel/PDF.</value></data>
   <data name="Settings.BackupExport" xml:space="preserve"><value>Bảo mật, Sao lưu &amp; Xuất dữ liệu</value></data>
-  <data name="Settings.BackupPasswordPrompt" xml:space="preserve"><value>Mật khẩu sao lưu (tối thiểu 8 ký tự)</value></data>
+  <data name="Settings.BackupPasswordPrompt" xml:space="preserve"><value>Mật khẩu sao lưu (tối thiểu 10 ký tự)</value></data>
   <data name="Settings.BackupPathField" xml:space="preserve"><value>Đường dẫn file sao lưu (.lvbackup)</value></data>
   <data name="Settings.BackupRestored" xml:space="preserve"><value>Đã khôi phục két từ bản sao lưu mã hóa.</value></data>
   <data name="Settings.ChangePin" xml:space="preserve"><value>Đổi mã PIN</value></data>
   <data name="Settings.CreateBackupBtn" xml:space="preserve"><value>Tạo .lvbackup</value></data>
   <data name="Settings.CreateVault" xml:space="preserve"><value>Tạo két mới</value></data>
   <data name="Settings.CsvExported" xml:space="preserve"><value>Đã xuất CSV</value></data>
+  <data name="Settings.ExcelExported" xml:space="preserve"><value>Đã xuất Excel</value></data>
+  <data name="Settings.PdfExported" xml:space="preserve"><value>Đã xuất PDF</value></data>
   <data name="Settings.DefaultPrivacyMask" xml:space="preserve"><value>Ẩn số tiền khi mở app</value></data>
   <data name="Settings.AskVaultOnStartup" xml:space="preserve"><value>Hỏi chọn két khi mở ứng dụng</value></data>
   <data name="TitleBar.ManageVaults" xml:space="preserve"><value>Quản lý Két...</value></data>
   <data name="Lock.OpenVaultButton" xml:space="preserve"><value>Vào két</value></data>
   <data name="Settings.EnablePin" xml:space="preserve"><value>Đặt mã PIN</value></data>
   <data name="Settings.ExportCsvBtn" xml:space="preserve"><value>Xuất CSV</value></data>
+  <data name="Settings.ExportExcelBtn" xml:space="preserve"><value>Xuất Excel</value></data>
+  <data name="Settings.ExportPdfBtn" xml:space="preserve"><value>Xuất PDF</value></data>
   <data name="Settings.General" xml:space="preserve"><value>Tùy chọn chung</value></data>
   <data name="Settings.Language" xml:space="preserve"><value>Ngôn ngữ</value></data>
   <data name="Settings.LockNow" xml:space="preserve"><value>Khóa ngay (Ctrl+L)</value></data>
@@ -471,4 +475,53 @@
   <data name="Settings.VaultCreatedTitle" xml:space="preserve"><value>Đã tạo két — Lưu Recovery Key</value></data>
   <data name="Settings.VaultSwitched" xml:space="preserve"><value>Đã chuyển két hoạt động.</value></data>
   <data name="Transactions.NewEntry" xml:space="preserve"><value>Giao dịch mới</value></data>
+  <data name="QuickTx.NeedTwoWallets" xml:space="preserve"><value>Cần ít nhất 2 tài khoản/ví để chuyển khoản nội bộ.</value></data>
+  <data name="QuickTx.CreateWalletBtn" xml:space="preserve"><value>Tạo ví mới nhanh</value></data>
+  <data name="QuickTx.NewWalletPlaceholder" xml:space="preserve"><value>Tên ví mới (VD: Techcombank)...</value></data>
+  <data name="Accounts.ForceDeletePrompt" xml:space="preserve"><value>Tài khoản đang có giao dịch. Gõ đúng tên "{0}" để xóa vĩnh viễn kèm giao dịch:</value></data>
+  <data name="Accounts.ForceDeleteHint" xml:space="preserve"><value>Khuyến nghị chọn "Lưu trữ" để giữ nguyên toàn bộ lịch sử đối soát.</value></data>
+  <data name="Accounts.InUseTitle" xml:space="preserve"><value>Tài khoản đã có phát sinh</value></data>
+  <data name="Accounts.ForceDeleteBtn" xml:space="preserve"><value>Xóa vĩnh viễn</value></data>
+  <data name="Lock.ForgotPin" xml:space="preserve"><value>Quên mã PIN?</value></data>
+  <data name="Lock.ForgotPinTitle" xml:space="preserve"><value>Khôi phục mã PIN bằng Recovery Key</value></data>
+  <data name="Lock.ResetPinConfirm" xml:space="preserve"><value>Đặt lại PIN &amp; Mở khóa</value></data>
+  <data name="Lock.DeleteVaultPinPrompt" xml:space="preserve"><value>Nhập mã PIN hiện tại của két để xác nhận xóa vĩnh viễn:</value></data>
+  <data name="Lock.DeleteVaultNamePrompt" xml:space="preserve"><value>Gõ đúng tên két "{0}" để xác nhận xóa vĩnh viễn:</value></data>
+  <data name="Vault.TemplateHeader" xml:space="preserve"><value>Mẫu khởi tạo</value></data>
+  <data name="Settings.ThemeOptionSystem" xml:space="preserve"><value>Hệ thống (System)</value></data>
+  <data name="Settings.ThemeOptionLight" xml:space="preserve"><value>Sáng (Warm Paper)</value></data>
+  <data name="Settings.ThemeOptionDark" xml:space="preserve"><value>Tối (Obsidian)</value></data>
+  <data name="Categories.EmptyTitle" xml:space="preserve"><value>Chưa có danh mục nào</value></data>
+  <data name="Categories.EmptyDesc" xml:space="preserve"><value>Tạo danh mục Thu nhập và Chi tiêu để phân loại giao dịch và ngân sách.</value></data>
+  <data name="Recurring.EmptyTitle" xml:space="preserve"><value>Chưa có khoản định kỳ nào</value></data>
+  <data name="Recurring.EmptyDesc" xml:space="preserve"><value>Theo dõi tiền nhà, điện nước, đăng ký dịch vụ định kỳ và ghi sổ tự động chỉ với 1 chạm.</value></data>
+  <data name="Import.TemplateLabel" xml:space="preserve"><value>Mẫu ánh xạ (Template)</value></data>
+  <data name="Import.TemplateName" xml:space="preserve"><value>Tên mẫu ánh xạ</value></data>
+  <data name="Import.SaveTemplate" xml:space="preserve"><value>Lưu mẫu</value></data>
+  <data name="Import.EncodingLabel" xml:space="preserve"><value>Bảng mã (Encoding)</value></data>
+  <data name="Import.DecimalLabel" xml:space="preserve"><value>Định dạng số</value></data>
+  <data name="Assets.EmptyTitle" xml:space="preserve"><value>Chưa có tài sản nào</value></data>
+  <data name="Assets.EmptyDesc" xml:space="preserve"><value>Tạo tài khoản tiền mặt, ngân hàng, tiết kiệm, vàng hoặc đầu tư để theo dõi tỷ trọng và lãi/lỗ.</value></data>
+  <data name="Debts.EmptyTitle" xml:space="preserve"><value>Chưa có thẻ tín dụng hoặc hồ sơ nợ</value></data>
+  <data name="Debts.EmptyDesc" xml:space="preserve"><value>Cấu hình thẻ tín dụng hoặc khoản vay để theo dõi ngày sao kê, hạn thanh toán và mô phỏng Snowball vs Avalanche.</value></data>
+  <data name="Receipts.EmptyTitle" xml:space="preserve"><value>Chưa có hóa đơn mã hóa nào</value></data>
+  <data name="Receipts.EmptyDesc" xml:space="preserve"><value>Đính kèm ảnh PNG, JPG, WebP hoặc PDF vào giao dịch với mã hóa AES-256-GCM.</value></data>
+  <data name="Categories.EssentialCount" xml:space="preserve"><value>DANH MỤC THIẾT YẾU</value></data>
+  <data name="Categories.FilterEssential" xml:space="preserve"><value>Chỉ thiết yếu</value></data>
+  <data name="Categories.ExpenseSection" xml:space="preserve"><value>Danh mục Chi tiêu</value></data>
+  <data name="Categories.IncomeSection" xml:space="preserve"><value>Danh mục Thu nhập</value></data>
+  <data name="Categories.EmptyColumn" xml:space="preserve"><value>Không có danh mục phù hợp.</value></data>
+  <data name="Settings.BackupConfirmPassword" xml:space="preserve"><value>Xác nhận mật khẩu sao lưu</value></data>
+  <data name="Settings.BackupChooseLocation" xml:space="preserve"><value>Đường dẫn lưu (để trống = thư mục mặc định)</value></data>
+  <data name="Settings.RecentBackups" xml:space="preserve"><value>Bản sao lưu gần đây</value></data>
+  <data name="Settings.BackupDeleted" xml:space="preserve"><value>Đã xóa bản sao lưu.</value></data>
+  <data name="Recurring.CalendarHeading" xml:space="preserve"><value>Lịch nhắc đến hạn</value></data>
+  <data name="Recurring.CalendarEmptyDay" xml:space="preserve"><value>Không có khoản đến hạn.</value></data>
+  <data name="Transactions.CalendarFilter" xml:space="preserve"><value>Lịch</value></data>
+  <data name="Transactions.ClearDateFilter" xml:space="preserve"><value>Bỏ lọc ngày</value></data>
+  <data name="Budgets.PickMonthTooltip" xml:space="preserve"><value>Chọn tháng/năm trên lịch</value></data>
+  <data name="Accounts.QuickPresets" xml:space="preserve"><value>Gợi ý nhanh:</value></data>
+  <data name="Accounts.SaveAndAddAnother" xml:space="preserve"><value>Lưu &amp; thêm ví tiếp</value></data>
+  <data name="Accounts.CreateStarterBundle" xml:space="preserve"><value>Tạo nhanh bộ ví mẫu</value></data>
+  <data name="Dashboard.QuickWallet" xml:space="preserve"><value>Ví mới</value></data>
 </root>

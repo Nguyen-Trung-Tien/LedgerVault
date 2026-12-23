@@ -6,8 +6,8 @@
     xmlns:layout="using:LedgerVault.App.WinUI.Controls.Layout"
     DefaultButton="Primary">
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="520">
-        <StackPanel Spacing="12" MinWidth="320" MaxWidth="460">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="560">
+        <StackPanel Spacing="9" MinWidth="320" MaxWidth="460">
             <!-- Mode Selector: Expense / Income / Transfer -->
             <Grid ColumnSpacing="6">
                 <Grid.ColumnDefinitions>
@@ -73,7 +73,48 @@
             <ComboBox x:Name="DestinationAccountCombo"
                       Style="{StaticResource LedgerComboBoxStyle}"
                       HorizontalAlignment="Stretch"
-                      Visibility="Collapsed" />
+                      Visibility="Collapsed"
+                      SelectionChanged="OnDestinationAccountChanged" />
+
+            <!-- Friendly guard when Transfer mode has < 2 wallet accounts -->
+            <StackPanel x:Name="TransferNeedTwoWalletsPanel" Spacing="6" Visibility="Collapsed">
+                <InfoBar x:Name="NeedTwoWalletsInfoBar"
+                         Severity="Warning"
+                         IsClosable="False"
+                         IsOpen="True" />
+                <Button x:Name="QuickCreateWalletToggleBtn"
+                        Style="{StaticResource LedgerButtonStyle}"
+                        HorizontalAlignment="Left"
+                        MinHeight="30"
+                        Padding="10,0"
+                        Click="OnToggleQuickWalletClick">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon Glyph="&#xE710;" FontSize="12" />
+                        <TextBlock x:Name="QuickCreateWalletToggleText" FontSize="12" />
+                    </StackPanel>
+                </Button>
+                <Grid x:Name="QuickWalletRow" Visibility="Collapsed" ColumnSpacing="6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox x:Name="NewWalletNameBox"
+                             Grid.Column="0"
+                             Style="{StaticResource LedgerTextBoxStyle}" />
+                    <ComboBox x:Name="NewWalletCurrencyCombo"
+                              Grid.Column="1"
+                              Style="{StaticResource LedgerComboBoxStyle}"
+                              Width="82" />
+                    <Button Grid.Column="2"
+                            Style="{StaticResource LedgerPrimaryButtonStyle}"
+                            MinHeight="32"
+                            Padding="12,0"
+                            Click="OnCreateQuickWalletClick">
+                        <TextBlock x:Name="CreateQuickWalletBtnText" FontSize="12" />
+                    </Button>
+                </Grid>
+            </StackPanel>
 
             <!-- Category (Expense/Income mode only) + Quick-create inline -->
             <StackPanel x:Name="CategorySection" Spacing="6">

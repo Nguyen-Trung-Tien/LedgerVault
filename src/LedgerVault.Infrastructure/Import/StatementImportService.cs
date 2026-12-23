@@ -1,7 +1,9 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
+using ClosedXML.Excel;
 using LedgerVault.Application.Common;
 using LedgerVault.Application.Interfaces;
 using LedgerVault.Application.Validation;
@@ -21,6 +23,11 @@ public sealed class StatementImportService(
 {
     private static readonly TimeSpan RegexHardTimeout = TimeSpan.FromMilliseconds(100);
 
+    static StatementImportService()
+    {
+        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+    }
+
     public async Task<Result<ImportPreviewResult>> PreviewCsvAsync(
         string vaultId,
         string filePath,
@@ -33,22 +40,47 @@ public sealed class StatementImportService(
             return Result<ImportPreviewResult>.Fail(ErrorCodes.IoFileNotFound, ErrorI18nKeys.IoFileNotFound);
         }
 
-        string[] rawLines;
+        List<IReadOnlyList<string>> rawTable;
         string fileSha256;
         try
         {
             var bytes = await File.ReadAllBytesAsync(filePath, ct).ConfigureAwait(false);
             fileSha256 = Convert.ToHexString(SHA256.HashData(bytes));
-            var text = Encoding.UTF8.GetString(bytes);
-            rawLines = text.Split(["\r\n", "\n"], StringSplitOptions.RemoveEmptyEntries);
+            var ext = Path.GetExtension(filePath).ToLowerInvariant();
+            if (ext == ".xlsx")
+            {
+                rawTable = ReadXlsxRows(bytes);
+            }
+            else
+            {
+                var encoding = ResolveEncoding(bytes, mapping.EncodingName);
+                var text = encoding.GetString(bytes);
+                if (text.Length > 0 && text[0] == '\uFEFF')
+                {
+                    text = text[1..];
+                }
+
+                var delimiter = string.IsNullOrEmpty(mapping.Delimiter) ? ',' : mapping.Delimiter[0];
+                var lines = text.Split(["\r\n", "\n"], StringSplitOptions.RemoveEmptyEntries);
+                rawTable = new List<IReadOnlyList<string>>(lines.Length);
+                foreach (var line in lines)
+                {
+                    rawTable.Add(SplitCsvLine(line, delimiter));
+                }
+            }
         }
         catch (IOException ex)
         {
             logger.LogWarning(ex, "Import file appears locked: {FileName}.", Path.GetFileName(filePath));
             return Result<ImportPreviewResult>.Fail(ErrorCodes.IoFileLocked, ErrorI18nKeys.IoFileLocked, isRetryable: true);
         }
+        catch (Exception ex) when (ex is ArgumentException or InvalidDataException or NotSupportedException)
+        {
+            logger.LogWarning(ex, "Invalid import file schema: {FileName}.", Path.GetFileName(filePath));
+            return Result<ImportPreviewResult>.Fail(ErrorCodes.ImportSchemaInvalid, ErrorI18nKeys.ImportSchemaInvalid);
+        }
 
-        if (rawLines.Length <= mapping.SkipHeaderRows)
+        if (rawTable.Count <= mapping.SkipHeaderRows)
         {
             return Result<ImportPreviewResult>.Fail(ErrorCodes.ImportEmptyFile, ErrorI18nKeys.ImportEmptyFile);
         }
@@ -93,26 +125,25 @@ public sealed class StatementImportService(
 
         var rows = new List<ImportPreviewRow>();
         var seenInBatch = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var delimiter = string.IsNullOrEmpty(mapping.Delimiter) ? "," : mapping.Delimiter;
         var validCount = 0;
         var dupCount = 0;
         var errCount = 0;
 
-        for (var i = mapping.SkipHeaderRows; i < rawLines.Length; i++)
+        for (var i = mapping.SkipHeaderRows; i < rawTable.Count; i++)
         {
             ct.ThrowIfCancellationRequested();
-            var cols = SplitCsvLine(rawLines[i], delimiter[0]);
+            var cols = rawTable[i];
             var maxIdx = Math.Max(mapping.DateColumnIndex, Math.Max(mapping.DescriptionColumnIndex, mapping.AmountColumnIndex));
             if (cols.Count <= maxIdx)
             {
                 errCount++;
-                rows.Add(new ImportPreviewRow(i + 1, string.Empty, rawLines[i], 0, currency, string.Empty, false, null, null, "Column index out of range"));
+                rows.Add(new ImportPreviewRow(i + 1, string.Empty, string.Join(" | ", cols), 0, currency, string.Empty, false, null, null, "Column index out of range"));
                 continue;
             }
 
             var rawDate = cols[mapping.DateColumnIndex].Trim();
             var desc = cols[mapping.DescriptionColumnIndex].Trim();
-            var rawAmt = cols[mapping.AmountColumnIndex].Trim().Replace(",", string.Empty, StringComparison.Ordinal);
+            var rawAmt = cols[mapping.AmountColumnIndex].Trim();
 
             if (!TryParseFlexibleDate(rawDate, out var parsedDate))
             {
@@ -121,7 +152,7 @@ public sealed class StatementImportService(
                 continue;
             }
 
-            if (!decimal.TryParse(rawAmt, NumberStyles.Number | NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var decAmt) || decAmt == 0m)
+            if (!TryParseLocalizedAmount(rawAmt, mapping.DecimalSeparator, out var decAmt) || decAmt == 0m)
             {
                 errCount++;
                 rows.Add(new ImportPreviewRow(i + 1, parsedDate, desc, 0, currency, string.Empty, false, null, null, "Invalid amount"));
@@ -213,8 +244,8 @@ public sealed class StatementImportService(
                     EntryType: EntryType.Standard,
                     Lines:
                     [
-                        new JournalLineInput(offsetAccountId, row.MatchedCategoryId, LineDirection.Debit, row.AmountMinor, row.Currency, row.AmountMinor, "1", "CSV Import"),
-                        new JournalLineInput(targetAccountId, row.MatchedCategoryId, LineDirection.Credit, row.AmountMinor, row.Currency, row.AmountMinor, "1", "CSV Import")
+                        new JournalLineInput(offsetAccountId, row.MatchedCategoryId, LineDirection.Debit, row.AmountMinor, row.Currency, row.AmountMinor, "1", "Statement Import"),
+                        new JournalLineInput(targetAccountId, row.MatchedCategoryId, LineDirection.Credit, row.AmountMinor, row.Currency, row.AmountMinor, "1", "Statement Import")
                     ],
                     ImportHash: row.ImportHash,
                     Notes: $"Batch {batchId}");
@@ -369,6 +400,169 @@ public sealed class StatementImportService(
         }
     }
 
+    public async Task<Result<IReadOnlyList<ImportTemplateRecord>>> ListImportTemplatesAsync(string vaultId, CancellationToken ct = default)
+    {
+        var connRes = await connectionFactory.OpenVaultConnectionAsync(vaultId, ct).ConfigureAwait(false);
+        if (!connRes.IsSuccess || connRes.Value is null)
+        {
+            return Result<IReadOnlyList<ImportTemplateRecord>>.Fail(
+                connRes.Error ?? new AppError(ErrorCodes.InternalUnexpected, ErrorI18nKeys.InternalUnexpected));
+        }
+
+        await using var conn = connRes.Value;
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            SELECT id, name, delimiter, encoding, date_format, decimal_separator, column_map_json, skip_header_rows
+            FROM import_templates
+            ORDER BY name ASC;
+            """;
+
+        var list = new List<ImportTemplateRecord>();
+        await using var r = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        while (await r.ReadAsync(ct).ConfigureAwait(false))
+        {
+            var id = r.GetString(0);
+            var name = r.GetString(1);
+            var delimiter = r.GetString(2);
+            var encoding = r.GetString(3);
+            var dateFormat = r.GetString(4);
+            var decimalSep = r.GetString(5);
+            var colMapJson = r.GetString(6);
+            var skipRows = r.GetInt32(7);
+
+            CsvColumnMapping mapping;
+            try
+            {
+                mapping = JsonSerializer.Deserialize<CsvColumnMapping>(colMapJson)
+                    ?? new CsvColumnMapping(delimiter, 0, 1, 2, skipRows, encoding, decimalSep);
+            }
+            catch (JsonException)
+            {
+                mapping = new CsvColumnMapping(delimiter, 0, 1, 2, skipRows, encoding, decimalSep);
+            }
+
+            list.Add(new ImportTemplateRecord(id, name, delimiter, encoding, dateFormat, decimalSep, mapping, skipRows));
+        }
+
+        return Result<IReadOnlyList<ImportTemplateRecord>>.Ok(list);
+    }
+
+    public async Task<Result<ImportTemplateRecord>> SaveImportTemplateAsync(SaveImportTemplateRequest request, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(request.VaultId) || string.IsNullOrWhiteSpace(request.Name))
+        {
+            return Result<ImportTemplateRecord>.Fail(ErrorCodes.ValidationRequired, ErrorI18nKeys.ValidationRequired);
+        }
+
+        await connectionFactory.WriteGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var connRes = await connectionFactory.OpenVaultConnectionAsync(request.VaultId, ct).ConfigureAwait(false);
+            if (!connRes.IsSuccess || connRes.Value is null)
+            {
+                return Result<ImportTemplateRecord>.Fail(
+                    connRes.Error ?? new AppError(ErrorCodes.InternalUnexpected, ErrorI18nKeys.InternalUnexpected));
+            }
+
+            await using var conn = connRes.Value;
+            var id = string.IsNullOrWhiteSpace(request.TemplateId) ? $"tpl_{Guid.NewGuid():N}" : request.TemplateId;
+            var trimmedName = request.Name.Trim();
+            var m = request.ColumnMapping;
+            var json = JsonSerializer.Serialize(m);
+
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = """
+                INSERT INTO import_templates (id, name, delimiter, encoding, date_format, decimal_separator, column_map_json, skip_header_rows)
+                VALUES (@id, @name, @delim, @enc, @dfmt, @dsep, @map, @skip)
+                ON CONFLICT(id) DO UPDATE SET
+                    name = excluded.name,
+                    delimiter = excluded.delimiter,
+                    encoding = excluded.encoding,
+                    date_format = excluded.date_format,
+                    decimal_separator = excluded.decimal_separator,
+                    column_map_json = excluded.column_map_json,
+                    skip_header_rows = excluded.skip_header_rows;
+                """;
+            cmd.Parameters.AddWithValue("@id", id);
+            cmd.Parameters.AddWithValue("@name", trimmedName);
+            cmd.Parameters.AddWithValue("@delim", string.IsNullOrEmpty(m.Delimiter) ? "," : m.Delimiter);
+            cmd.Parameters.AddWithValue("@enc", string.IsNullOrWhiteSpace(m.EncodingName) ? "utf-8" : m.EncodingName);
+            cmd.Parameters.AddWithValue("@dfmt", string.IsNullOrWhiteSpace(request.DateFormat) ? "yyyy-MM-dd" : request.DateFormat);
+            cmd.Parameters.AddWithValue("@dsep", string.IsNullOrWhiteSpace(m.DecimalSeparator) ? "." : m.DecimalSeparator);
+            cmd.Parameters.AddWithValue("@map", json);
+            cmd.Parameters.AddWithValue("@skip", Math.Max(0, m.SkipHeaderRows));
+            await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+
+            return Result<ImportTemplateRecord>.Ok(new ImportTemplateRecord(
+                id, trimmedName, m.Delimiter, m.EncodingName, request.DateFormat, m.DecimalSeparator, m, m.SkipHeaderRows));
+        }
+        catch (Microsoft.Data.Sqlite.SqliteException ex) when (ex.SqliteErrorCode == 19)
+        {
+            return Result<ImportTemplateRecord>.Fail(ErrorCodes.ConflictDuplicateName, ErrorI18nKeys.ConflictDuplicateName);
+        }
+        finally
+        {
+            connectionFactory.WriteGate.Release();
+        }
+    }
+
+    public async Task<Result<Unit>> DeleteImportTemplateAsync(string vaultId, string templateId, CancellationToken ct = default)
+    {
+        await connectionFactory.WriteGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var connRes = await connectionFactory.OpenVaultConnectionAsync(vaultId, ct).ConfigureAwait(false);
+            if (!connRes.IsSuccess || connRes.Value is null)
+            {
+                return Result<Unit>.Fail(
+                    connRes.Error ?? new AppError(ErrorCodes.InternalUnexpected, ErrorI18nKeys.InternalUnexpected));
+            }
+
+            await using var conn = connRes.Value;
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = "DELETE FROM import_templates WHERE id = @id;";
+            cmd.Parameters.AddWithValue("@id", templateId);
+            await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            return Result<Unit>.Ok(Unit.Value);
+        }
+        finally
+        {
+            connectionFactory.WriteGate.Release();
+        }
+    }
+
+    public static bool TryParseLocalizedAmount(string raw, string decimalSeparator, out decimal amount)
+    {
+        amount = 0m;
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return false;
+        }
+
+        var cleaned = raw.Trim()
+            .Replace(" ", string.Empty, StringComparison.Ordinal)
+            .Replace("₫", string.Empty, StringComparison.Ordinal)
+            .Replace("$", string.Empty, StringComparison.Ordinal);
+
+        if (decimalSeparator == ",")
+        {
+            // Vietnamese / European format: 1.250.000,50 -> 1250000.50
+            cleaned = cleaned.Replace(".", string.Empty, StringComparison.Ordinal)
+                             .Replace(",", ".", StringComparison.Ordinal);
+        }
+        else
+        {
+            // US format: 1,250,000.50 -> 1250000.50
+            cleaned = cleaned.Replace(",", string.Empty, StringComparison.Ordinal);
+        }
+
+        return decimal.TryParse(
+            cleaned,
+            NumberStyles.Number | NumberStyles.AllowLeadingSign,
+            CultureInfo.InvariantCulture,
+            out amount);
+    }
+
     public static Result<bool> EvaluateRule(AutoRule rule, string description, long amountMinor)
     {
         var subject = rule.MatchField == MatchField.Amount
@@ -407,6 +601,68 @@ public sealed class StatementImportService(
             default:
                 return Result<bool>.Ok(false);
         }
+    }
+
+    private static Encoding ResolveEncoding(byte[] bytes, string? encodingName)
+    {
+        // Detect UTF-8 BOM first.
+        if (bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
+        {
+            return Encoding.UTF8;
+        }
+
+        if (string.Equals(encodingName, "windows-1258", StringComparison.OrdinalIgnoreCase))
+        {
+            return Encoding.GetEncoding(1258);
+        }
+
+        return Encoding.UTF8;
+    }
+
+    private static List<IReadOnlyList<string>> ReadXlsxRows(byte[] bytes)
+    {
+        using var ms = new MemoryStream(bytes, writable: false);
+        using var workbook = new XLWorkbook(ms);
+        var ws = workbook.Worksheets.First();
+        var usedRange = ws.RangeUsed();
+        if (usedRange is null)
+        {
+            return [];
+        }
+
+        var colCount = usedRange.ColumnCount();
+        var rows = new List<IReadOnlyList<string>>();
+        foreach (var row in usedRange.Rows())
+        {
+            var values = new string[colCount];
+            var hasAny = false;
+            for (var c = 0; c < colCount; c++)
+            {
+                var cell = row.Cell(c + 1);
+                string cellText;
+                if (cell.DataType == XLDataType.DateTime)
+                {
+                    cellText = cell.GetDateTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                }
+                else
+                {
+                    cellText = cell.GetFormattedString().Trim();
+                }
+
+                values[c] = cellText;
+                if (!string.IsNullOrEmpty(cellText))
+                {
+                    hasAny = true;
+                }
+            }
+
+            if (hasAny)
+            {
+                rows.Add(values);
+            }
+        }
+
+        return rows;
     }
 
     private static bool TryParseFlexibleDate(string raw, out string isoDate)

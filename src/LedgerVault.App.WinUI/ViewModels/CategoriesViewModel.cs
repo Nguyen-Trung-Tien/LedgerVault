@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using LedgerVault.App.WinUI.Services;
@@ -16,8 +15,8 @@ public sealed record CategoryListItem(
     CategoryKind Kind,
     bool IsEssential,
     string IconGlyph,
-    string KindLabel,
-    string EssentialLabel);
+    string EssentialToggleLabel,
+    bool ShowEssentialToggle);
 
 public sealed partial class CategoriesViewModel : ObservableObject, IDisposable
 {
@@ -31,22 +30,21 @@ public sealed partial class CategoriesViewModel : ObservableObject, IDisposable
     private bool _disposed;
     private bool _hasLoadedOnce;
 
-    public Controls.Shared.BatchObservableCollection<CategoryListItem> Categories { get; } = [];
+    public Controls.Shared.BatchObservableCollection<CategoryListItem> ExpenseCategories { get; } = [];
+    public Controls.Shared.BatchObservableCollection<CategoryListItem> IncomeCategories { get; } = [];
 
     [ObservableProperty] public partial bool IsLoading { get; set; }
     [ObservableProperty] public partial bool IsEmpty { get; set; }
+    [ObservableProperty] public partial bool IsExpenseEmpty { get; set; }
+    [ObservableProperty] public partial bool IsIncomeEmpty { get; set; }
     [ObservableProperty] public partial bool HasError { get; set; }
     [ObservableProperty] public partial string ErrorCode { get; set; } = string.Empty;
     [ObservableProperty] public partial string ErrorMessage { get; set; } = string.Empty;
     [ObservableProperty] public partial string SearchQuery { get; set; } = string.Empty;
-    [ObservableProperty] public partial string FilterKind { get; set; } = "ALL";
-    [ObservableProperty] public partial string StatusMessage { get; set; } = string.Empty;
-    [ObservableProperty] public partial bool HasStatusMessage { get; set; }
+    [ObservableProperty] public partial string FilterMode { get; set; } = "ALL";
     [ObservableProperty] public partial string ExpenseCountText { get; set; } = "0";
+    [ObservableProperty] public partial string EssentialCountText { get; set; } = "0";
     [ObservableProperty] public partial string IncomeCountText { get; set; } = "0";
-    [ObservableProperty] public partial int CurrentPage { get; set; } = 1;
-    [ObservableProperty] public partial int PageSize { get; set; } = 20;
-    [ObservableProperty] public partial int TotalFilteredCount { get; set; }
 
     public CategoriesViewModel(
         ICategoryService categoryService,
@@ -67,30 +65,8 @@ public sealed partial class CategoriesViewModel : ObservableObject, IDisposable
     private string ActiveVaultId =>
         string.IsNullOrWhiteSpace(_vaultService.ActiveVaultId) ? "default" : _vaultService.ActiveVaultId;
 
-    partial void OnSearchQueryChanged(string value)
-    {
-        CurrentPage = 1;
-        ApplyFilter();
-    }
-
-    partial void OnFilterKindChanged(string value)
-    {
-        CurrentPage = 1;
-        ApplyFilter();
-    }
-
-    public void SetPage(int page)
-    {
-        CurrentPage = Math.Max(1, page);
-        ApplyFilter();
-    }
-
-    public void SetPageSize(int pageSize)
-    {
-        PageSize = Math.Max(1, pageSize);
-        CurrentPage = 1;
-        ApplyFilter();
-    }
+    partial void OnSearchQueryChanged(string value) => ApplyFilter();
+    partial void OnFilterModeChanged(string value) => ApplyFilter();
 
     private void OnActiveVaultChanged(object? sender, string vaultId)
     {
@@ -142,8 +118,7 @@ public sealed partial class CategoriesViewModel : ObservableObject, IDisposable
 
             _hasLoadedOnce = true;
             _allCategories = res.Value.ToList();
-            ExpenseCountText = _allCategories.Count(c => c.Kind == CategoryKind.Expense).ToString();
-            IncomeCountText = _allCategories.Count(c => c.Kind == CategoryKind.Income).ToString();
+            UpdateCounts();
             ApplyFilter();
         }
         finally
@@ -152,37 +127,59 @@ public sealed partial class CategoriesViewModel : ObservableObject, IDisposable
         }
     }
 
+    private void UpdateCounts()
+    {
+        var expenses = _allCategories.Where(c => c.Kind == CategoryKind.Expense).ToList();
+        ExpenseCountText = expenses.Count.ToString();
+        EssentialCountText = expenses.Count(c => c.IsEssential).ToString();
+        IncomeCountText = _allCategories.Count(c => c.Kind == CategoryKind.Income).ToString();
+    }
+
     public void ApplyFilter()
     {
         var query = SearchQuery?.Trim() ?? string.Empty;
-        var filtered = _allCategories.Where(c =>
-        {
-            if (FilterKind == "EXPENSE" && c.Kind != CategoryKind.Expense) return false;
-            if (FilterKind == "INCOME" && c.Kind != CategoryKind.Income) return false;
-            if (!string.IsNullOrEmpty(query) && !c.Name.Contains(query, StringComparison.OrdinalIgnoreCase)) return false;
-            return true;
-        }).ToList();
+        var essentialOnly = string.Equals(FilterMode, "ESSENTIAL", StringComparison.OrdinalIgnoreCase);
+        var essLabel = _loc.GetString("Categories.Essential", "Thiết yếu");
 
-        var items = new List<CategoryListItem>(filtered.Count);
-        foreach (var c in filtered)
-        {
-            var glyph = MapIconGlyph(c.IconKey, c.Kind);
-            var kindLabel = c.Kind == CategoryKind.Income
-                ? _loc.GetString("Common.Income", "Thu nhập")
-                : _loc.GetString("Common.Expense", "Chi tiêu");
-            var essLabel = c.IsEssential ? _loc.GetString("Categories.Essential", "Thiết yếu") : string.Empty;
+        var expenses = new List<CategoryListItem>();
+        var incomes = new List<CategoryListItem>();
 
-            items.Add(new CategoryListItem(c, c.Id, c.Name, c.Kind, c.IsEssential, glyph, kindLabel, essLabel));
+        foreach (var c in _allCategories)
+        {
+            if (!string.IsNullOrEmpty(query) && !c.Name.Contains(query, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (c.Kind == CategoryKind.Expense)
+            {
+                if (essentialOnly && !c.IsEssential)
+                {
+                    continue;
+                }
+
+                expenses.Add(new CategoryListItem(
+                    c, c.Id, c.Name, c.Kind, c.IsEssential,
+                    MapIconGlyph(c.IconKey, c.Kind), essLabel, ShowEssentialToggle: true));
+            }
+            else
+            {
+                if (essentialOnly)
+                {
+                    continue;
+                }
+
+                incomes.Add(new CategoryListItem(
+                    c, c.Id, c.Name, c.Kind, c.IsEssential,
+                    MapIconGlyph(c.IconKey, c.Kind), string.Empty, ShowEssentialToggle: false));
+            }
         }
 
-        TotalFilteredCount = items.Count;
-        var pageItems = Controls.Shared.PaginationBar.Slice(items, CurrentPage, PageSize, out var clampedPage, out _);
-        if (CurrentPage != clampedPage)
-        {
-            CurrentPage = clampedPage;
-        }
-        Categories.ReplaceAll(pageItems);
-        IsEmpty = items.Count == 0;
+        ExpenseCategories.ReplaceAll(expenses);
+        IncomeCategories.ReplaceAll(incomes);
+        IsExpenseEmpty = expenses.Count == 0;
+        IsIncomeEmpty = incomes.Count == 0;
+        IsEmpty = _allCategories.Count == 0;
     }
 
     public async Task<bool> CreateAsync(string name, CategoryKind kind, bool isEssential, string? iconKey)
@@ -195,9 +192,7 @@ public sealed partial class CategoriesViewModel : ObservableObject, IDisposable
             return false;
         }
 
-        StatusMessage = _loc.GetString("Categories.CreatedSuccess", "Đã tạo danh mục mới.");
-        HasStatusMessage = false;
-        _toast.ShowSuccess(StatusMessage, name);
+        _toast.ShowSuccess(_loc.GetString("Categories.CreatedSuccess", "Đã tạo danh mục mới."), name);
         await LoadAsync();
         return true;
     }
@@ -212,9 +207,27 @@ public sealed partial class CategoriesViewModel : ObservableObject, IDisposable
             return false;
         }
 
-        StatusMessage = _loc.GetString("Categories.UpdatedSuccess", "Đã cập nhật danh mục.");
-        HasStatusMessage = false;
-        _toast.ShowSuccess(StatusMessage, name);
+        _toast.ShowSuccess(_loc.GetString("Categories.UpdatedSuccess", "Đã cập nhật danh mục."), name);
+        await LoadAsync();
+        return true;
+    }
+
+    public async Task<bool> ToggleEssentialAsync(CategoryListItem item)
+    {
+        if (item.Kind != CategoryKind.Expense)
+        {
+            return false;
+        }
+
+        var nextVal = !item.IsEssential;
+        var res = await _categoryService.UpdateCategoryAsync(
+            ActiveVaultId, item.Id, item.Name, item.Kind, nextVal, item.Entity.IconKey);
+        if (!res.IsSuccess)
+        {
+            ShowError(res.Error ?? ErrorCatalog.Create(ErrorCodes.InternalUnexpected));
+            return false;
+        }
+
         await LoadAsync();
         return true;
     }
@@ -229,9 +242,7 @@ public sealed partial class CategoriesViewModel : ObservableObject, IDisposable
             return false;
         }
 
-        StatusMessage = _loc.GetString("Categories.DeletedSuccess", "Đã xóa danh mục.");
-        HasStatusMessage = false;
-        _toast.ShowSuccess(StatusMessage);
+        _toast.ShowSuccess(_loc.GetString("Categories.DeletedSuccess", "Đã xóa danh mục."));
         await LoadAsync();
         return true;
     }
@@ -240,11 +251,11 @@ public sealed partial class CategoriesViewModel : ObservableObject, IDisposable
     {
         ErrorCode = err.Code;
         ErrorMessage = _loc.GetErrorMessage(err);
-        HasError = false;
+        HasError = true;
         _toast.ShowError(ErrorCode, ErrorMessage);
     }
 
-    private static string MapIconGlyph(string? key, CategoryKind kind) => key switch
+    public static string MapIconGlyph(string? key, CategoryKind kind) => key switch
     {
         "Food" => "\uED56",
         "Home" => "\uE80F",

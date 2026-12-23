@@ -57,6 +57,7 @@ public sealed partial class TransactionsViewModel : ObservableObject, IDisposabl
     [ObservableProperty] public partial bool HasSelectedEntry { get; set; }
     [ObservableProperty] public partial string ActiveFilterKey { get; set; } = "ALL";
     [ObservableProperty] public partial string? FilterAccountName { get; set; }
+    [ObservableProperty] public partial string? SelectedDateFilter { get; set; }
     [ObservableProperty] public partial int CurrentPage { get; set; } = 1;
     [ObservableProperty] public partial int PageSize { get; set; } = 20;
     [ObservableProperty] public partial int TotalFilteredCount { get; set; }
@@ -132,6 +133,12 @@ public sealed partial class TransactionsViewModel : ObservableObject, IDisposabl
         ApplyFilters();
     }
 
+    partial void OnSelectedDateFilterChanged(string? value)
+    {
+        CurrentPage = 1;
+        ApplyFilters();
+    }
+
     partial void OnFilterAccountNameChanged(string? value)
     {
         CurrentPage = 1;
@@ -168,6 +175,12 @@ public sealed partial class TransactionsViewModel : ObservableObject, IDisposabl
                     return false;
                 case "VOIDED" when item.Status is not (EntryStatus.Voided or EntryStatus.Reversed):
                     return false;
+            }
+
+            if (!string.IsNullOrWhiteSpace(SelectedDateFilter) &&
+                !string.Equals(item.EntryDate, SelectedDateFilter, StringComparison.Ordinal))
+            {
+                return false;
             }
 
             if (!string.IsNullOrWhiteSpace(FilterAccountName) &&

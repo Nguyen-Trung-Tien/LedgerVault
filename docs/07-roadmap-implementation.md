@@ -7,7 +7,7 @@
 ## Phase 1 — Solution Scaffold, Build Hygiene & Packaging Skeleton
 **Phạm vi:**
 - Khởi tạo Solution `LedgerVault.sln` theo Clean Architecture (`Domain`, `Application`, `Infrastructure`, `App.WinUI`, `Tests.Unit`, `Tests.Integration`).
-- Thiết lập `Directory.Build.props` (`Nullable=enable`, `TreatWarningsAsErrors=true`, `NuGetAuditMode=all`, `NuGetAuditLevel=moderate`, fail build trên `NU1902;NU1903;NU1904`) và `Directory.Packages.props` (Central Package Management — `.NET 10 LTS`, WinUI 3 Stable, SQLCipher, `LiveCharts2`/`SkiaSharp` mới nhất).
+- Thiết lập `Directory.Build.props` (`Nullable=enable`, `TreatWarningsAsErrors=true`, `NuGetAuditMode=all`, `NuGetAuditLevel=moderate`, fail build trên `NU1902;NU1903;NU1904`) và `Directory.Packages.props` (Central Package Management — `.NET 10 LTS`, WinUI 3 Stable, SQLCipher, `ClosedXML`, `QuestPDF`).
 - Dựng khung CI/verify 1 lệnh (`dotnet build`, `dotnet test`, `dotnet list package --vulnerable --include-transitive`, kiểm tra đồng bộ i18n `vi`/`en`).
 
 **DoD đo lường được:**
@@ -53,7 +53,7 @@ Mỗi Slice bao gồm đầy đủ **Domain → Application Service (`Result<T, 
 | **Slice 5** | **Envelope Budgeting & Burn Rate** (`BudgetsPage`, ngân sách theo tháng, `Burn Rate` ngày, cảnh báo vượt ngưỡng, `Rollover`) | Slice 3 | Công thức `Burn Rate` & `Rollover` khớp `100%` bảng tính tham chiếu; cảnh báo đổi đúng ngưỡng màu semantic. |
 | **Slice 6** | **Recurring & Subscription Radar** (`RecurringPage`, chi phí định kỳ, nhắc trước ngày đến hạn, 1 chạm ghi sổ thành giao dịch thật) | Slice 3 | 1 chạm tạo đúng bút toán kép idempotent (không ghi trùng cùng kỳ); nhắc lịch không gây chặn UI Thread. |
 | **Slice 7** | **Credit Card, Installment & Debt Manager** (`DebtsPage`, ngày chốt sao kê, hạn thanh toán, lịch trả góp, vay/cho vay, `Snowball` vs `Avalanche`) | Slice 2–3 | Lịch trả nợ `Snowball` vs `Avalanche` khớp từng đồng với dữ liệu mẫu; ngày chốt/hạn thanh toán xử lý đúng tháng thiếu ngày (`28/29/30`). |
-| **Slice 8** | **Net Worth & Asset Tracker** (`AssetsPage`, sổ tiết kiệm tự tính lãi đáo hạn, vàng, chứng khoán/quỹ mở cập nhật giá thủ công, biểu đồ tài sản ròng lịch sử) | Slice 2–3 | Tính lãi đáo hạn và P&L khớp tham chiếu; biểu đồ `LiveCharts2`/`SkiaSharp` render mượt `60fps` không dùng `WebView2`. |
+| **Slice 8** | **Net Worth & Asset Tracker** (`AssetsPage`, sổ tiết kiệm tự tính lãi đáo hạn, vàng, chứng khoán/quỹ mở cập nhật giá thủ công, biểu đồ tài sản ròng lịch sử) | Slice 2–3 | Tính lãi đáo hạn và P&L khớp tham chiếu; biểu đồ native WinUI `Canvas` render mượt `60fps` không dùng `WebView2`. |
 | **Slice 9** | **Cashflow Forecast & What-If Simulator** (`ForecastPage`, dự báo 3–12 tháng, mô phỏng kịch bản What-If không ghi đè dữ liệu thật, cảnh báo tháng âm tiền) | Slice 6, 7, 8 | Tính lại What-If 12 tháng `< 150ms`; hủy/reset kịch bản đảm bảo `0` thay đổi trong bảng giao dịch thật. |
 | **Slice 10** | **Financial Health Dashboard, Receipt Vault & Encrypted Backup** (`DashboardPage`, `ReceiptVaultPage`, `SettingsPage`: `Runway`/`Savings Rate`/`DTI`/`Net Worth`, nén/mã hóa ảnh AES-256-GCM LRU `≤ 20 MB`, backup `.lvbackup` `Argon2id`/`PBKDF2`, xuất PDF/Excel) | Slice 1–9 | Test công thức `Income == 0` an toàn; mở/đóng **100 ảnh hóa đơn liên tiếp** không rò rỉ Working Set (`< 200 MB` sau GC); round-trip Backup → Restore toàn vẹn `100%`. |
 
@@ -63,7 +63,7 @@ Mỗi Slice bao gồm đầy đủ **Domain → Application Service (`Result<T, 
 **Phạm vi:**
 - Kiểm thử tổng thể Multi-DPI (`100%–200%`), tháo màn hình phụ, Keyboard-only WCAG 2.1 AA, Dark/Light/Inactive Window, Reduced Motion và Solid Fallback.
 - Chạy audit đầy đủ theo [desktop-qa-memory-audit](../.agents/skills/desktop-qa-memory-audit/SKILL.md) (Memory/Handle leak, `audit_logs`, `NuGetAudit`, không lộ secret).
-- Đóng gói **Self-Contained + MSIX App Installer** (x64 & ARM64) kèm kiểm tra cập nhật tự động.
+- Đóng gói **Unpackaged Self-Contained + Inno Setup (`win-x64`)** kèm kiểm tra cập nhật tự động qua GitHub Releases (`SHA-256`).
 
 **DoD đo lường được:**
 - Cài đặt sạch trên máy Windows 11 tài khoản `STANDARD_USER` thành công, không yêu cầu quyền Admin.

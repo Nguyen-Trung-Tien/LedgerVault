@@ -100,8 +100,8 @@ Mọi màu sắc bắt buộc truy xuất qua `ThemeResource` / `ResourceDiction
 
 ## 7. Thư viện Biểu đồ Native (Chốt cứng — CẤM WebView2)
 
-- **Thư viện bắt buộc:** **`LiveCharts2` (`LiveChartsCore.SkiaSharpView.WinUI`) + `SkiaSharp`** (bản Stable mới nhất qua `Directory.Packages.props`).
-- **Lý do & Phạm vi:** Render native trên canvas Skia/GPU, đồng bộ hoàn toàn bảng màu `Obsidian Vault` (`Brush.Accent.Brand`, `Brush.Accent.Signature`, `Brush.Status.*`), mượt `60fps` trên các biểu đồ Net Worth Sparkline, Cashflow Trend, Burn Rate, What-If Forecast và Asset Mix.
+- **Thư viện bắt buộc:** **Native WinUI 3 `Canvas` Charts** (`AllocationBarChart`, `CashflowBarChart`, `ForecastLineChart`, `SparklineChart`) không phụ thuộc trình duyệt ngoài.
+- **Lý do & Phạm vi:** Render native trực tiếp trong WinUI 3 visual tree, đồng bộ hoàn toàn bảng màu `Obsidian Vault` (`Brush.Accent.Brand`, `Brush.Accent.Signature`, `Brush.Status.*`), mượt `60fps` trên các biểu đồ Net Worth Sparkline, Cashflow Trend, Burn Rate, What-If Forecast và Asset Mix.
 - **CẤM TUYỆT ĐỐI `WebView2`:** Không nhúng trình duyệt web/HTML/JS chart library vào ứng dụng nhằm tránh phình RAM (`+100–250 MB`), chậm Cold Start và lệch chất liệu Windows 11.
 
 ---

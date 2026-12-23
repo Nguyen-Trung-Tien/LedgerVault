@@ -179,6 +179,12 @@ public sealed partial class AccountsViewModel : ObservableObject, IDisposable
             foreach (var summary in res.Value)
             {
                 var a = summary.Account;
+                // Hide internal system offset accounts (INCOME/EXPENSE) from the user wallet grid.
+                if (a.Type is not (AccountType.Asset or AccountType.Liability))
+                {
+                    continue;
+                }
+
                 if (string.Equals(a.Currency, "USD", StringComparison.OrdinalIgnoreCase))
                 {
                     hasUsd = true;
@@ -354,12 +360,42 @@ public sealed partial class AccountsViewModel : ObservableObject, IDisposable
         return true;
     }
 
-    public async Task<bool> DeleteAccountAsync(AccountListItem item)
+    public async Task<string?> DeleteAccountAsync(AccountListItem item)
     {
         ClearError();
         ClearStatusNotice();
 
         var res = await _accountService.DeleteAccountAsync(
+            ActiveVaultId,
+            item.Id,
+            item.Version);
+
+        if (!res.IsSuccess)
+        {
+            var err = res.Error ?? ErrorCatalog.Create(ErrorCodes.InternalUnexpected);
+            if (string.Equals(err.I18nKey, "Accounts.Error.InUse", StringComparison.Ordinal))
+            {
+                return err.I18nKey;
+            }
+
+            ShowError(err);
+            return err.Code;
+        }
+
+        await LoadAsync();
+        ShowStatusNotice(string.Format(
+            CultureInfo.CurrentCulture,
+            _loc.GetString("Accounts.DeletedSuccess", "Đã xóa tài khoản \"{0}\"."),
+            item.Name));
+        return null;
+    }
+
+    public async Task<bool> ForceDeleteAccountAsync(AccountListItem item)
+    {
+        ClearError();
+        ClearStatusNotice();
+
+        var res = await _accountService.ForceDeleteAccountWithEntriesAsync(
             ActiveVaultId,
             item.Id,
             item.Version);

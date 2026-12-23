@@ -6,41 +6,41 @@
     Background="{ThemeResource Brush.Canvas}">
 
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-        <Grid Padding="24">
+        <Grid Padding="12">
             <Border Style="{StaticResource ObsidianCardElevatedStyle}"
                     Translation="0,0,16"
-                    MaxWidth="460"
+                    MaxWidth="440"
                     HorizontalAlignment="Center"
                     VerticalAlignment="Center"
-                    Padding="28">
-                <StackPanel Spacing="16">
+                    Padding="20">
+                <StackPanel Spacing="12">
                     <!-- Brand Emblem Header with subtle ambient emerald halo -->
-                    <StackPanel Spacing="10" HorizontalAlignment="Center">
-                        <Grid Width="96" Height="96" HorizontalAlignment="Center">
-                            <Ellipse Width="92"
-                                     Height="92"
+                    <StackPanel Spacing="6" HorizontalAlignment="Center">
+                        <Grid Width="72" Height="72" HorizontalAlignment="Center">
+                            <Ellipse Width="68"
+                                     Height="68"
                                      HorizontalAlignment="Center"
                                      VerticalAlignment="Center"
                                      Fill="{ThemeResource Brush.Glow.EmeraldHalo}" />
-                            <Border Width="76"
-                                    Height="76"
-                                    CornerRadius="18"
+                            <Border Width="58"
+                                    Height="58"
+                                    CornerRadius="14"
                                     HorizontalAlignment="Center"
                                     VerticalAlignment="Center"
                                     Background="{ThemeResource Brush.Surface.L3}"
-                                    BorderBrush="{ThemeResource Brush.Border.Specular}"
+                                    BorderBrush="{ThemeResource Brush.Border.Hairline}"
                                     BorderThickness="1"
                                     Padding="2">
-                                <Image Width="72"
-                                       Height="72"
+                                <Image Width="52"
+                                       Height="52"
                                        Stretch="Uniform"
                                        UseLayoutRounding="True"
                                        AutomationProperties.Name="LedgerVault">
                                     <Image.Source>
                                         <BitmapImage UriSource="ms-appx:///Assets/logo-mark-512.png"
                                                      DecodePixelType="Logical"
-                                                     DecodePixelWidth="72"
-                                                     DecodePixelHeight="72" />
+                                                     DecodePixelWidth="52"
+                                                     DecodePixelHeight="52" />
                                     </Image.Source>
                                 </Image>
                             </Border>
@@ -76,7 +76,8 @@
                                     Click="OnCreateVaultClick">
                                 <FontIcon Glyph="&#xE710;" FontSize="13" />
                             </Button>
-                            <Button Grid.Column="2"
+                            <Button x:Name="DeleteVaultButton"
+                                    Grid.Column="2"
                                     Style="{StaticResource LedgerButtonStyle}"
                                     AutomationProperties.Name="Delete Vault"
                                     Click="OnDeleteVaultClick">
@@ -98,9 +99,16 @@
                              IsClosable="True"
                              Message="{x:Bind ViewModel.StatusMessage, Mode=OneWay}" />
 
-                    <!-- PIN Unlock Input -->
-                    <StackPanel Spacing="6">
-                        <TextBlock x:Name="PinLabel" Style="{StaticResource MicroLabelTextStyle}" />
+                    <!-- PIN Unlock Input (hidden when vault has no PIN configured) -->
+                    <StackPanel x:Name="PinSectionPanel" Spacing="5">
+                        <Grid>
+                            <TextBlock x:Name="PinLabel" Style="{StaticResource MicroLabelTextStyle}" VerticalAlignment="Center" />
+                            <HyperlinkButton x:Name="ForgotPinButton"
+                                             Padding="4,0"
+                                             FontSize="11.5"
+                                             HorizontalAlignment="Right"
+                                             Click="OnForgotPinClick" />
+                        </Grid>
                         <PasswordBox x:Name="PinBox"
                                      Style="{StaticResource LedgerPasswordBoxStyle}"
                                      MaxLength="6"
@@ -150,9 +158,11 @@
                             <TextBox x:Name="RecoveryKeyBox"
                                      Style="{StaticResource LedgerTextBoxStyle}"
                                      FontFamily="{StaticResource Font.Mono}"
+                                     TextChanged="OnRecoveryKeyTextChanged"
                                      Text="{x:Bind ViewModel.RecoveryKeyInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                             <ui:LoadingButton x:Name="RecoveryUnlockButton"
                                               Glyph="&#xE72E;"
+                                              IsEnabled="False"
                                               IsLoading="{x:Bind ViewModel.IsBusy, Mode=OneWay}"
                                               Click="OnRecoveryUnlockClick" />
                         </StackPanel>

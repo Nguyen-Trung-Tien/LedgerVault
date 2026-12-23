@@ -85,6 +85,13 @@ public sealed record BackupResult(
     long SizeBytes,
     string CreatedAtUtc);
 
+public sealed record BackupFileInfo(
+    string FilePath,
+    string FileName,
+    long SizeBytes,
+    string ModifiedAtUtc,
+    string DisplaySummary);
+
 public interface IBackupRestoreService
 {
     Task<Result<BackupResult>> CreateEncryptedBackupAsync(
@@ -99,8 +106,27 @@ public interface IBackupRestoreService
         string backupPassword,
         CancellationToken ct = default);
 
+    Task<Result<IReadOnlyList<BackupFileInfo>>> ListBackupsAsync(
+        string vaultId,
+        CancellationToken ct = default);
+
+    Task<Result<Unit>> DeleteBackupAsync(
+        string vaultId,
+        string filePath,
+        CancellationToken ct = default);
+
     Task<Result<string>> ExportLedgerCsvAsync(
         string vaultId,
         string destinationCsvPath,
+        CancellationToken ct = default);
+
+    Task<Result<string>> ExportLedgerExcelAsync(
+        string vaultId,
+        string destinationXlsxPath,
+        CancellationToken ct = default);
+
+    Task<Result<string>> ExportLedgerPdfAsync(
+        string vaultId,
+        string destinationPdfPath,
         CancellationToken ct = default);
 }

@@ -78,13 +78,13 @@ public sealed partial class AdaptivePageShell : UserControl
     {
         var w = e.NewSize.Width;
         var pad = w < UltraCompactWidthThreshold
-            ? new Thickness(12)
-            : (w < CompactWidthThreshold ? new Thickness(16) : new Thickness(24));
-        var spacing = w < UltraCompactWidthThreshold ? 10.0 : (w < CompactWidthThreshold ? 12.0 : 16.0);
+            ? new Thickness(10)
+            : (w < CompactWidthThreshold ? new Thickness(12, 10, 12, 12) : new Thickness(16, 12, 16, 12));
+        var spacing = w < UltraCompactWidthThreshold ? 8.0 : 10.0;
         ScrollInnerGrid.Padding = pad;
         ScrollInnerGrid.RowSpacing = spacing;
         ViewportGrid.Padding = pad;
-        ViewportGrid.RowSpacing = Math.Min(14.0, spacing);
+        ViewportGrid.RowSpacing = spacing;
     }
 
     private static void OnHeaderPropertyChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)

@@ -3,7 +3,7 @@
 **Dự án:** `LedgerVault` — Personal Wealth & Cashflow OS (Windows 11 Native, Local-First, AES-256)  
 **Stack:** C# `.NET 10 LTS` + WinUI 3 (Windows App SDK Stable) + MVVM (`CommunityToolkit.Mvvm`) + SQLite WAL/SQLCipher  
 **Theme Đã Chốt:** **Obsidian Vault** (Warm Paper `#F7F5F0` / Obsidian `#0E0F12` + Navy `#1E3A5F` / Sapphire `#3B82F6` + Burnished Brass `#9A6B2F` / `#D4A55A`)  
-**Packaging:** `Self-Contained + MSIX App Installer` ([ADR-001](docs/adr/ADR-001-topology-dotnet10-packaging.md))
+**Packaging:** `Unpackaged Self-Contained + Inno Setup (win-x64) + GitHub Releases Auto-Updater` ([ADR-001](docs/adr/ADR-001-topology-dotnet10-packaging.md))
 
 ## Nguồn sự thật (Đọc trước khi sửa code)
 - **Tài liệu kiến trúc (`docs/`):**

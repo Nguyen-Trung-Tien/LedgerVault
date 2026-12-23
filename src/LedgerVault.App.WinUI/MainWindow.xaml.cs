@@ -116,8 +116,17 @@ public sealed partial class MainWindow : Window
         SyncTitleBarTheme(isActive: true);
         SyncNavHeaderVisibility(NavView.IsPaneOpen);
 
+        // WinUI 3 materializes NavView.SettingsItem only after Loaded; re-apply labels then so "Settings" is localized.
+        NavView.Loaded += OnNavViewLoaded;
+
         _inactivityLockService.Start(DispatcherQueue);
         _ = InitializeStartupFlowAsync();
+    }
+
+    private void OnNavViewLoaded(object sender, RoutedEventArgs e)
+    {
+        NavView.Loaded -= OnNavViewLoaded;
+        ApplyLocalizedLabels();
     }
 
     public void NavigateToTag(string tag)
@@ -158,7 +167,7 @@ public sealed partial class MainWindow : Window
                 ActiveVaultBadgeText.Text = activeName;
                 if (shouldShowLockOrPicker)
                 {
-                    UpdateLockChrome(isLocked: true);
+                    UpdateLockChrome(isLocked: lockState.HasPinConfigured);
                     NavigateTo("lock", suppressTransition: true);
                 }
                 else
@@ -225,7 +234,12 @@ public sealed partial class MainWindow : Window
         else
         {
             _lastAppliedBreakpoint = null;
-            ApplyResponsiveChrome(RootGrid.ActualWidth > 0 ? RootGrid.ActualWidth : 1200);
+            var effectiveWidth = RootGrid.ActualWidth > 100
+                ? RootGrid.ActualWidth
+                : (_appWindow.Size.Width > 100 ? _appWindow.Size.Width : 1280);
+            ApplyResponsiveChrome(effectiveWidth);
+            NavView.IsPaneToggleButtonVisible = true;
+            SyncNavHeaderVisibility(NavView.IsPaneOpen);
         }
     }
 
@@ -331,10 +345,14 @@ public sealed partial class MainWindow : Window
                 return;
             }
 
+            var effectiveWidth = logicalW > 100
+                ? logicalW
+                : (_appWindow.Size.Width > 100 ? _appWindow.Size.Width : 1280);
             var wasNarrowMode = NavView.PaneDisplayMode != NavigationViewPaneDisplayMode.Left;
-            var bp = WindowBreakpointService.Resolve(logicalW);
+            var bp = WindowBreakpointService.Resolve(effectiveWidth);
             if (_lastAppliedBreakpoint == bp && NavView.PaneDisplayMode != NavigationViewPaneDisplayMode.LeftMinimal)
             {
+                SyncNavHeaderVisibility(NavView.IsPaneOpen);
                 return;
             }
             _lastAppliedBreakpoint = bp;
@@ -678,6 +696,11 @@ public sealed partial class MainWindow : Window
     {
         _currentTag = tag;
         SyncNavSelection(tag);
+
+        if (!string.Equals(tag, "lock", StringComparison.Ordinal) && !_appLockService.IsLocked)
+        {
+            UpdateLockChrome(isLocked: false);
+        }
 
         Microsoft.UI.Xaml.Media.Animation.NavigationTransitionInfo navTransition = suppressTransition
             ? new Microsoft.UI.Xaml.Media.Animation.SuppressNavigationTransitionInfo()

@@ -14,21 +14,21 @@ public sealed partial class CategoriesPage : Page, IPageShortcutTarget
     private readonly LocalizationService _loc;
     private readonly DialogService _dialogService;
 
-    private static readonly (string Key, string Label)[] IconOptions =
+    private static readonly (string Key, string FallbackVi, string FallbackEn)[] IconOptions =
     [
-        ("Food", "Ăn uống"),
-        ("Home", "Nhà ở"),
-        ("Car", "Di chuyển"),
-        ("HeartPulse", "Y tế"),
-        ("Education", "Giáo dục"),
-        ("People", "Gia đình"),
-        ("ShoppingBag", "Mua sắm"),
-        ("Games", "Giải trí"),
-        ("CalendarReply", "Định kỳ"),
-        ("Money", "Tiền lương"),
-        ("Trophy", "Thưởng"),
-        ("Work", "Công việc"),
-        ("Market", "Đầu tư")
+        ("Food", "Ăn uống", "Food & Dining"),
+        ("Home", "Nhà ở", "Housing"),
+        ("Car", "Di chuyển", "Transport"),
+        ("HeartPulse", "Y tế", "Health"),
+        ("Education", "Giáo dục", "Education"),
+        ("People", "Gia đình", "Family"),
+        ("ShoppingBag", "Mua sắm", "Shopping"),
+        ("Games", "Giải trí", "Entertainment"),
+        ("CalendarReply", "Định kỳ", "Recurring"),
+        ("Money", "Tiền lương", "Salary"),
+        ("Trophy", "Thưởng", "Bonus"),
+        ("Work", "Công việc", "Work"),
+        ("Market", "Đầu tư", "Investment")
     ];
 
     public CategoriesPage()
@@ -70,28 +70,47 @@ public sealed partial class CategoriesPage : Page, IPageShortcutTarget
         SearchBox.PlaceholderText = _loc.GetString("Categories.SearchPlaceholder", "Tìm danh mục...");
         RefreshText.Text = _loc.GetString("Common.Refresh", "Làm mới");
         AddCategoryText.Text = _loc.GetString("Categories.AddButton", "Thêm danh mục");
+
         ExpenseCountCard.Label = _loc.GetString("Categories.ExpenseCount", "DANH MỤC CHI");
+        EssentialCountCard.Label = _loc.GetString("Categories.EssentialCount", "DANH MỤC THIẾT YẾU");
         IncomeCountCard.Label = _loc.GetString("Categories.IncomeCount", "DANH MỤC THU");
 
-        KindFilterBar.SetOptions(
+        ExpenseSectionHeading.Text = _loc.GetString("Categories.ExpenseSection", "Danh mục Chi tiêu");
+        IncomeSectionHeading.Text = _loc.GetString("Categories.IncomeSection", "Danh mục Thu nhập");
+        ExpenseEmptyHint.Text = _loc.GetString("Categories.EmptyColumn", "Không có danh mục phù hợp.");
+        IncomeEmptyHint.Text = _loc.GetString("Categories.EmptyColumn", "Không có danh mục phù hợp.");
+
+        StatePresenter.EmptyTitle = _loc.GetString("Categories.EmptyTitle", "Chưa có danh mục nào");
+        StatePresenter.EmptyDescription = _loc.GetString("Categories.EmptyDesc", "Tạo danh mục Thu nhập và Chi tiêu để phân loại giao dịch và ngân sách.");
+        StatePresenter.EmptyActionText = _loc.GetString("Categories.AddButton", "Thêm danh mục");
+
+        ModeFilterBar.SetOptions(
         [
             new("ALL", _loc.GetString("Common.All", "Tất cả")),
-            new("EXPENSE", _loc.GetString("Common.Expense", "Chi tiêu")),
-            new("INCOME", _loc.GetString("Common.Income", "Thu nhập"))
-        ], ViewModel.FilterKind);
+            new("ESSENTIAL", _loc.GetString("Categories.FilterEssential", "Chỉ thiết yếu"))
+        ], ViewModel.FilterMode);
     }
 
-    private void OnKindFilterChanged(object? sender, string key) => ViewModel.FilterKind = key;
-    private void OnPageChanged(object? sender, int page) => ViewModel.SetPage(page);
-    private void OnPageSizeChanged(object? sender, int pageSize) => ViewModel.SetPageSize(pageSize);
+    private void OnModeFilterChanged(object? sender, string key) => ViewModel.FilterMode = key;
+    private void OnRetryClick(object sender, RoutedEventArgs e) => _ = ViewModel.LoadAsync();
 
-    private async void OnAddCategoryClick(object sender, RoutedEventArgs e) => await ShowCategoryDialogAsync(existing: null);
+    private async void OnAddCategoryClick(object sender, RoutedEventArgs e) => await ShowCategoryDialogAsync(null, CategoryKind.Expense);
+    private async void OnAddExpenseClick(object sender, RoutedEventArgs e) => await ShowCategoryDialogAsync(null, CategoryKind.Expense);
+    private async void OnAddIncomeClick(object sender, RoutedEventArgs e) => await ShowCategoryDialogAsync(null, CategoryKind.Income);
 
     private async void OnEditCategoryClick(object sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: CategoryListItem item })
         {
-            await ShowCategoryDialogAsync(item);
+            await ShowCategoryDialogAsync(item, item.Kind);
+        }
+    }
+
+    private async void OnToggleEssentialClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: CategoryListItem item })
+        {
+            await ViewModel.ToggleEssentialAsync(item);
         }
     }
 
@@ -110,8 +129,10 @@ public sealed partial class CategoriesPage : Page, IPageShortcutTarget
         }
     }
 
-    private async Task ShowCategoryDialogAsync(CategoryListItem? existing)
+    private async Task ShowCategoryDialogAsync(CategoryListItem? existing, CategoryKind defaultKind)
     {
+        var isEn = string.Equals(_loc.CurrentLanguage, "en", StringComparison.OrdinalIgnoreCase);
+
         var nameBox = new TextBox
         {
             Header = _loc.GetString("Categories.NameField", "Tên danh mục"),
@@ -125,7 +146,7 @@ public sealed partial class CategoriesPage : Page, IPageShortcutTarget
         };
         kindCombo.Items.Add(new ComboBoxItem { Content = _loc.GetString("Common.Expense", "Chi tiêu"), Tag = "EXPENSE" });
         kindCombo.Items.Add(new ComboBoxItem { Content = _loc.GetString("Common.Income", "Thu nhập"), Tag = "INCOME" });
-        kindCombo.SelectedIndex = existing?.Kind == CategoryKind.Income ? 1 : 0;
+        kindCombo.SelectedIndex = (existing?.Kind ?? defaultKind) == CategoryKind.Income ? 1 : 0;
 
         var iconCombo = new ComboBox
         {
@@ -134,7 +155,7 @@ public sealed partial class CategoriesPage : Page, IPageShortcutTarget
         };
         foreach (var opt in IconOptions)
         {
-            iconCombo.Items.Add(new ComboBoxItem { Content = opt.Label, Tag = opt.Key });
+            iconCombo.Items.Add(new ComboBoxItem { Content = isEn ? opt.FallbackEn : opt.FallbackVi, Tag = opt.Key });
         }
         var iconIdx = existing?.Entity.IconKey is not null
             ? Array.FindIndex(IconOptions, o => string.Equals(o.Key, existing.Entity.IconKey, StringComparison.OrdinalIgnoreCase))
@@ -144,7 +165,18 @@ public sealed partial class CategoriesPage : Page, IPageShortcutTarget
         var essentialToggle = new ToggleSwitch
         {
             Header = _loc.GetString("Categories.Essential", "Chi tiêu thiết yếu"),
-            IsOn = existing?.IsEssential ?? false
+            IsOn = existing?.IsEssential ?? false,
+            Visibility = (existing?.Kind ?? defaultKind) == CategoryKind.Expense ? Visibility.Visible : Visibility.Collapsed
+        };
+
+        kindCombo.SelectionChanged += (_, _) =>
+        {
+            var isExpense = (kindCombo.SelectedItem as ComboBoxItem)?.Tag as string != "INCOME";
+            essentialToggle.Visibility = isExpense ? Visibility.Visible : Visibility.Collapsed;
+            if (!isExpense)
+            {
+                essentialToggle.IsOn = false;
+            }
         };
 
         var panel = new StackPanel { Spacing = 10, MinWidth = 320 };
@@ -162,9 +194,12 @@ public sealed partial class CategoriesPage : Page, IPageShortcutTarget
             PrimaryButtonText = _loc.GetString("Common.Save", "Lưu"),
             CloseButtonText = _loc.GetString("Common.Cancel", "Hủy"),
             DefaultButton = ContentDialogButton.Primary,
+            IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(nameBox.Text),
             XamlRoot = XamlRoot
         };
         DialogService.ApplyObsidianDialogStyle(dlg);
+
+        nameBox.TextChanged += (_, _) => dlg.IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(nameBox.Text);
 
         if (await dlg.ShowAsync() == ContentDialogResult.Primary && !string.IsNullOrWhiteSpace(nameBox.Text))
         {
@@ -172,14 +207,15 @@ public sealed partial class CategoriesPage : Page, IPageShortcutTarget
                 ? CategoryKind.Income
                 : CategoryKind.Expense;
             var iconKey = (iconCombo.SelectedItem as ComboBoxItem)?.Tag as string;
+            var isEssential = kind == CategoryKind.Expense && essentialToggle.IsOn;
 
             if (existing is null)
             {
-                await ViewModel.CreateAsync(nameBox.Text.Trim(), kind, essentialToggle.IsOn, iconKey);
+                await ViewModel.CreateAsync(nameBox.Text.Trim(), kind, isEssential, iconKey);
             }
             else
             {
-                await ViewModel.UpdateAsync(existing.Id, nameBox.Text.Trim(), kind, essentialToggle.IsOn, iconKey);
+                await ViewModel.UpdateAsync(existing.Id, nameBox.Text.Trim(), kind, isEssential, iconKey);
             }
         }
     }

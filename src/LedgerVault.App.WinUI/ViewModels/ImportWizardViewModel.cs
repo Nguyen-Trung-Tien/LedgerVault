@@ -19,11 +19,14 @@ public sealed partial class ImportWizardViewModel : ObservableObject
 
     public ObservableCollection<ImportPreviewRow> PreviewRows { get; } = [];
     public ObservableCollection<AutoRule> AutoRules { get; } = [];
+    public ObservableCollection<ImportTemplateRecord> Templates { get; } = [];
     public ObservableCollection<AccountSummary> Accounts { get; } = [];
     public ObservableCollection<Category> Categories { get; } = [];
 
     [ObservableProperty] public partial string FilePath { get; set; } = string.Empty;
     [ObservableProperty] public partial string Delimiter { get; set; } = ",";
+    [ObservableProperty] public partial string EncodingName { get; set; } = "utf-8";
+    [ObservableProperty] public partial string DecimalSeparator { get; set; } = ".";
     [ObservableProperty] public partial int DateColumnIndex { get; set; }
     [ObservableProperty] public partial int DescriptionColumnIndex { get; set; } = 1;
     [ObservableProperty] public partial int AmountColumnIndex { get; set; } = 2;
@@ -80,6 +83,13 @@ public sealed partial class ImportWizardViewModel : ObservableObject
         {
             foreach (var r in rulesRes.Value) AutoRules.Add(r);
         }
+
+        var tplRes = await _importService.ListImportTemplatesAsync(ActiveVaultId);
+        Templates.Clear();
+        if (tplRes.IsSuccess && tplRes.Value is not null)
+        {
+            foreach (var t in tplRes.Value) Templates.Add(t);
+        }
     }
 
     [RelayCommand]
@@ -91,7 +101,8 @@ public sealed partial class ImportWizardViewModel : ObservableObject
         IsBusy = true;
         try
         {
-            var mapping = new CsvColumnMapping(Delimiter, DateColumnIndex, DescriptionColumnIndex, AmountColumnIndex, SkipHeaderRows);
+            var mapping = new CsvColumnMapping(
+                Delimiter, DateColumnIndex, DescriptionColumnIndex, AmountColumnIndex, SkipHeaderRows, EncodingName, DecimalSeparator);
             var res = await _importService.PreviewCsvAsync(ActiveVaultId, FilePath.Trim(), mapping);
             if (!res.IsSuccess || res.Value is null)
             {
@@ -172,6 +183,40 @@ public sealed partial class ImportWizardViewModel : ObservableObject
     public async Task DeleteRuleAsync(string ruleId)
     {
         await _importService.DeleteAutoRuleAsync(ActiveVaultId, ruleId);
+        await LoadMetadataAsync();
+    }
+
+    public async Task SaveTemplateAsync(string name, string dateFormat = "yyyy-MM-dd")
+    {
+        var mapping = new CsvColumnMapping(
+            Delimiter, DateColumnIndex, DescriptionColumnIndex, AmountColumnIndex, SkipHeaderRows, EncodingName, DecimalSeparator);
+        var res = await _importService.SaveImportTemplateAsync(
+            new SaveImportTemplateRequest(ActiveVaultId, null, name, dateFormat, mapping));
+        if (!res.IsSuccess)
+        {
+            ErrorCode = res.Error?.Code ?? "VALIDATION_REQUIRED";
+            ErrorMessage = res.Error is { } e ? _loc.GetErrorMessage(e) : "Failed to save template.";
+            HasError = true;
+            return;
+        }
+
+        await LoadMetadataAsync();
+    }
+
+    public void ApplyTemplate(ImportTemplateRecord template)
+    {
+        Delimiter = template.ColumnMapping.Delimiter;
+        EncodingName = template.ColumnMapping.EncodingName;
+        DecimalSeparator = template.ColumnMapping.DecimalSeparator;
+        DateColumnIndex = template.ColumnMapping.DateColumnIndex;
+        DescriptionColumnIndex = template.ColumnMapping.DescriptionColumnIndex;
+        AmountColumnIndex = template.ColumnMapping.AmountColumnIndex;
+        SkipHeaderRows = template.ColumnMapping.SkipHeaderRows;
+    }
+
+    public async Task DeleteTemplateAsync(string templateId)
+    {
+        await _importService.DeleteImportTemplateAsync(ActiveVaultId, templateId);
         await LoadMetadataAsync();
     }
 }

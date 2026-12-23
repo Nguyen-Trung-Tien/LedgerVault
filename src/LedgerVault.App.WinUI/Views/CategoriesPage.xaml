@@ -4,111 +4,250 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:layout="using:LedgerVault.App.WinUI.Controls.Layout"
     xmlns:shared="using:LedgerVault.App.WinUI.Controls.Shared"
-    xmlns:ui="using:LedgerVault.App.WinUI.Controls.UI"
     xmlns:vm="using:LedgerVault.App.WinUI.ViewModels"
     Background="{ThemeResource Brush.Canvas}">
 
-    <layout:AdaptivePageShell x:Name="PageShell">
+    <layout:AdaptivePageShell x:Name="PageShell" FillViewport="True">
         <layout:AdaptivePageShell.HeaderActions>
-            <layout:ResponsiveWrapPanel HorizontalSpacing="8" VerticalSpacing="8">
+            <layout:ResponsiveWrapPanel HorizontalSpacing="8" VerticalSpacing="6">
                 <TextBox x:Name="SearchBox"
                          Style="{StaticResource LedgerTextBoxStyle}"
-                         Width="190"
+                         Width="175"
                          Text="{x:Bind ViewModel.SearchQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                <shared:FilterChipBar x:Name="ModeFilterBar" SelectedKeyChanged="OnModeFilterChanged" />
                 <Button Style="{StaticResource LedgerButtonStyle}" Command="{x:Bind ViewModel.LoadCommand}">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <FontIcon Glyph="&#xE72C;" FontSize="13" />
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                        <FontIcon Glyph="&#xE72C;" FontSize="12" />
                         <TextBlock x:Name="RefreshText" />
                     </StackPanel>
                 </Button>
                 <Button Style="{StaticResource LedgerPrimaryButtonStyle}" Click="OnAddCategoryClick">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <FontIcon Glyph="&#xE710;" FontSize="13" />
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                        <FontIcon Glyph="&#xE710;" FontSize="12" />
                         <TextBlock x:Name="AddCategoryText" />
                     </StackPanel>
                 </Button>
             </layout:ResponsiveWrapPanel>
         </layout:AdaptivePageShell.HeaderActions>
 
-        <layout:AdaptivePageShell.Banners>
-            <StackPanel Spacing="0" />
-        </layout:AdaptivePageShell.Banners>
+        <Grid RowSpacing="10">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
 
-        <StackPanel Spacing="14">
-            <layout:ResponsiveFormGrid Columns="2" CollapseWidth="540" ColumnSpacing="12" RowSpacing="12">
+            <!-- Fixed 3-KPI strip -->
+            <layout:ResponsiveFormGrid Grid.Row="0" Columns="3" CollapseWidth="560" ColumnSpacing="10" RowSpacing="10">
                 <shared:MetricKpiCard x:Name="ExpenseCountCard"
                                       Value="{x:Bind ViewModel.ExpenseCountText, Mode=OneWay}"
                                       ValueTone="Expense"
                                       Glyph="&#xE74B;" />
+                <shared:MetricKpiCard x:Name="EssentialCountCard"
+                                      Value="{x:Bind ViewModel.EssentialCountText, Mode=OneWay}"
+                                      ValueTone="Signature"
+                                      Glyph="&#xE734;" />
                 <shared:MetricKpiCard x:Name="IncomeCountCard"
                                       Value="{x:Bind ViewModel.IncomeCountText, Mode=OneWay}"
                                       ValueTone="Income"
                                       Glyph="&#xE74A;" />
             </layout:ResponsiveFormGrid>
 
-            <shared:FilterChipBar x:Name="KindFilterBar" SelectedKeyChanged="OnKindFilterChanged" />
-
-            <shared:PageStatePresenter IsLoading="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
-                                       HasError="False"
+            <!-- Fixed 58:42 Parallel Columns (Expense | Income) with internal scroll only -->
+            <shared:PageStatePresenter x:Name="StatePresenter"
+                                       Grid.Row="1"
+                                       IsLoading="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
+                                       HasError="{x:Bind ViewModel.HasError, Mode=OneWay}"
+                                       ErrorCode="{x:Bind ViewModel.ErrorCode, Mode=OneWay}"
+                                       ErrorMessage="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
                                        IsEmpty="{x:Bind ViewModel.IsEmpty, Mode=OneWay}"
                                        EmptyGlyph="&#xE8EC;"
-                                       EmptyTitle="Chưa có danh mục nào"
-                                       EmptyDescription="Tạo danh mục Thu nhập và Chi tiêu để phân loại giao dịch và ngân sách."
-                                       EmptyActionText="Thêm danh mục"
-                                       EmptyActionClick="OnAddCategoryClick">
-                <ItemsRepeater ItemsSource="{x:Bind ViewModel.Categories}">
-                    <ItemsRepeater.Layout>
-                        <StackLayout Spacing="8" />
-                    </ItemsRepeater.Layout>
-                    <ItemsRepeater.ItemTemplate>
-                        <DataTemplate x:DataType="vm:CategoryListItem">
-                            <shared:ActionListItemCard WrapWidth="460">
-                                <shared:ActionListItemCard.MainContent>
-                                    <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                                        <Border Style="{StaticResource TactileIconBadgeStyle}">
-                                            <FontIcon Glyph="{x:Bind IconGlyph}"
-                                                      FontSize="13"
-                                                      Foreground="{ThemeResource Brush.Accent.Signature}"
-                                                      HorizontalAlignment="Center"
-                                                      VerticalAlignment="Center" />
-                                        </Border>
-                                        <StackPanel Spacing="2" VerticalAlignment="Center">
-                                            <TextBlock Text="{x:Bind Name}" FontSize="13.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                                <ui:StatusBadge Text="{x:Bind KindLabel}" Tone="Brass" />
-                                                <ui:StatusBadge Text="{x:Bind EssentialLabel}" Tone="Warning" />
-                                            </StackPanel>
-                                        </StackPanel>
+                                       EmptyActionClick="OnAddCategoryClick"
+                                       RetryClick="OnRetryClick">
+                <layout:AsymmetricSplitView PrimaryStar="58" SecondaryStar="42" CollapseWidth="860" CompactMode="StackVertically">
+                    <!-- Left Column: Expense Categories -->
+                    <layout:AsymmetricSplitView.PrimaryContent>
+                        <Border Style="{StaticResource ObsidianCardStyle}">
+                            <Grid RowSpacing="8">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <Grid Grid.Row="0" ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                        <FontIcon Glyph="&#xE74B;" FontSize="12" Foreground="{ThemeResource Brush.Status.Expense}" />
+                                        <TextBlock x:Name="ExpenseSectionHeading" Style="{StaticResource SectionTitleTextStyle}" />
                                     </StackPanel>
-                                </shared:ActionListItemCard.MainContent>
-                                <shared:ActionListItemCard.TrailingContent>
-                                    <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" HorizontalAlignment="Right">
-                                        <Button Style="{StaticResource LedgerButtonStyle}"
-                                                MinHeight="30" Height="30" MinWidth="32" Padding="0"
-                                                Tag="{x:Bind}" Click="OnEditCategoryClick"
-                                                ToolTipService.ToolTip="Sửa danh mục">
-                                            <FontIcon Glyph="&#xE70F;" FontSize="12" />
-                                        </Button>
-                                        <Button Style="{StaticResource LedgerDangerButtonStyle}"
-                                                MinHeight="30" Height="30" MinWidth="32" Padding="0"
-                                                Tag="{x:Bind}" Click="OnDeleteCategoryClick"
-                                                ToolTipService.ToolTip="Xóa danh mục">
-                                            <FontIcon Glyph="&#xE74D;" FontSize="12" />
-                                        </Button>
-                                    </StackPanel>
-                                </shared:ActionListItemCard.TrailingContent>
-                            </shared:ActionListItemCard>
-                        </DataTemplate>
-                    </ItemsRepeater.ItemTemplate>
-                </ItemsRepeater>
-            </shared:PageStatePresenter>
+                                    <Button Grid.Column="1"
+                                            Style="{StaticResource LedgerButtonStyle}"
+                                            MinHeight="26" Height="26" Padding="8,0"
+                                            Click="OnAddExpenseClick">
+                                        <FontIcon Glyph="&#xE710;" FontSize="11" />
+                                    </Button>
+                                </Grid>
 
-            <shared:PaginationBar UnitLabel="danh mục"
-                                  CurrentPage="{x:Bind ViewModel.CurrentPage, Mode=OneWay}"
-                                  PageSize="{x:Bind ViewModel.PageSize, Mode=OneWay}"
-                                  TotalItems="{x:Bind ViewModel.TotalFilteredCount, Mode=OneWay}"
-                                  PageChanged="OnPageChanged"
-                                  PageSizeChanged="OnPageSizeChanged" />
-        </StackPanel>
+                                <TextBlock x:Name="ExpenseEmptyHint"
+                                           Grid.Row="1"
+                                           FontSize="12"
+                                           Foreground="{ThemeResource Brush.Text.Secondary}"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"
+                                           Visibility="{x:Bind ViewModel.IsExpenseEmpty, Mode=OneWay}" />
+
+                                <ScrollViewer Grid.Row="1"
+                                              VerticalScrollBarVisibility="Auto"
+                                              HorizontalScrollBarVisibility="Disabled">
+                                    <ItemsRepeater ItemsSource="{x:Bind ViewModel.ExpenseCategories}">
+                                        <ItemsRepeater.Layout>
+                                            <StackLayout Spacing="4" />
+                                        </ItemsRepeater.Layout>
+                                        <ItemsRepeater.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:CategoryListItem">
+                                                <Border Background="{ThemeResource Brush.Surface.L1}"
+                                                        BorderBrush="{ThemeResource Brush.Border.Hairline}"
+                                                        BorderThickness="1"
+                                                        CornerRadius="{StaticResource Radius.SM}"
+                                                        Padding="10,6">
+                                                    <Grid ColumnSpacing="8">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="Auto" />
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <FontIcon Grid.Column="0"
+                                                                  Glyph="{x:Bind IconGlyph}"
+                                                                  FontSize="13"
+                                                                  Foreground="{ThemeResource Brush.Status.Expense}"
+                                                                  VerticalAlignment="Center" />
+                                                        <TextBlock Grid.Column="1"
+                                                                   Text="{x:Bind Name}"
+                                                                   FontSize="12.5"
+                                                                   FontWeight="SemiBold"
+                                                                   VerticalAlignment="Center"
+                                                                   TextTrimming="CharacterEllipsis" />
+                                                        <ToggleButton Grid.Column="2"
+                                                                      IsChecked="{x:Bind IsEssential}"
+                                                                      MinHeight="24" Height="24" Padding="8,0"
+                                                                      FontSize="10.5"
+                                                                      CornerRadius="{StaticResource Radius.XS}"
+                                                                      Tag="{x:Bind}"
+                                                                      Click="OnToggleEssentialClick"
+                                                                      Content="{x:Bind EssentialToggleLabel}" />
+                                                        <Button Grid.Column="3"
+                                                                Style="{StaticResource LedgerButtonStyle}"
+                                                                MinHeight="26" Height="26" MinWidth="28" Padding="0"
+                                                                Tag="{x:Bind}" Click="OnEditCategoryClick">
+                                                            <FontIcon Glyph="&#xE70F;" FontSize="11" />
+                                                        </Button>
+                                                        <Button Grid.Column="4"
+                                                                Style="{StaticResource LedgerDangerButtonStyle}"
+                                                                MinHeight="26" Height="26" MinWidth="28" Padding="0"
+                                                                Tag="{x:Bind}" Click="OnDeleteCategoryClick">
+                                                            <FontIcon Glyph="&#xE74D;" FontSize="11" />
+                                                        </Button>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsRepeater.ItemTemplate>
+                                    </ItemsRepeater>
+                                </ScrollViewer>
+                            </Grid>
+                        </Border>
+                    </layout:AsymmetricSplitView.PrimaryContent>
+
+                    <!-- Right Column: Income Categories -->
+                    <layout:AsymmetricSplitView.SecondaryContent>
+                        <Border Style="{StaticResource ObsidianCardStyle}">
+                            <Grid RowSpacing="8">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <Grid Grid.Row="0" ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                        <FontIcon Glyph="&#xE74A;" FontSize="12" Foreground="{ThemeResource Brush.Status.Income}" />
+                                        <TextBlock x:Name="IncomeSectionHeading" Style="{StaticResource SectionTitleTextStyle}" />
+                                    </StackPanel>
+                                    <Button Grid.Column="1"
+                                            Style="{StaticResource LedgerButtonStyle}"
+                                            MinHeight="26" Height="26" Padding="8,0"
+                                            Click="OnAddIncomeClick">
+                                        <FontIcon Glyph="&#xE710;" FontSize="11" />
+                                    </Button>
+                                </Grid>
+
+                                <TextBlock x:Name="IncomeEmptyHint"
+                                           Grid.Row="1"
+                                           FontSize="12"
+                                           Foreground="{ThemeResource Brush.Text.Secondary}"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"
+                                           Visibility="{x:Bind ViewModel.IsIncomeEmpty, Mode=OneWay}" />
+
+                                <ScrollViewer Grid.Row="1"
+                                              VerticalScrollBarVisibility="Auto"
+                                              HorizontalScrollBarVisibility="Disabled">
+                                    <ItemsRepeater ItemsSource="{x:Bind ViewModel.IncomeCategories}">
+                                        <ItemsRepeater.Layout>
+                                            <StackLayout Spacing="4" />
+                                        </ItemsRepeater.Layout>
+                                        <ItemsRepeater.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:CategoryListItem">
+                                                <Border Background="{ThemeResource Brush.Surface.L1}"
+                                                        BorderBrush="{ThemeResource Brush.Border.Hairline}"
+                                                        BorderThickness="1"
+                                                        CornerRadius="{StaticResource Radius.SM}"
+                                                        Padding="10,6">
+                                                    <Grid ColumnSpacing="8">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="Auto" />
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <FontIcon Grid.Column="0"
+                                                                  Glyph="{x:Bind IconGlyph}"
+                                                                  FontSize="13"
+                                                                  Foreground="{ThemeResource Brush.Status.Income}"
+                                                                  VerticalAlignment="Center" />
+                                                        <TextBlock Grid.Column="1"
+                                                                   Text="{x:Bind Name}"
+                                                                   FontSize="12.5"
+                                                                   FontWeight="SemiBold"
+                                                                   VerticalAlignment="Center"
+                                                                   TextTrimming="CharacterEllipsis" />
+                                                        <Button Grid.Column="2"
+                                                                Style="{StaticResource LedgerButtonStyle}"
+                                                                MinHeight="26" Height="26" MinWidth="28" Padding="0"
+                                                                Tag="{x:Bind}" Click="OnEditCategoryClick">
+                                                            <FontIcon Glyph="&#xE70F;" FontSize="11" />
+                                                        </Button>
+                                                        <Button Grid.Column="3"
+                                                                Style="{StaticResource LedgerDangerButtonStyle}"
+                                                                MinHeight="26" Height="26" MinWidth="28" Padding="0"
+                                                                Tag="{x:Bind}" Click="OnDeleteCategoryClick">
+                                                            <FontIcon Glyph="&#xE74D;" FontSize="11" />
+                                                        </Button>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsRepeater.ItemTemplate>
+                                    </ItemsRepeater>
+                                </ScrollViewer>
+                            </Grid>
+                        </Border>
+                    </layout:AsymmetricSplitView.SecondaryContent>
+                </layout:AsymmetricSplitView>
+            </shared:PageStatePresenter>
+        </Grid>
     </layout:AdaptivePageShell>
 </Page>

@@ -16,10 +16,10 @@ LedgerVault là ứng dụng tài chính cá nhân chạy hoàn toàn cục bộ
    - Sử dụng **Central Package Management (`Directory.Packages.props`)**.
    - Bật `NuGetAudit=true`, `NuGetAuditMode=all`, `NuGetAuditLevel=moderate` và cấu hình fail build trên `NU1902;NU1903;NU1904` trong `Directory.Build.props`.
    - Chạy `dotnet list package --vulnerable --include-transitive` trong cổng `verify`.
-4. **Packaging & Runtime Update Strategy (Đã chốt):** **`Self-Contained + MSIX App Installer`** (Windows App SDK packaged):
+4. **Packaging & Runtime Update Strategy (Đã chốt):** **`Unpackaged Self-Contained + Inno Setup (win-x64)`** kèm **GitHub Releases Auto-Updater (`AppUpdateService`)**:
    - Cô lập phiên bản `.NET 10 LTS` & Windows App SDK đóng gói kèm theo app, tránh xung đột với máy người dùng.
-   - Hỗ trợ cập nhật nền/tự động qua **MSIX App Installer / `winget`**, tự nhắc người dùng kiểm tra bản vá định kỳ khi có bản phát hành mới chứa patch CVE của `.NET 10`.
-   - Chạy hoàn toàn dưới quyền `STANDARD_USER`, dữ liệu tách biệt sạch sẽ tại `%LOCALAPPDATA%\LedgerVault\`.
+   - Hỗ trợ cài đặt `PrivilegesRequired=lowest` (không yêu cầu Admin) và cập nhật tự động kiểm tra SHA-256 (`SHA256SUMS.txt` / GitHub asset digest) qua GitHub Releases.
+   - Chạy hoàn toàn dưới quyền `STANDARD_USER`, dữ liệu tách biệt sạch sẽ tại `%LOCALAPPDATA%\LedgerVault\` (không bao giờ bị xóa khi nâng cấp hoặc gỡ cài đặt).
 
 ## Consequences
 - **Tích cực:** Cài đặt một chạm, không lỗi thiếu runtime, bảo mật chuỗi cung ứng tự động chặn CVE ngay lúc build, cập nhật sạch sẽ/gỡ cài đặt không để rác hệ thống.

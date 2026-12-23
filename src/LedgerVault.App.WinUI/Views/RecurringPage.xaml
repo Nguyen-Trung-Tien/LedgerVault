@@ -29,7 +29,8 @@
             <StackPanel Spacing="0" />
         </layout:AdaptivePageShell.Banners>
 
-        <shared:PageStatePresenter IsLoading="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
+        <shared:PageStatePresenter x:Name="StatePresenter"
+                                   IsLoading="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
                                    HasError="{x:Bind ViewModel.HasError, Mode=OneWay}"
                                    ErrorCode="{x:Bind ViewModel.ErrorCode, Mode=OneWay}"
                                    ErrorMessage="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
@@ -90,7 +91,21 @@
                 </layout:AsymmetricSplitView.PrimaryContent>
 
                 <layout:AsymmetricSplitView.SecondaryContent>
-                    <StackPanel Spacing="12">
+                    <StackPanel Spacing="10">
+                        <Border Style="{StaticResource ObsidianCardStyle}" Padding="10">
+                            <StackPanel Spacing="6">
+                                <TextBlock x:Name="CalendarHeading" Style="{StaticResource SectionTitleTextStyle}" />
+                                <CalendarView x:Name="DueCalendar"
+                                              HorizontalAlignment="Stretch"
+                                              SelectionMode="Single"
+                                              CalendarViewDayItemChanging="OnCalendarDayItemChanging"
+                                              SelectedDatesChanged="OnCalendarSelectedDatesChanged" />
+                                <TextBlock x:Name="SelectedDaySummaryText"
+                                           FontSize="11.5"
+                                           TextWrapping="Wrap"
+                                           Foreground="{ThemeResource Brush.Text.Secondary}" />
+                            </StackPanel>
+                        </Border>
                         <shared:MetricKpiCard x:Name="MonthlyCard" Value="{x:Bind ViewModel.MonthlyTotalText, Mode=OneWay}" Glyph="&#xE823;" ValueTone="Warning" />
                         <shared:MetricKpiCard x:Name="YearlyCard" Value="{x:Bind ViewModel.YearlyTotalText, Mode=OneWay}" Glyph="&#xE787;" ValueTone="Expense" />
                         <shared:MetricKpiCard x:Name="DueCountCard" Value="{x:Bind ViewModel.OverdueCountText, Mode=OneWay}" Glyph="&#xE7BA;" />

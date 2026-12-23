@@ -4,7 +4,7 @@
 ;         never touches %LocalAppData%\LedgerVault\vaults\ on uninstall or upgrade.
 
 #ifndef MyAppVersion
-  #define MyAppVersion "1.0.0"
+  #define MyAppVersion "1.1.0"
 #endif
 
 #ifndef PublishDir
@@ -78,7 +78,7 @@ ClickFinish=Click Finish to close Setup.
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#PublishDir}\*"; DestDir: "{app}"; Excludes: "*.pdb,*.xml,Assets\LockScreenLogo.png,Assets\Square*.png,Assets\StoreLogo.png,Assets\logo-mark-40.png,Assets\logo-mark-128.png,Assets\logo-mark-256.png"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\Assets\LedgerVault.ico"; Comment: "{#MyAppDescription}"

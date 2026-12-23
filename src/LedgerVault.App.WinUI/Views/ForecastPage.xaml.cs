@@ -73,40 +73,68 @@ public sealed partial class ForecastPage : Page
 
     private async void OnAddWhatIfClick(object sender, RoutedEventArgs e)
     {
-        var nameBox = new TextBox { Header = "Event Name", PlaceholderText = "Buy Laptop / Year-end Bonus" };
-        var kindCombo = new ComboBox { Header = "Kind", HorizontalAlignment = HorizontalAlignment.Stretch };
-        kindCombo.Items.Add(ScenarioItemKind.Expense);
-        kindCombo.Items.Add(ScenarioItemKind.Income);
-        kindCombo.Items.Add(ScenarioItemKind.Installment);
+        var isEn = string.Equals(_loc.CurrentLanguage, "en", StringComparison.OrdinalIgnoreCase);
+
+        var nameBox = new TextBox
+        {
+            Header = isEn ? "Scenario Event Name" : "Tên sự kiện giả định",
+            PlaceholderText = isEn ? "Buy Laptop / Year-end Bonus" : "Ví dụ: Mua laptop / Thưởng Tết"
+        };
+        var kindCombo = new ComboBox
+        {
+            Header = isEn ? "Event Type" : "Loại sự kiện",
+            HorizontalAlignment = HorizontalAlignment.Stretch
+        };
+        kindCombo.Items.Add(new ComboBoxItem { Content = isEn ? "Expense" : "Chi tiêu", Tag = ScenarioItemKind.Expense });
+        kindCombo.Items.Add(new ComboBoxItem { Content = isEn ? "Income" : "Thu nhập", Tag = ScenarioItemKind.Income });
+        kindCombo.Items.Add(new ComboBoxItem { Content = isEn ? "Installment" : "Trả góp", Tag = ScenarioItemKind.Installment });
         kindCombo.SelectedIndex = 0;
 
-        var amtBox = new NumberBox { Header = "Monthly Amount", Minimum = 1, Value = 5_000_000 };
-        var durBox = new NumberBox { Header = "Duration (months)", Minimum = 1, Maximum = 12, Value = 1 };
+        var amtInput = new Controls.UI.CurrencyInput
+        {
+            Header = isEn ? "Monthly Amount" : "Số tiền mỗi tháng",
+            CurrencyCode = "VND"
+        };
+        amtInput.SetMinorValue(5_000_000);
 
-        var panel = new StackPanel { Spacing = 10, MinWidth = 340 };
+        var durBox = new NumberBox
+        {
+            Header = isEn ? "Duration (months)" : "Số tháng áp dụng",
+            Minimum = 1,
+            Maximum = 12,
+            Value = 1
+        };
+
+        var panel = new StackPanel { Spacing = 8, MinWidth = 340 };
         panel.Children.Add(nameBox);
         panel.Children.Add(kindCombo);
-        panel.Children.Add(amtBox);
+        panel.Children.Add(amtInput);
         panel.Children.Add(durBox);
 
         var dlg = new ContentDialog
         {
-            Title = _loc.GetString("Forecast.AddWhatIf", "Add What-If Event"),
+            Title = _loc.GetString("Forecast.AddWhatIf", isEn ? "Add What-If Event" : "Thêm kịch bản giả định"),
             Content = panel,
-            PrimaryButtonText = _loc.GetString("Common.Save", "Add"),
-            CloseButtonText = _loc.GetString("Common.Cancel", "Cancel"),
+            PrimaryButtonText = _loc.GetString("Common.Add", isEn ? "Add" : "Thêm"),
+            CloseButtonText = _loc.GetString("Common.Cancel", isEn ? "Cancel" : "Hủy"),
             DefaultButton = ContentDialogButton.Primary,
+            IsPrimaryButtonEnabled = false,
             XamlRoot = XamlRoot
         };
         DialogService.ApplyObsidianDialogStyle(dlg);
 
-        if (await dlg.ShowAsync() == ContentDialogResult.Primary && !string.IsNullOrWhiteSpace(nameBox.Text))
+        nameBox.TextChanged += (_, _) => dlg.IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(nameBox.Text);
+
+        if (await dlg.ShowAsync() == ContentDialogResult.Primary
+            && !string.IsNullOrWhiteSpace(nameBox.Text)
+            && amtInput.TryParseMinor(out var amountMinor) && amountMinor > 0)
         {
             var startMonth = DateTime.UtcNow.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+            var kind = (kindCombo.SelectedItem as ComboBoxItem)?.Tag is ScenarioItemKind k ? k : ScenarioItemKind.Expense;
             await ViewModel.AddWhatIfItemAsync(
                 nameBox.Text.Trim(),
-                (ScenarioItemKind)kindCombo.SelectedItem,
-                (long)Math.Round(amtBox.Value),
+                kind,
+                amountMinor,
                 startMonth,
                 (int)Math.Round(durBox.Value));
         }
