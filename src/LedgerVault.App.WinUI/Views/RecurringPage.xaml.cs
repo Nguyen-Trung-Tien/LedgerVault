@@ -45,6 +45,7 @@ public sealed partial class RecurringPage : Page, IPageShortcutTarget
         RefreshText.Text = _loc.GetString("Common.Refresh", "Làm mới");
         AddRuleText.Text = _loc.GetString("Recurring.AddRule", "Thêm lịch định kỳ");
         RulesHeading.Text = _loc.GetString("Recurring.RulesHeading", "Danh sách lịch định kỳ");
+        RulesPaginationBar.UnitLabel = _loc.GetString("Recurring.PaginationUnit", "lịch");
         MonthlyCard.Label = _loc.GetString("Recurring.MonthlyTotal", "ƯỚC TÍNH / THÁNG");
         YearlyCard.Label = _loc.GetString("Recurring.YearlyTotal", "ƯỚC TÍNH / NĂM");
         DueCountCard.Label = _loc.GetString("Recurring.DueSoonCount", "QUÁ HẠN / SẮP ĐẾN HẠN");

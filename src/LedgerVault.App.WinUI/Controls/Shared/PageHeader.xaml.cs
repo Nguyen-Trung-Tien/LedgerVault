@@ -17,6 +17,9 @@ public sealed partial class PageHeader : UserControl
     public static readonly DependencyProperty ActionsProperty = DependencyProperty.Register(
         nameof(Actions), typeof(object), typeof(PageHeader), new PropertyMetadata(null, OnActionsChanged));
 
+    public static readonly DependencyProperty ShowTitleBlockProperty = DependencyProperty.Register(
+        nameof(ShowTitleBlock), typeof(bool), typeof(PageHeader), new PropertyMetadata(true, OnShowTitleBlockChanged));
+
     public PageHeader()
     {
         InitializeComponent();
@@ -38,6 +41,12 @@ public sealed partial class PageHeader : UserControl
     {
         get => GetValue(ActionsProperty);
         set => SetValue(ActionsProperty, value);
+    }
+
+    public bool ShowTitleBlock
+    {
+        get => (bool)GetValue(ShowTitleBlockProperty);
+        set => SetValue(ShowTitleBlockProperty, value);
     }
 
     private void OnHeaderSizeChanged(object sender, SizeChangedEventArgs e)
@@ -88,6 +97,27 @@ public sealed partial class PageHeader : UserControl
         if (d is PageHeader header)
         {
             header.ActionsPresenter.Content = e.NewValue;
+        }
+    }
+
+    private static void OnShowTitleBlockChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is PageHeader header)
+        {
+            var show = (bool)e.NewValue;
+            header.TitlePanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+            header.HeaderRoot.ColumnDefinitions[0].Width = show ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+            if (!show)
+            {
+                Grid.SetRow(header.ActionsPresenter, 0);
+                Grid.SetColumn(header.ActionsPresenter, 1);
+                Grid.SetColumnSpan(header.ActionsPresenter, 1);
+                header.ActionsPresenter.HorizontalAlignment = HorizontalAlignment.Left;
+            }
+            else
+            {
+                header.ActionsPresenter.HorizontalAlignment = header._isStacked ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+            }
         }
     }
 }

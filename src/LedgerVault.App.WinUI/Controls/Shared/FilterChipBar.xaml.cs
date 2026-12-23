@@ -35,18 +35,29 @@ public sealed partial class FilterChipBar : UserControl
             ? selectedKey
             : options.FirstOrDefault()?.Key ?? string.Empty;
 
+        var chipStyle = Microsoft.UI.Xaml.Application.Current.Resources.TryGetValue("LedgerFilterChipButtonStyle", out var res)
+            ? res as Style
+            : null;
+
         foreach (var opt in options)
         {
             var btn = new Button
             {
                 Content = opt.Label,
-                Tag = opt.Key,
-                MinHeight = 28,
-                Padding = new Thickness(12, 4, 12, 4),
-                FontSize = 12,
-                CornerRadius = new CornerRadius(14),
-                BorderThickness = new Thickness(1)
+                Tag = opt.Key
             };
+            if (chipStyle is not null)
+            {
+                btn.Style = chipStyle;
+            }
+            else
+            {
+                btn.MinHeight = 28;
+                btn.Padding = new Thickness(12, 4, 12, 4);
+                btn.FontSize = 12;
+                btn.CornerRadius = new CornerRadius(4);
+                btn.BorderThickness = new Thickness(1);
+            }
             btn.Click += OnChipClick;
             _buttons.Add(btn);
             ChipHost.Children.Add(btn);
@@ -82,7 +93,7 @@ public sealed partial class FilterChipBar : UserControl
         var theme = ActualTheme;
         var activeBg = ThemeService.ResolveBrush("Brush.Badge.BrassBg", theme);
         var activeFg = ThemeService.ResolveBrush("Brush.Accent.Signature", theme);
-        var activeBorder = ThemeService.ResolveBrush("Brush.Accent.Signature", theme);
+        var activeBorder = new SolidColorBrush(Microsoft.UI.Colors.Transparent);
         var idleBg = ThemeService.ResolveBrush("Brush.Surface.L1", theme);
         var idleFg = ThemeService.ResolveBrush("Brush.Text.Secondary", theme);
         var idleBorder = ThemeService.ResolveBrush("Brush.Border.Hairline", theme);
@@ -94,7 +105,7 @@ public sealed partial class FilterChipBar : UserControl
             {
                 if (activeBg is Brush ab) btn.Background = ab;
                 if (activeFg is Brush af) btn.Foreground = af;
-                if (activeBorder is Brush abr) btn.BorderBrush = abr;
+                btn.BorderBrush = activeBorder;
                 btn.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
             }
             else

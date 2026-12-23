@@ -524,4 +524,61 @@
   <data name="Accounts.SaveAndAddAnother" xml:space="preserve"><value>Lưu &amp; thêm ví tiếp</value></data>
   <data name="Accounts.CreateStarterBundle" xml:space="preserve"><value>Tạo nhanh bộ ví mẫu</value></data>
   <data name="Dashboard.QuickWallet" xml:space="preserve"><value>Ví mới</value></data>
+  <data name="Transactions.ColMain" xml:space="preserve">
+    <value>GIAO DỊCH · NGÀY · TÀI KHOẢN</value>
+  </data>
+  <data name="Transactions.ColRight" xml:space="preserve">
+    <value>SỐ TIỀN · THAO TÁC</value>
+  </data>
+  <data name="Transactions.PaginationUnit" xml:space="preserve">
+    <value>giao dịch</value>
+  </data>
+  <data name="Forecast.ColMonth" xml:space="preserve">
+    <value>THÁNG</value>
+  </data>
+  <data name="Forecast.ColIncome" xml:space="preserve">
+    <value>THU</value>
+  </data>
+  <data name="Forecast.ColExpense" xml:space="preserve">
+    <value>CHI</value>
+  </data>
+  <data name="Forecast.ColEnding" xml:space="preserve">
+    <value>SỐ DƯ CUỐI</value>
+  </data>
+  <data name="Import.ColDate" xml:space="preserve">
+    <value>NGÀY</value>
+  </data>
+  <data name="Import.ColDescription" xml:space="preserve">
+    <value>DIỄN GIẢI · DANH MỤC</value>
+  </data>
+  <data name="Import.ColAmount" xml:space="preserve">
+    <value>SỐ TIỀN</value>
+  </data>
+  <data name="Import.ColStatus" xml:space="preserve">
+    <value>TRẠNG THÁI</value>
+  </data>
+  <data name="Import.PaginationUnit" xml:space="preserve">
+    <value>dòng</value>
+  </data>
+  <data name="Receipts.PaginationUnit" xml:space="preserve">
+    <value>hóa đơn</value>
+  </data>
+  <data name="Recurring.PaginationUnit" xml:space="preserve">
+    <value>lịch</value>
+  </data>
+  <data name="Settings.BackupsPaginationUnit" xml:space="preserve">
+    <value>bản sao lưu</value>
+  </data>
+  <data name="Settings.AuditsPaginationUnit" xml:space="preserve">
+    <value>sự kiện</value>
+  </data>
+  <data name="Settings.AuditColEvent" xml:space="preserve">
+    <value>MÃ SỰ KIỆN</value>
+  </data>
+  <data name="Settings.AuditColTime" xml:space="preserve">
+    <value>THỜI GIAN</value>
+  </data>
+  <data name="Common.ErrorTitle" xml:space="preserve">
+    <value>Đã xảy ra lỗi</value>
+  </data>
 </root>

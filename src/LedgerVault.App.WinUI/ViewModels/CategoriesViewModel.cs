@@ -252,7 +252,7 @@ public sealed partial class CategoriesViewModel : ObservableObject, IDisposable
         ErrorCode = err.Code;
         ErrorMessage = _loc.GetErrorMessage(err);
         HasError = true;
-        _toast.ShowError(ErrorCode, ErrorMessage);
+        _toast.ShowError(_loc.GetString("Common.ErrorTitle", "Đã xảy ra lỗi"), ErrorMessage);
     }
 
     public static string MapIconGlyph(string? key, CategoryKind kind) => key switch

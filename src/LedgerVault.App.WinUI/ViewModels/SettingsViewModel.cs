@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using LedgerVault.App.WinUI.Controls.Shared;
 using LedgerVault.App.WinUI.Services;
 using LedgerVault.Application.Interfaces;
 using LedgerVault.Domain.Entities;
@@ -21,9 +22,20 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly ThemeService _themeService;
     private readonly PrivacyMaskService _privacyMask;
 
+    private readonly List<BackupFileInfo> _allBackups = [];
+    private readonly List<AuditLog> _allAudits = [];
+
     public ObservableCollection<VaultSummary> Vaults { get; } = [];
     public ObservableCollection<AuditLog> RecentAudits { get; } = [];
     public ObservableCollection<BackupFileInfo> Backups { get; } = [];
+
+    [ObservableProperty] public partial int BackupsCurrentPage { get; set; } = 1;
+    [ObservableProperty] public partial int BackupsPageSize { get; set; } = 10;
+    [ObservableProperty] public partial int TotalBackupsCount { get; set; }
+
+    [ObservableProperty] public partial int AuditsCurrentPage { get; set; } = 1;
+    [ObservableProperty] public partial int AuditsPageSize { get; set; } = 10;
+    [ObservableProperty] public partial int TotalAuditsCount { get; set; }
 
     [ObservableProperty] public partial string SelectedLanguage { get; set; } = "vi";
     [ObservableProperty] public partial string SelectedThemeMode { get; set; } = "System";
@@ -94,29 +106,75 @@ public sealed partial class SettingsViewModel : ObservableObject
             var lockState = await _appLockService.GetStateAsync(ActiveVaultId);
             HasPinConfigured = lockState.HasPinConfigured;
 
-            var auditsRes = await _auditLogService.GetRecentAsync(ActiveVaultId, 30);
-            RecentAudits.Clear();
+            var auditsRes = await _auditLogService.GetRecentAsync(ActiveVaultId, 100);
+            _allAudits.Clear();
             if (auditsRes.IsSuccess && auditsRes.Value is not null)
             {
-                foreach (var a in auditsRes.Value)
-                {
-                    RecentAudits.Add(a);
-                }
+                _allAudits.AddRange(auditsRes.Value);
             }
+            TotalAuditsCount = _allAudits.Count;
+            RefreshAuditsPage();
 
             var backupsRes = await _backupRestoreService.ListBackupsAsync(ActiveVaultId);
-            Backups.Clear();
+            _allBackups.Clear();
             if (backupsRes.IsSuccess && backupsRes.Value is not null)
             {
-                foreach (var b in backupsRes.Value)
-                {
-                    Backups.Add(b);
-                }
+                _allBackups.AddRange(backupsRes.Value);
             }
+            TotalBackupsCount = _allBackups.Count;
+            RefreshBackupsPage();
         }
         finally
         {
             IsBusy = false;
+        }
+    }
+
+    public void SetBackupsPage(int page)
+    {
+        BackupsCurrentPage = Math.Max(1, page);
+        RefreshBackupsPage();
+    }
+
+    public void SetBackupsPageSize(int pageSize)
+    {
+        BackupsPageSize = Math.Max(1, pageSize);
+        BackupsCurrentPage = 1;
+        RefreshBackupsPage();
+    }
+
+    public void SetAuditsPage(int page)
+    {
+        AuditsCurrentPage = Math.Max(1, page);
+        RefreshAuditsPage();
+    }
+
+    public void SetAuditsPageSize(int pageSize)
+    {
+        AuditsPageSize = Math.Max(1, pageSize);
+        AuditsCurrentPage = 1;
+        RefreshAuditsPage();
+    }
+
+    private void RefreshBackupsPage()
+    {
+        var pageItems = PaginationBar.Slice(_allBackups, BackupsCurrentPage, BackupsPageSize, out var clampedPage, out _);
+        BackupsCurrentPage = clampedPage;
+        Backups.Clear();
+        foreach (var item in pageItems)
+        {
+            Backups.Add(item);
+        }
+    }
+
+    private void RefreshAuditsPage()
+    {
+        var pageItems = PaginationBar.Slice(_allAudits, AuditsCurrentPage, AuditsPageSize, out var clampedPage, out _);
+        AuditsCurrentPage = clampedPage;
+        RecentAudits.Clear();
+        foreach (var item in pageItems)
+        {
+            RecentAudits.Add(item);
         }
     }
 

@@ -30,7 +30,7 @@
                                    EmptyTitle="No asset accounts yet"
                                    EmptyDescription="Create cash, bank, savings, gold, or investment accounts in Accounts &amp; Wallets to track portfolio allocation and P&amp;L."
                                    RetryClick="OnRetryClick">
-            <StackPanel Spacing="16">
+            <StackPanel Spacing="12">
                 <!-- Full-width Allocation Bar -->
                 <Border Style="{StaticResource ObsidianCardStyle}">
                     <StackPanel Spacing="10">

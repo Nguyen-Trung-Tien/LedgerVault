@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using LedgerVault.App.WinUI.Controls.Shared;
 using LedgerVault.App.WinUI.Services;
 using LedgerVault.Application.Interfaces;
 using LedgerVault.Domain.Entities;
@@ -16,12 +17,17 @@ public sealed partial class ImportWizardViewModel : ObservableObject
     private readonly IBackgroundTaskRunner _taskRunner;
     private readonly LocalizationService _loc;
     private ImportPreviewResult? _lastPreview;
+    private readonly List<ImportPreviewRow> _allPreviewRows = [];
 
     public ObservableCollection<ImportPreviewRow> PreviewRows { get; } = [];
     public ObservableCollection<AutoRule> AutoRules { get; } = [];
     public ObservableCollection<ImportTemplateRecord> Templates { get; } = [];
     public ObservableCollection<AccountSummary> Accounts { get; } = [];
     public ObservableCollection<Category> Categories { get; } = [];
+
+    [ObservableProperty] public partial int PreviewCurrentPage { get; set; } = 1;
+    [ObservableProperty] public partial int PreviewPageSize { get; set; } = 20;
+    [ObservableProperty] public partial int TotalPreviewCount { get; set; }
 
     [ObservableProperty] public partial string FilePath { get; set; } = string.Empty;
     [ObservableProperty] public partial string Delimiter { get; set; } = ",";
@@ -114,13 +120,13 @@ public sealed partial class ImportWizardViewModel : ObservableObject
             }
 
             _lastPreview = res.Value;
-            PreviewRows.Clear();
-            foreach (var row in res.Value.Rows)
-            {
-                PreviewRows.Add(row);
-            }
+            _allPreviewRows.Clear();
+            _allPreviewRows.AddRange(res.Value.Rows);
+            TotalPreviewCount = _allPreviewRows.Count;
+            PreviewCurrentPage = 1;
+            RefreshPreviewPage();
 
-            HasPreview = PreviewRows.Count > 0;
+            HasPreview = _allPreviewRows.Count > 0;
             SummaryText = $"{res.Value.TotalRows} rows · {res.Value.ValidRows} ready · {res.Value.DuplicateRows} duplicates · {res.Value.ErrorRows} errors";
         }
         finally
@@ -154,12 +160,39 @@ public sealed partial class ImportWizardViewModel : ObservableObject
             StatusMessage = $"Imported {res.Value.ImportedRows} entries ({res.Value.SkippedDuplicates} duplicates skipped, {res.Value.ErrorRows} errors).";
             HasStatusMessage = true;
             _lastPreview = null;
+            _allPreviewRows.Clear();
+            TotalPreviewCount = 0;
+            PreviewCurrentPage = 1;
             PreviewRows.Clear();
             HasPreview = false;
         }
         finally
         {
             IsBusy = false;
+        }
+    }
+
+    public void SetPreviewPage(int page)
+    {
+        PreviewCurrentPage = Math.Max(1, page);
+        RefreshPreviewPage();
+    }
+
+    public void SetPreviewPageSize(int pageSize)
+    {
+        PreviewPageSize = Math.Max(1, pageSize);
+        PreviewCurrentPage = 1;
+        RefreshPreviewPage();
+    }
+
+    private void RefreshPreviewPage()
+    {
+        var pageItems = PaginationBar.Slice(_allPreviewRows, PreviewCurrentPage, PreviewPageSize, out var clampedPage, out _);
+        PreviewCurrentPage = clampedPage;
+        PreviewRows.Clear();
+        foreach (var row in pageItems)
+        {
+            PreviewRows.Add(row);
         }
     }
 

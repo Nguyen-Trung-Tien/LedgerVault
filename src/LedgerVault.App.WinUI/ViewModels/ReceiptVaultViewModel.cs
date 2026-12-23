@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using LedgerVault.App.WinUI.Controls.Shared;
 using LedgerVault.App.WinUI.Services;
 using LedgerVault.Application.Interfaces;
 using LedgerVault.Domain.Entities;
@@ -14,8 +15,14 @@ public sealed partial class ReceiptVaultViewModel : ObservableObject
     private readonly IVaultService _vaultService;
     private readonly LocalizationService _loc;
 
+    private readonly List<Receipt> _allReceipts = [];
+
     public ObservableCollection<Receipt> Receipts { get; } = [];
     public ObservableCollection<JournalEntrySummary> RecentEntries { get; } = [];
+
+    [ObservableProperty] public partial int CurrentPage { get; set; } = 1;
+    [ObservableProperty] public partial int PageSize { get; set; } = 12;
+    [ObservableProperty] public partial int TotalReceiptsCount { get; set; }
 
     [ObservableProperty] public partial Receipt? SelectedReceipt { get; set; }
     [ObservableProperty] public partial bool HasSelectedReceipt { get; set; }
@@ -65,9 +72,11 @@ public sealed partial class ReceiptVaultViewModel : ObservableObject
                 return;
             }
 
-            Receipts.Clear();
-            foreach (var r in res.Value) Receipts.Add(r);
-            IsEmpty = Receipts.Count == 0;
+            _allReceipts.Clear();
+            _allReceipts.AddRange(res.Value);
+            TotalReceiptsCount = _allReceipts.Count;
+            RefreshReceiptsPage();
+            IsEmpty = _allReceipts.Count == 0;
             UpdateCacheText();
         }
         finally
@@ -116,6 +125,30 @@ public sealed partial class ReceiptVaultViewModel : ObservableObject
         SelectedReceipt = null;
         HasSelectedReceipt = false;
         await LoadAsync();
+    }
+
+    public void SetPage(int page)
+    {
+        CurrentPage = Math.Max(1, page);
+        RefreshReceiptsPage();
+    }
+
+    public void SetPageSize(int pageSize)
+    {
+        PageSize = Math.Max(1, pageSize);
+        CurrentPage = 1;
+        RefreshReceiptsPage();
+    }
+
+    private void RefreshReceiptsPage()
+    {
+        var pageItems = PaginationBar.Slice(_allReceipts, CurrentPage, PageSize, out var clampedPage, out _);
+        CurrentPage = clampedPage;
+        Receipts.Clear();
+        foreach (var r in pageItems)
+        {
+            Receipts.Add(r);
+        }
     }
 
     public void UpdateCacheText()

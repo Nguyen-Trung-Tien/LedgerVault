@@ -460,7 +460,7 @@ public sealed partial class TransactionsViewModel : ObservableObject, IDisposabl
         ErrorCode = error.Code;
         ErrorMessage = _loc.GetErrorMessage(error);
         HasError = true;
-        _toast.ShowError(ErrorCode, ErrorMessage);
+        _toast.ShowError(_loc.GetString("Common.ErrorTitle", "Đã xảy ra lỗi"), ErrorMessage);
         ErrorOccurred?.Invoke(this, error);
     }
 

@@ -61,7 +61,7 @@ public sealed partial class AccountsPage : Page
         }
         else if (e.PropertyName == nameof(AccountsViewModel.HasError) && ViewModel.HasError && !string.IsNullOrWhiteSpace(ViewModel.ErrorMessage))
         {
-            _toast.ShowError(ViewModel.ErrorCode, ViewModel.ErrorMessage);
+            _toast.ShowError(_loc.GetString("Common.ErrorTitle", "Đã xảy ra lỗi"), ViewModel.ErrorMessage);
         }
     }
 

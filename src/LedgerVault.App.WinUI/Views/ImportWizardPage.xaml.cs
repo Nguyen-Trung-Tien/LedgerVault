@@ -69,6 +69,11 @@ public sealed partial class ImportWizardPage : Page
         TargetAccountCombo.Header = _loc.GetString("Import.TargetAccount", "Target Bank/Wallet Account");
         OffsetAccountCombo.Header = _loc.GetString("Import.OffsetAccount", "Offset Expense/Income Account");
         Step3Heading.Text = _loc.GetString("Import.Step3Heading", "2. Preview & Deduplication");
+        ColHeaderDate.Text = _loc.GetString("Import.ColDate", "DATE");
+        ColHeaderDesc.Text = _loc.GetString("Import.ColDescription", "DESCRIPTION · CATEGORY");
+        ColHeaderAmount.Text = _loc.GetString("Import.ColAmount", "AMOUNT");
+        ColHeaderStatus.Text = _loc.GetString("Import.ColStatus", "STATUS");
+        PreviewPaginationBar.UnitLabel = _loc.GetString("Import.PaginationUnit", "rows");
         RulesHeading.Text = _loc.GetString("Import.RulesHeading", "Auto-Categorization Rules");
         BrowseCsvText.Text = _loc.GetString("Import.BrowseFile", "Chọn file");
         RulesSubtitle.Text = _loc.GetString("Import.RulesSubtitle", "Matched in priority order during preview. Regex rules enforce a strict 100ms timeout.");
@@ -222,4 +227,8 @@ public sealed partial class ImportWizardPage : Page
             await ViewModel.DeleteRuleAsync(id);
         }
     }
+
+    private void OnPreviewPageChanged(object? sender, int page) => ViewModel.SetPreviewPage(page);
+
+    private void OnPreviewPageSizeChanged(object? sender, int pageSize) => ViewModel.SetPreviewPageSize(pageSize);
 }

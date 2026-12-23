@@ -61,31 +61,41 @@
             <layout:AsymmetricSplitView PrimaryStar="62" SecondaryStar="38" CollapseWidth="920" CompactMode="StackVertically">
                 <layout:AsymmetricSplitView.PrimaryContent>
                     <Border Style="{StaticResource ObsidianCardStyle}">
-                        <ItemsRepeater ItemsSource="{x:Bind ViewModel.Receipts}">
-                            <ItemsRepeater.Layout>
-                                <UniformGridLayout MinItemWidth="210" MinItemHeight="92" MinColumnSpacing="12" MinRowSpacing="12" ItemsStretch="Fill" />
-                            </ItemsRepeater.Layout>
-                            <ItemsRepeater.ItemTemplate>
-                                <DataTemplate x:DataType="ent:Receipt">
-                                    <Button HorizontalAlignment="Stretch"
-                                            VerticalAlignment="Stretch"
-                                            HorizontalContentAlignment="Stretch"
-                                            Style="{StaticResource LedgerButtonStyle}"
-                                            Padding="12"
-                                            Tag="{x:Bind}"
-                                            Click="OnSelectReceiptClick">
-                                        <StackPanel Spacing="4">
-                                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                                <FontIcon Glyph="&#xE7C3;" FontSize="13" Foreground="{ThemeResource Brush.Accent.Signature}" />
-                                                <TextBlock Text="{x:Bind OriginalMime}" FontSize="11.5" FontWeight="SemiBold" />
+                        <StackPanel Spacing="12">
+                            <ItemsRepeater ItemsSource="{x:Bind ViewModel.Receipts}">
+                                <ItemsRepeater.Layout>
+                                    <UniformGridLayout MinItemWidth="210" MinItemHeight="92" MinColumnSpacing="12" MinRowSpacing="12" ItemsStretch="Fill" />
+                                </ItemsRepeater.Layout>
+                                <ItemsRepeater.ItemTemplate>
+                                    <DataTemplate x:DataType="ent:Receipt">
+                                        <Button HorizontalAlignment="Stretch"
+                                                VerticalAlignment="Stretch"
+                                                HorizontalContentAlignment="Stretch"
+                                                Style="{StaticResource LedgerButtonStyle}"
+                                                Padding="12"
+                                                Tag="{x:Bind}"
+                                                Click="OnSelectReceiptClick">
+                                            <StackPanel Spacing="4">
+                                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                                    <FontIcon Glyph="&#xE7C3;" FontSize="13" Foreground="{ThemeResource Brush.Accent.Signature}" />
+                                                    <TextBlock Text="{x:Bind OriginalMime}" FontSize="11.5" FontWeight="SemiBold" />
+                                                </StackPanel>
+                                                <TextBlock Text="{x:Bind Id}" FontFamily="{StaticResource Font.Mono}" FontSize="11" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource Brush.Text.Secondary}" />
+                                                <TextBlock Text="{x:Bind CreatedAt}" Style="{StaticResource TabularValueTextStyle}" FontSize="10.5" Foreground="{ThemeResource Brush.Text.Secondary}" />
                                             </StackPanel>
-                                            <TextBlock Text="{x:Bind Id}" FontFamily="{StaticResource Font.Mono}" FontSize="11" TextTrimming="CharacterEllipsis" Foreground="{ThemeResource Brush.Text.Secondary}" />
-                                            <TextBlock Text="{x:Bind CreatedAt}" Style="{StaticResource TabularValueTextStyle}" FontSize="10.5" Foreground="{ThemeResource Brush.Text.Secondary}" />
-                                        </StackPanel>
-                                    </Button>
-                                </DataTemplate>
-                            </ItemsRepeater.ItemTemplate>
-                        </ItemsRepeater>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsRepeater.ItemTemplate>
+                            </ItemsRepeater>
+
+                            <shared:PaginationBar x:Name="ReceiptsPaginationBar"
+                                                  UnitLabel="hóa đơn"
+                                                  CurrentPage="{x:Bind ViewModel.CurrentPage, Mode=OneWay}"
+                                                  PageSize="{x:Bind ViewModel.PageSize, Mode=OneWay}"
+                                                  TotalItems="{x:Bind ViewModel.TotalReceiptsCount, Mode=OneWay}"
+                                                  PageChanged="OnPageChanged"
+                                                  PageSizeChanged="OnPageSizeChanged" />
+                        </StackPanel>
                     </Border>
                 </layout:AsymmetricSplitView.PrimaryContent>
 

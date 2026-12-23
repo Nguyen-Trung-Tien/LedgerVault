@@ -98,6 +98,7 @@
                                            Visibility="{x:Bind ViewModel.IsExpenseEmpty, Mode=OneWay}" />
 
                                 <ScrollViewer Grid.Row="1"
+                                              MinHeight="180"
                                               VerticalScrollBarVisibility="Auto"
                                               HorizontalScrollBarVisibility="Disabled">
                                     <ItemsRepeater ItemsSource="{x:Bind ViewModel.ExpenseCategories}">
@@ -131,6 +132,7 @@
                                                                    VerticalAlignment="Center"
                                                                    TextTrimming="CharacterEllipsis" />
                                                         <ToggleButton Grid.Column="2"
+                                                                      Style="{StaticResource LedgerToggleButtonStyle}"
                                                                       IsChecked="{x:Bind IsEssential}"
                                                                       MinHeight="24" Height="24" Padding="8,0"
                                                                       FontSize="10.5"
@@ -194,6 +196,7 @@
                                            Visibility="{x:Bind ViewModel.IsIncomeEmpty, Mode=OneWay}" />
 
                                 <ScrollViewer Grid.Row="1"
+                                              MinHeight="180"
                                               VerticalScrollBarVisibility="Auto"
                                               HorizontalScrollBarVisibility="Disabled">
                                     <ItemsRepeater ItemsSource="{x:Bind ViewModel.IncomeCategories}">

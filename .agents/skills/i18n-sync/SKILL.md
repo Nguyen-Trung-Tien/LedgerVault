@@ -17,4 +17,6 @@ Khi thêm màn hình mới, nút bấm, nhãn, tooltip, hoặc mã lỗi `ERROR_
 4. **Kiểm tra định dạng số & tiền tệ:**
    - `VND`: không số lẻ (`12.500.000 ₫`).
    - `USD`: 2 số lẻ (`$1,250.50`).
-5. **Xác nhận:** Chạy bước kiểm tra đồng bộ key `vi` ↔ `en` trong `scripts/verify.ps1` (không key thiếu, không key rỗng).
+5. **Xác nhận 2 chiều:**
+   - Chạy kiểm tra đồng bộ key `vi` ↔ `en` trong `scripts/verify.ps1` (không key thiếu, không key rỗng).
+   - **Kiểm tra từ code C# → `.resw`:** Mọi key truyền vào `_loc.GetString("...")` / `_loc.Format("...")` bắt buộc phải tồn tại trong cả `Strings/vi/Resources.resw` và `Strings/en/Resources.resw` (cấm dựa vào tham số `fallback` vì sẽ làm sót bản dịch khi đổi ngôn ngữ).

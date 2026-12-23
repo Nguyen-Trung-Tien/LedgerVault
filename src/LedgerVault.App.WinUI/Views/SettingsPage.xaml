@@ -32,10 +32,13 @@
                                   SelectedKeyChanged="OnSectionChanged" />
 
             <!-- Section 1: General Preferences -->
-            <Border x:Name="GeneralSectionPanel"
-                    Grid.Row="1"
-                    VerticalAlignment="Top"
-                    Style="{StaticResource ObsidianCardStyle}">
+            <ScrollViewer x:Name="GeneralSectionPanel"
+                          Grid.Row="1"
+                          VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled">
+                <Border VerticalAlignment="Top"
+                        Margin="0,0,4,12"
+                        Style="{StaticResource ObsidianCardStyle}">
                 <StackPanel Spacing="12">
                     <TextBlock x:Name="GeneralHeading" Style="{StaticResource SectionTitleTextStyle}" />
 
@@ -76,7 +79,8 @@
                                       Toggled="OnAskVaultOnStartupToggled" />
                     </layout:ResponsiveFormGrid>
                 </StackPanel>
-            </Border>
+                </Border>
+            </ScrollViewer>
 
             <!-- Section 2: Multi-Vault Management (internal list scroll only) -->
             <Border x:Name="VaultsSectionPanel"
@@ -153,17 +157,15 @@
                 </Grid>
             </Border>
 
-            <!-- Section 3: Security, Backup & Audit Log (2-column top + flexible Audit Log) -->
-            <Grid x:Name="BackupSectionPanel"
-                  Grid.Row="1"
-                  RowSpacing="10"
-                  Visibility="Collapsed">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="*" />
-                </Grid.RowDefinitions>
+            <!-- Section 3: Security, Backup & Audit Log (single smooth outer scroll + paginated lists) -->
+            <ScrollViewer x:Name="BackupSectionPanel"
+                          Grid.Row="1"
+                          VerticalScrollBarVisibility="Auto"
+                          HorizontalScrollBarVisibility="Disabled"
+                          Visibility="Collapsed">
+                <StackPanel Spacing="12" Padding="0,0,4,16">
 
-                <layout:AsymmetricSplitView Grid.Row="0" PrimaryStar="45" SecondaryStar="55" CollapseWidth="860" CompactMode="StackVertically">
+                <layout:AsymmetricSplitView PrimaryStar="45" SecondaryStar="55" CollapseWidth="860" CompactMode="StackVertically">
                     <layout:AsymmetricSplitView.PrimaryContent>
                         <Border Style="{StaticResource ObsidianCardStyle}">
                             <StackPanel Spacing="8">
@@ -279,18 +281,16 @@
                     </layout:AsymmetricSplitView.SecondaryContent>
                 </layout:AsymmetricSplitView>
 
-                <layout:AsymmetricSplitView Grid.Row="1" PrimaryStar="50" SecondaryStar="50" CollapseWidth="860" CompactMode="StackVertically">
+                <layout:AsymmetricSplitView PrimaryStar="50" SecondaryStar="50" CollapseWidth="860" CompactMode="StackVertically">
                     <layout:AsymmetricSplitView.PrimaryContent>
-                        <Border Style="{StaticResource ObsidianCardStyle}">
-                            <Grid RowSpacing="6">
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="*" />
-                                </Grid.RowDefinitions>
-                                <TextBlock x:Name="RecentBackupsHeading" Grid.Row="0" Style="{StaticResource SectionTitleTextStyle}" />
-                                <ListView Grid.Row="1"
-                                          ItemsSource="{x:Bind ViewModel.Backups}"
-                                          SelectionMode="None">
+                        <Border Style="{StaticResource ObsidianCardStyle}" Padding="12">
+                            <StackPanel Spacing="8">
+                                <TextBlock x:Name="RecentBackupsHeading" Style="{StaticResource SectionTitleTextStyle}" />
+                                <ListView ItemsSource="{x:Bind ViewModel.Backups}"
+                                          MinHeight="180"
+                                          SelectionMode="None"
+                                          ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                                          ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                                     <ListView.ItemTemplate>
                                         <DataTemplate x:DataType="iface:BackupFileInfo">
                                             <Grid Padding="2,4" ColumnSpacing="6">
@@ -313,21 +313,38 @@
                                         </DataTemplate>
                                     </ListView.ItemTemplate>
                                 </ListView>
-                            </Grid>
+                                <shared:PaginationBar x:Name="BackupsPaginationBar"
+                                                      UnitLabel="bản sao lưu"
+                                                      CurrentPage="{x:Bind ViewModel.BackupsCurrentPage, Mode=OneWay}"
+                                                      PageSize="{x:Bind ViewModel.BackupsPageSize, Mode=OneWay}"
+                                                      TotalItems="{x:Bind ViewModel.TotalBackupsCount, Mode=OneWay}"
+                                                      PageChanged="OnBackupsPageChanged"
+                                                      PageSizeChanged="OnBackupsPageSizeChanged" />
+                            </StackPanel>
                         </Border>
                     </layout:AsymmetricSplitView.PrimaryContent>
 
                     <layout:AsymmetricSplitView.SecondaryContent>
-                        <Border Style="{StaticResource ObsidianCardStyle}">
-                            <Grid RowSpacing="6">
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="*" />
-                                </Grid.RowDefinitions>
-                                <TextBlock x:Name="AuditHeading" Grid.Row="0" Style="{StaticResource SectionTitleTextStyle}" />
-                                <ListView Grid.Row="1"
-                                          ItemsSource="{x:Bind ViewModel.RecentAudits}"
-                                          SelectionMode="None">
+                        <Border Style="{StaticResource ObsidianCardStyle}" Padding="12">
+                            <StackPanel Spacing="8">
+                                <TextBlock x:Name="AuditHeading" Style="{StaticResource SectionTitleTextStyle}" />
+                                <Grid Background="{ThemeResource Brush.Surface.L1}"
+                                      BorderBrush="{ThemeResource Brush.Border.Hairline}"
+                                      BorderThickness="0,0,0,1"
+                                      Padding="8,6"
+                                      ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="ColHeaderAuditEvent" Grid.Column="0" Style="{StaticResource MicroLabelTextStyle}" />
+                                    <TextBlock x:Name="ColHeaderAuditTime" Grid.Column="1" Style="{StaticResource MicroLabelTextStyle}" HorizontalAlignment="Right" />
+                                </Grid>
+                                <ListView ItemsSource="{x:Bind ViewModel.RecentAudits}"
+                                          MinHeight="180"
+                                          SelectionMode="None"
+                                          ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                                          ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                                     <ListView.ItemTemplate>
                                         <DataTemplate x:DataType="ent:AuditLog">
                                             <Grid Padding="4,3" ColumnSpacing="8">
@@ -350,11 +367,19 @@
                                         </DataTemplate>
                                     </ListView.ItemTemplate>
                                 </ListView>
-                            </Grid>
+                                <shared:PaginationBar x:Name="AuditsPaginationBar"
+                                                      UnitLabel="sự kiện"
+                                                      CurrentPage="{x:Bind ViewModel.AuditsCurrentPage, Mode=OneWay}"
+                                                      PageSize="{x:Bind ViewModel.AuditsPageSize, Mode=OneWay}"
+                                                      TotalItems="{x:Bind ViewModel.TotalAuditsCount, Mode=OneWay}"
+                                                      PageChanged="OnAuditsPageChanged"
+                                                      PageSizeChanged="OnAuditsPageSizeChanged" />
+                            </StackPanel>
                         </Border>
                     </layout:AsymmetricSplitView.SecondaryContent>
                 </layout:AsymmetricSplitView>
-            </Grid>
+                </StackPanel>
+            </ScrollViewer>
 
             <!-- Section 4: Logs & Diagnostics (Embedded full viewport — zero double scroll) -->
             <Frame x:Name="LogsFrame"

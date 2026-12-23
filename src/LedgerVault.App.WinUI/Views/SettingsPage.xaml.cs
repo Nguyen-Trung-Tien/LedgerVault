@@ -121,7 +121,7 @@ public sealed partial class SettingsPage : Page
         if (_activeSection == "logs" && !_logsLoaded)
         {
             _logsLoaded = true;
-            LogsFrame.Navigate(typeof(LogsDiagnosticsPage));
+            LogsFrame.Navigate(typeof(LogsDiagnosticsPage), "embedded");
         }
 
         if (_activeSection == "about" && !_aboutLoaded)
@@ -134,6 +134,11 @@ public sealed partial class SettingsPage : Page
     }
 
     private void OnSectionChanged(object? sender, string key) => SelectSection(key);
+
+    private void OnBackupsPageChanged(object? sender, int page) => ViewModel.SetBackupsPage(page);
+    private void OnBackupsPageSizeChanged(object? sender, int pageSize) => ViewModel.SetBackupsPageSize(pageSize);
+    private void OnAuditsPageChanged(object? sender, int page) => ViewModel.SetAuditsPage(page);
+    private void OnAuditsPageSizeChanged(object? sender, int pageSize) => ViewModel.SetAuditsPageSize(pageSize);
 
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
@@ -193,7 +198,11 @@ public sealed partial class SettingsPage : Page
         ExportPdfText.Text = _loc.GetString("Settings.ExportPdfBtn", "Xuất PDF");
         RotateRecoveryText.Text = _loc.GetString("Settings.RotateRecoveryBtn", "Đổi Recovery Key");
         RecentBackupsHeading.Text = _loc.GetString("Settings.RecentBackups", "Bản sao lưu gần đây");
+        BackupsPaginationBar.UnitLabel = _loc.GetString("Settings.BackupsPaginationUnit", "bản sao lưu");
         AuditHeading.Text = _loc.GetString("Settings.AuditLogs", "Nhật ký kiểm toán bảo mật (Append-Only)");
+        ColHeaderAuditEvent.Text = _loc.GetString("Settings.AuditColEvent", "MÃ SỰ KIỆN");
+        ColHeaderAuditTime.Text = _loc.GetString("Settings.AuditColTime", "THỜI GIAN");
+        AuditsPaginationBar.UnitLabel = _loc.GetString("Settings.AuditsPaginationUnit", "sự kiện");
     }
 
     private static void SelectComboByTag(ComboBox combo, string tag)

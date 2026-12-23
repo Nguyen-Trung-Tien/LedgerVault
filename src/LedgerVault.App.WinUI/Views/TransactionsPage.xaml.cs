@@ -86,6 +86,9 @@ public sealed partial class TransactionsPage : Page, IPageShortcutTarget
         InspectorEmptyHint.Text = _loc.GetString("Transactions.InspectorEmpty", "Chọn một bút toán để kiểm tra các dòng Nợ/Có cân bằng.");
         LinesHeadingText.Text = _loc.GetString("Transactions.LinesHeading", "DÒNG BÚT TOÁN KÉP");
         DoubleLineTotalRule.Label = _loc.GetString("Transactions.TotalRuleLabel", "TỔNG (NỢ = CÓ)");
+        ColHeaderTxMain.Text = _loc.GetString("Transactions.ColMain", "GIAO DỊCH · NGÀY · TÀI KHOẢN");
+        ColHeaderTxRight.Text = _loc.GetString("Transactions.ColRight", "SỐ TIỀN · THAO TÁC");
+        TxPaginationBar.UnitLabel = _loc.GetString("Transactions.PaginationUnit", "giao dịch");
         SearchBox.PlaceholderText = _loc.GetString("Transactions.SearchPlaceholder", "Tìm mô tả hoặc tài khoản...");
         RefreshText.Text = _loc.GetString("Common.Refresh", "Làm mới");
         CalendarFilterText.Text = string.IsNullOrWhiteSpace(ViewModel.SelectedDateFilter)

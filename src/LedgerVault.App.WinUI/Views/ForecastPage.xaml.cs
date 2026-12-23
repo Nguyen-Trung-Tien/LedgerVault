@@ -40,6 +40,10 @@ public sealed partial class ForecastPage : Page
         WhatIfHeading.Text = _loc.GetString("Forecast.WhatIfHeading", "WHAT-IF EVENTS (ZERO MUTATION TO LEDGER)");
         ChartHeading.Text = _loc.GetString("Forecast.ChartHeading", "Projected Cumulative Cashflow");
         TableHeading.Text = _loc.GetString("Forecast.TableHeading", "Monthly Breakdown");
+        ColHeaderMonth.Text = _loc.GetString("Forecast.ColMonth", "THÁNG");
+        ColHeaderIncome.Text = _loc.GetString("Forecast.ColIncome", "THU");
+        ColHeaderExpense.Text = _loc.GetString("Forecast.ColExpense", "CHI");
+        ColHeaderEnding.Text = _loc.GetString("Forecast.ColEnding", "SỐ DƯ CUỐI");
     }
 
     private void OnRetryClick(object sender, RoutedEventArgs e) => _ = ViewModel.SimulateAsync();

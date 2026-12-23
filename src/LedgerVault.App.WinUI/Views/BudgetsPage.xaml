@@ -106,6 +106,7 @@
                                                    Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay}"
                                                    ActionClick="OnAllocateEnvelopeClick" />
                                 <ScrollViewer Grid.Row="1"
+                                              MinHeight="180"
                                               VerticalScrollBarVisibility="Auto"
                                               HorizontalScrollBarVisibility="Disabled">
                                     <ItemsRepeater ItemsSource="{x:Bind ViewModel.Envelopes}">
@@ -169,6 +170,7 @@
                                 </Grid.RowDefinitions>
                                 <TextBlock x:Name="UnallocatedHeading" Grid.Row="0" Style="{StaticResource SectionTitleTextStyle}" />
                                 <ScrollViewer Grid.Row="1"
+                                              MinHeight="180"
                                               VerticalScrollBarVisibility="Auto"
                                               HorizontalScrollBarVisibility="Disabled">
                                     <ItemsRepeater ItemsSource="{x:Bind ViewModel.UnallocatedCategories}">

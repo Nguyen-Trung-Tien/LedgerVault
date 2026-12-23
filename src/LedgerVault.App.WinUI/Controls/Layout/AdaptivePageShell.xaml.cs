@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Markup;
+using Microsoft.UI.Xaml.Media;
 
 namespace LedgerVault.App.WinUI.Controls.Layout;
 
@@ -9,6 +10,9 @@ public sealed partial class AdaptivePageShell : UserControl
 {
     private const double UltraCompactWidthThreshold = 700.0;
     private const double CompactWidthThreshold = 960.0;
+
+    private readonly List<AsymmetricSplitView> _trackedSplits = [];
+    private bool _isStackedFallbackActive;
 
     public static readonly DependencyProperty TitleProperty = DependencyProperty.Register(
         nameof(Title), typeof(string), typeof(AdaptivePageShell), new PropertyMetadata(string.Empty, OnHeaderPropertyChanged));
@@ -28,9 +32,20 @@ public sealed partial class AdaptivePageShell : UserControl
     public static readonly DependencyProperty FillViewportProperty = DependencyProperty.Register(
         nameof(FillViewport), typeof(bool), typeof(AdaptivePageShell), new PropertyMetadata(false, OnModeChanged));
 
+    public static readonly DependencyProperty AllowStackedFallbackScrollProperty = DependencyProperty.Register(
+        nameof(AllowStackedFallbackScroll), typeof(bool), typeof(AdaptivePageShell), new PropertyMetadata(true, OnModeChanged));
+
+    public static readonly DependencyProperty ShowHeaderProperty = DependencyProperty.Register(
+        nameof(ShowHeader), typeof(bool), typeof(AdaptivePageShell), new PropertyMetadata(true, OnHeaderPropertyChanged));
+
+    public static readonly DependencyProperty CompactPaddingProperty = DependencyProperty.Register(
+        nameof(CompactPadding), typeof(bool), typeof(AdaptivePageShell), new PropertyMetadata(false, OnHeaderPropertyChanged));
+
     public AdaptivePageShell()
     {
         InitializeComponent();
+        Loaded += OnShellLoaded;
+        Unloaded += OnShellUnloaded;
         SyncSlots();
     }
 
@@ -74,13 +89,117 @@ public sealed partial class AdaptivePageShell : UserControl
         set => SetValue(FillViewportProperty, value);
     }
 
+    /// <summary>
+    /// When true (default), a FillViewport page automatically falls back to outer scrolling
+    /// if any nested AsymmetricSplitView collapses into StackVertically mode.
+    /// </summary>
+    public bool AllowStackedFallbackScroll
+    {
+        get => (bool)GetValue(AllowStackedFallbackScrollProperty);
+        set => SetValue(AllowStackedFallbackScrollProperty, value);
+    }
+
+    public bool ShowHeader
+    {
+        get => (bool)GetValue(ShowHeaderProperty);
+        set => SetValue(ShowHeaderProperty, value);
+    }
+
+    public bool CompactPadding
+    {
+        get => (bool)GetValue(CompactPaddingProperty);
+        set => SetValue(CompactPaddingProperty, value);
+    }
+
+    private bool EffectiveFillViewport => FillViewport && !(AllowStackedFallbackScroll && _isStackedFallbackActive);
+
+    public void RegisterSplitView(AsymmetricSplitView split)
+    {
+        if (!_trackedSplits.Contains(split))
+        {
+            _trackedSplits.Add(split);
+            split.StackedLayoutChanged += OnSplitStackedChanged;
+            ReevaluateStackedFallback();
+        }
+    }
+
+    private void OnShellLoaded(object sender, RoutedEventArgs e)
+    {
+        DiscoverNestedSplitViews(this);
+        ReevaluateStackedFallback();
+        ApplyPadding(ActualWidth);
+    }
+
+    private void OnShellUnloaded(object sender, RoutedEventArgs e)
+    {
+        foreach (var split in _trackedSplits)
+        {
+            split.StackedLayoutChanged -= OnSplitStackedChanged;
+        }
+        _trackedSplits.Clear();
+    }
+
+    private void DiscoverNestedSplitViews(DependencyObject root)
+    {
+        if (root is AsymmetricSplitView split)
+        {
+            if (!_trackedSplits.Contains(split))
+            {
+                _trackedSplits.Add(split);
+                split.StackedLayoutChanged += OnSplitStackedChanged;
+            }
+            return;
+        }
+
+        var count = VisualTreeHelper.GetChildrenCount(root);
+        for (var i = 0; i < count; i++)
+        {
+            DiscoverNestedSplitViews(VisualTreeHelper.GetChild(root, i));
+        }
+    }
+
+    private void OnSplitStackedChanged(object? sender, bool isStacked)
+    {
+        ReevaluateStackedFallback();
+    }
+
+    private void ReevaluateStackedFallback()
+    {
+        var anyStacked = _trackedSplits.Any(s => s.IsStackedVertically);
+        if (_isStackedFallbackActive != anyStacked)
+        {
+            _isStackedFallbackActive = anyStacked;
+            SyncSlots();
+        }
+    }
+
     private void OnShellSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        var w = e.NewSize.Width;
-        var pad = w < UltraCompactWidthThreshold
-            ? new Thickness(10)
-            : (w < CompactWidthThreshold ? new Thickness(12, 10, 12, 12) : new Thickness(16, 12, 16, 12));
-        var spacing = w < UltraCompactWidthThreshold ? 8.0 : 10.0;
+        ApplyPadding(e.NewSize.Width);
+        if (FillViewport && AllowStackedFallbackScroll)
+        {
+            DiscoverNestedSplitViews(this);
+            ReevaluateStackedFallback();
+        }
+    }
+
+    private void ApplyPadding(double w)
+    {
+        Thickness pad;
+        double spacing;
+        if (CompactPadding)
+        {
+            pad = new Thickness(0, 4, 0, 0);
+            spacing = 8.0;
+        }
+        else
+        {
+            pad = w < UltraCompactWidthThreshold
+                ? new Thickness(10)
+                : (w < CompactWidthThreshold ? new Thickness(12, 10, 12, 12) : new Thickness(16, 12, 16, 12));
+            spacing = w < UltraCompactWidthThreshold ? 8.0 : 10.0;
+        }
+
         ScrollInnerGrid.Padding = pad;
         ScrollInnerGrid.RowSpacing = spacing;
         ViewportGrid.Padding = pad;
@@ -91,6 +210,7 @@ public sealed partial class AdaptivePageShell : UserControl
     {
         if (d is AdaptivePageShell shell)
         {
+            shell.ApplyPadding(shell.ActualWidth);
             shell.SyncHeaders();
         }
     }
@@ -113,10 +233,15 @@ public sealed partial class AdaptivePageShell : UserControl
 
     private void SyncHeaders()
     {
-        var activeHeader = FillViewport ? ViewportHeader : ScrollHeader;
-        var inactiveHeader = FillViewport ? ScrollHeader : ViewportHeader;
+        var fill = EffectiveFillViewport;
+        var activeHeader = fill ? ViewportHeader : ScrollHeader;
+        var inactiveHeader = fill ? ScrollHeader : ViewportHeader;
 
         inactiveHeader.Actions = null;
+        inactiveHeader.Visibility = Visibility.Collapsed;
+
+        activeHeader.Visibility = Visibility.Visible;
+        activeHeader.ShowTitleBlock = ShowHeader;
         activeHeader.Title = Title;
         activeHeader.Subtitle = Subtitle;
         activeHeader.Actions = HeaderActions;
@@ -124,10 +249,11 @@ public sealed partial class AdaptivePageShell : UserControl
 
     private void SyncSlots()
     {
-        MainScrollViewer.Visibility = FillViewport ? Visibility.Collapsed : Visibility.Visible;
-        ViewportGrid.Visibility = FillViewport ? Visibility.Visible : Visibility.Collapsed;
+        var fill = EffectiveFillViewport;
+        MainScrollViewer.Visibility = fill ? Visibility.Collapsed : Visibility.Visible;
+        ViewportGrid.Visibility = fill ? Visibility.Visible : Visibility.Collapsed;
 
-        if (FillViewport)
+        if (fill)
         {
             ScrollBannerPresenter.Content = null;
             ScrollBodyPresenter.Content = null;

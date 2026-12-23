@@ -19,10 +19,11 @@
                     </StackPanel>
                 </Button>
                 <ToggleButton x:Name="PrivacyMaskButton"
+                              Style="{StaticResource LedgerToggleButtonStyle}"
                               Height="34"
                               MinWidth="38"
                               Padding="10,0"
-                              CornerRadius="{StaticResource Radius.XS}"
+                              CornerRadius="{StaticResource Radius.SM}"
                               AutomationProperties.Name="Toggle Privacy Mask"
                               Click="OnPrivacyMaskClick">
                     <FontIcon x:Name="PrivacyMaskIcon" Glyph="&#xE7B3;" FontSize="14" />

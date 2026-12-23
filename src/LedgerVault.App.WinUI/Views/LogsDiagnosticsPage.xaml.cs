@@ -4,6 +4,7 @@ using LedgerVault.App.WinUI.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Navigation;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Storage.Pickers;
 using WinRT.Interop;
@@ -28,6 +29,24 @@ public sealed partial class LogsDiagnosticsPage : Page, IPageShortcutTarget
         _loc.LanguageChanged += OnLanguageChanged;
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
+    }
+
+    private bool _isEmbedded;
+
+    public void SetEmbeddedMode(bool isEmbedded)
+    {
+        _isEmbedded = isEmbedded;
+        PageShell.CompactPadding = isEmbedded;
+        PageShell.ShowHeader = !isEmbedded;
+    }
+
+    protected override void OnNavigatedTo(NavigationEventArgs e)
+    {
+        base.OnNavigatedTo(e);
+        if (e.Parameter is string mode && string.Equals(mode, "embedded", StringComparison.OrdinalIgnoreCase))
+        {
+            SetEmbeddedMode(true);
+        }
     }
 
     public void OnFocusSearchShortcut() => SearchBox.Focus(FocusState.Programmatic);

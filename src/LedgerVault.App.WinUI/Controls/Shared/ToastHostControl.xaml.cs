@@ -116,7 +116,7 @@ public sealed partial class ToastHostControl : UserControl
             Background = surfaceBrush,
             BorderBrush = borderBrush,
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(10),
+            CornerRadius = new CornerRadius(8),
             MinWidth = _isCompactWidth ? 0 : 300,
             MaxWidth = _isCompactWidth ? double.PositiveInfinity : 400,
             HorizontalAlignment = _isCompactWidth ? HorizontalAlignment.Stretch : HorizontalAlignment.Right,
@@ -143,7 +143,7 @@ public sealed partial class ToastHostControl : UserControl
         var accentStrip = new Border
         {
             Background = accentBrush,
-            CornerRadius = new CornerRadius(10, 0, 0, 0),
+            CornerRadius = new CornerRadius(8, 0, 0, 0),
             Margin = new Thickness(0)
         };
         Grid.SetColumn(accentStrip, 0);
@@ -243,7 +243,7 @@ public sealed partial class ToastHostControl : UserControl
         {
             Height = 3,
             HorizontalAlignment = HorizontalAlignment.Stretch,
-            CornerRadius = new CornerRadius(0, 0, 10, 10),
+            CornerRadius = new CornerRadius(0, 0, 8, 8),
             Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent)
         };
         var progressFill = new Border
@@ -251,7 +251,7 @@ public sealed partial class ToastHostControl : UserControl
             Height = 3,
             HorizontalAlignment = HorizontalAlignment.Left,
             Background = accentBrush,
-            CornerRadius = new CornerRadius(0, 0, 0, 10),
+            CornerRadius = new CornerRadius(0, 0, 0, 8),
             Opacity = 0.75
         };
         progressTrack.Child = progressFill;

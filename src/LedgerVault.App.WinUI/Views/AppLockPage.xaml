@@ -90,7 +90,6 @@
                     <InfoBar IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
                              Severity="Error"
                              IsClosable="False"
-                             Title="{x:Bind ViewModel.ErrorCode, Mode=OneWay}"
                              Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" />
 
                     <!-- Success Status InfoBar -->

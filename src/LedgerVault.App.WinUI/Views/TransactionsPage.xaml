@@ -115,11 +115,37 @@
 
                         <Border Visibility="{x:Bind ViewModel.IsPopulated, Mode=OneWay}"
                                 Style="{StaticResource ObsidianCardStyle}"
-                                Padding="6">
-                            <ListView x:Name="EntriesListView"
-                                      ItemsSource="{x:Bind ViewModel.Entries}"
-                                      SelectionMode="Single"
-                                      SelectionChanged="OnEntrySelectionChanged">
+                                Padding="0">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <Grid Grid.Row="0"
+                                      Background="{ThemeResource Brush.Surface.L1}"
+                                      BorderBrush="{ThemeResource Brush.Border.Hairline}"
+                                      BorderThickness="0,0,0,1"
+                                      Padding="14,7"
+                                      ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="ColHeaderTxMain"
+                                               Grid.Column="0"
+                                               Style="{StaticResource MicroLabelTextStyle}" />
+                                    <TextBlock x:Name="ColHeaderTxRight"
+                                               Grid.Column="1"
+                                               Style="{StaticResource MicroLabelTextStyle}" />
+                                </Grid>
+                                <ListView x:Name="EntriesListView"
+                                          Grid.Row="1"
+                                          Padding="6,4"
+                                          ItemsSource="{x:Bind ViewModel.Entries}"
+                                          SelectionMode="Single"
+                                          ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                          SelectionChanged="OnEntrySelectionChanged">
                                 <ListView.ItemContainerStyle>
                                     <Style TargetType="ListViewItem">
                                         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -191,12 +217,14 @@
                                         </shared:ActionListItemCard>
                                     </DataTemplate>
                                 </ListView.ItemTemplate>
-                            </ListView>
+                                </ListView>
+                            </Grid>
                         </Border>
                     </Grid>
 
                     <!-- Shared Pagination Bar -->
-                    <shared:PaginationBar Grid.Row="4"
+                    <shared:PaginationBar x:Name="TxPaginationBar"
+                                          Grid.Row="4"
                                           UnitLabel="giao dịch"
                                           CurrentPage="{x:Bind ViewModel.CurrentPage, Mode=OneWay}"
                                           PageSize="{x:Bind ViewModel.PageSize, Mode=OneWay}"
@@ -209,7 +237,9 @@
             <!-- Detail Inspector (28% inline or Overlay Drawer on Compact/Narrow) -->
             <layout:AsymmetricSplitView.SecondaryContent>
                 <Border Style="{StaticResource ObsidianCardStyle}" VerticalAlignment="Stretch">
-                    <StackPanel Spacing="12">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Spacing="12" Padding="0,0,4,0">
                         <TextBlock x:Name="InspectorTitleText" Style="{StaticResource SectionTitleTextStyle}" />
 
                         <TextBlock x:Name="InspectorEmptyHint"
@@ -278,7 +308,8 @@
                             <ui:LedgerDoubleLineRule x:Name="DoubleLineTotalRule"
                                                      Value="{x:Bind ViewModel.SelectedEntry.FormattedAmount, Mode=OneWay}" />
                         </StackPanel>
-                    </StackPanel>
+                        </StackPanel>
+                    </ScrollViewer>
                 </Border>
             </layout:AsymmetricSplitView.SecondaryContent>
         </layout:AsymmetricSplitView>

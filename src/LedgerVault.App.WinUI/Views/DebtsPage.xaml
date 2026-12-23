@@ -98,7 +98,7 @@
 
                 <layout:AsymmetricSplitView.SecondaryContent>
                     <Border Style="{StaticResource ObsidianCardStyle}">
-                        <StackPanel Spacing="14">
+                        <StackPanel Spacing="12">
                             <TextBlock x:Name="SimulatorHeading" Style="{StaticResource SectionTitleTextStyle}" />
                             <Grid ColumnSpacing="8">
                                 <Grid.ColumnDefinitions>

@@ -62,8 +62,13 @@
                                     CollapseWidth="960"
                                     CompactMode="StackVertically">
             <layout:AsymmetricSplitView.PrimaryContent>
-                <StackPanel Spacing="10">
-                    <Border Style="{StaticResource ObsidianCardStyle}" Padding="12">
+                <Grid RowSpacing="10">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <Border Grid.Row="0" Style="{StaticResource ObsidianCardStyle}" Padding="12" MinHeight="220">
                         <Grid>
                             <shared:EmptyState x:Name="EmptyStateView"
                                                Glyph="&#xE9F9;"
@@ -71,6 +76,8 @@
                             <ListView ItemsSource="{x:Bind ViewModel.RecentLogLines}"
                                       SelectedItem="{x:Bind ViewModel.SelectedLogLine, Mode=TwoWay}"
                                       SelectionMode="Single"
+                                      ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                       Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay, Converter={StaticResource InverseBoolToVisibilityConverter}}">
                                 <ListView.ItemTemplate>
                                     <DataTemplate x:DataType="x:String">
@@ -106,13 +113,14 @@
                     </Border>
 
                     <shared:PaginationBar x:Name="LogPaginationBar"
+                                          Grid.Row="1"
                                           CurrentPage="{x:Bind ViewModel.CurrentPage, Mode=OneWay}"
                                           PageSize="{x:Bind ViewModel.PageSize, Mode=OneWay}"
                                           TotalItems="{x:Bind ViewModel.TotalFilteredCount, Mode=OneWay}"
                                           UnitLabel="dòng log"
                                           PageChanged="OnPageChanged"
                                           PageSizeChanged="OnPageSizeChanged" />
-                </StackPanel>
+                </Grid>
             </layout:AsymmetricSplitView.PrimaryContent>
 
             <layout:AsymmetricSplitView.SecondaryContent>

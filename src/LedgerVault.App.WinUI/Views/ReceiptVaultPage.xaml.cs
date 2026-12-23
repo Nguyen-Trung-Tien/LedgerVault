@@ -43,12 +43,17 @@ public sealed partial class ReceiptVaultPage : Page
         RefreshText.Text = _loc.GetString("Common.Refresh", "Refresh");
         AttachBtnText.Text = _loc.GetString("Receipts.Attach", "Attach Receipt");
         PreviewHeading.Text = _loc.GetString("Receipts.Preview", "Decrypted Preview");
+        ReceiptsPaginationBar.UnitLabel = _loc.GetString("Receipts.PaginationUnit", "hóa đơn");
         StatePresenter.EmptyTitle = _loc.GetString("Receipts.EmptyTitle", "Chưa có hóa đơn mã hóa nào");
         StatePresenter.EmptyDescription = _loc.GetString("Receipts.EmptyDesc", "Đính kèm ảnh PNG, JPG, WebP hoặc PDF vào giao dịch với mã hóa AES-256-GCM.");
         StatePresenter.EmptyActionText = _loc.GetString("Receipts.Attach", "Attach Receipt");
     }
 
     private void OnRetryClick(object sender, RoutedEventArgs e) => _ = ViewModel.LoadAsync();
+
+    private void OnPageChanged(object? sender, int page) => ViewModel.SetPage(page);
+
+    private void OnPageSizeChanged(object? sender, int pageSize) => ViewModel.SetPageSize(pageSize);
 
     private async void OnSelectReceiptClick(object sender, RoutedEventArgs e)
     {

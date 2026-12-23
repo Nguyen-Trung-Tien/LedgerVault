@@ -13,6 +13,7 @@ public enum SplitCompactMode
 public sealed partial class AsymmetricSplitView : UserControl
 {
     private bool _isCompactLayout;
+    private bool _isStackedVertically;
 
     public static readonly DependencyProperty PrimaryContentProperty = DependencyProperty.Register(
         nameof(PrimaryContent), typeof(object), typeof(AsymmetricSplitView), new PropertyMetadata(null, OnContentChanged));
@@ -40,10 +41,31 @@ public sealed partial class AsymmetricSplitView : UserControl
 
     public event EventHandler<bool>? DrawerOpenChanged;
 
+    /// <summary>
+    /// Raised when the control transitions between side-by-side columns and vertically stacked rows.
+    /// Parent AdaptivePageShell instances can subscribe to enable outer scrolling automatically.
+    /// </summary>
+    public event EventHandler<bool>? StackedLayoutChanged;
+
     public AsymmetricSplitView()
     {
         InitializeComponent();
+        Loaded += OnSplitLoaded;
         ApplyLayout(ActualWidth > 0 ? ActualWidth : 1200);
+    }
+
+    private void OnSplitLoaded(object sender, RoutedEventArgs e)
+    {
+        DependencyObject? cur = this;
+        while (cur is not null)
+        {
+            cur = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetParent(cur);
+            if (cur is AdaptivePageShell shell)
+            {
+                shell.RegisterSplitView(this);
+                break;
+            }
+        }
     }
 
     public object? PrimaryContent
@@ -95,6 +117,8 @@ public sealed partial class AsymmetricSplitView : UserControl
     }
 
     public bool IsCompactActive => _isCompactLayout;
+
+    public bool IsStackedVertically => _isStackedVertically;
 
     public void OpenDrawerIfCompact()
     {
@@ -165,6 +189,7 @@ public sealed partial class AsymmetricSplitView : UserControl
     private void ApplyLayout(double width)
     {
         _isCompactLayout = width < CollapseWidth;
+        var nextStacked = _isCompactLayout && CompactMode == SplitCompactMode.StackVertically;
 
         if (!_isCompactLayout)
         {
@@ -202,6 +227,12 @@ public sealed partial class AsymmetricSplitView : UserControl
 
         SyncSecondaryHost();
         UpdateOverlayVisibility();
+
+        if (_isStackedVertically != nextStacked)
+        {
+            _isStackedVertically = nextStacked;
+            StackedLayoutChanged?.Invoke(this, _isStackedVertically);
+        }
     }
 
     private void SyncSecondaryHost()

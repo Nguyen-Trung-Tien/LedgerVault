@@ -88,21 +88,10 @@ public sealed partial class PaginationBar : UserControl
         set => SetValue(UnitLabelProperty, value);
     }
 
-    public int TotalPages => TotalItems <= 0 ? 1 : (int)Math.Ceiling(TotalItems / (double)Math.Max(1, PageSize));
+    public int TotalPages => LedgerVault.Application.Common.PaginationHelper.CalculateTotalPages(TotalItems, PageSize);
 
-    public static IReadOnlyList<T> Slice<T>(IReadOnlyList<T> source, int currentPage, int pageSize, out int clampedPage, out int totalPages)
-    {
-        var safeSize = Math.Max(1, pageSize);
-        totalPages = source.Count <= 0 ? 1 : (int)Math.Ceiling(source.Count / (double)safeSize);
-        clampedPage = Math.Clamp(currentPage, 1, totalPages);
-        if (source.Count == 0)
-        {
-            return [];
-        }
-
-        var skip = (clampedPage - 1) * safeSize;
-        return source.Skip(skip).Take(safeSize).ToList();
-    }
+    public static IReadOnlyList<T> Slice<T>(IReadOnlyList<T> source, int currentPage, int pageSize, out int clampedPage, out int totalPages) =>
+        LedgerVault.Application.Common.PaginationHelper.Slice(source, currentPage, pageSize, out clampedPage, out totalPages);
 
     private static void OnPaginationPropChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {

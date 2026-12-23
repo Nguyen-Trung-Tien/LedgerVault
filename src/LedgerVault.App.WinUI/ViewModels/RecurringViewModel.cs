@@ -212,7 +212,7 @@ public sealed partial class RecurringViewModel : ObservableObject
         if (!res.IsSuccess)
         {
             var errMsg = res.Error is { } e ? _loc.GetErrorMessage(e) : _loc.GetString("Error.Internal.Unexpected", "Không thể lưu lịch định kỳ.");
-            _toast.ShowError(res.Error?.Code ?? "VALIDATION_REQUIRED", errMsg);
+            _toast.ShowError(_loc.GetString("Common.ErrorTitle", "Đã xảy ra lỗi"), errMsg);
             return false;
         }
 
@@ -227,7 +227,7 @@ public sealed partial class RecurringViewModel : ObservableObject
         if (!res.IsSuccess)
         {
             var errMsg = res.Error is { } e ? _loc.GetErrorMessage(e) : _loc.GetString("Error.Internal.Unexpected", "Không thể ghi sổ định kỳ.");
-            _toast.ShowError(res.Error?.Code ?? "INTERNAL_UNEXPECTED", errMsg);
+            _toast.ShowError(_loc.GetString("Common.ErrorTitle", "Đã xảy ra lỗi"), errMsg);
             return;
         }
 
@@ -241,7 +241,7 @@ public sealed partial class RecurringViewModel : ObservableObject
         if (!res.IsSuccess)
         {
             var errMsg = res.Error is { } e ? _loc.GetErrorMessage(e) : _loc.GetString("Error.Internal.Unexpected", "Không thể bỏ qua kỳ này.");
-            _toast.ShowError(res.Error?.Code ?? "INTERNAL_UNEXPECTED", errMsg);
+            _toast.ShowError(_loc.GetString("Common.ErrorTitle", "Đã xảy ra lỗi"), errMsg);
             return;
         }
 
@@ -255,7 +255,7 @@ public sealed partial class RecurringViewModel : ObservableObject
         if (!res.IsSuccess)
         {
             var errMsg = res.Error is { } e ? _loc.GetErrorMessage(e) : _loc.GetString("Error.Internal.Unexpected", "Không thể xóa lịch định kỳ.");
-            _toast.ShowError(res.Error?.Code ?? "INTERNAL_UNEXPECTED", errMsg);
+            _toast.ShowError(_loc.GetString("Common.ErrorTitle", "Đã xảy ra lỗi"), errMsg);
             return;
         }
 

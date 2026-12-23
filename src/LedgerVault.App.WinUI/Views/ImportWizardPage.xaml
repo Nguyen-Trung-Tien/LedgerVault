@@ -5,6 +5,7 @@
     xmlns:ent="using:LedgerVault.Domain.Entities"
     xmlns:iface="using:LedgerVault.Application.Interfaces"
     xmlns:layout="using:LedgerVault.App.WinUI.Controls.Layout"
+    xmlns:shared="using:LedgerVault.App.WinUI.Controls.Shared"
     Background="{ThemeResource Brush.Canvas}">
 
     <layout:AdaptivePageShell x:Name="PageShell">
@@ -42,7 +43,6 @@
                 <InfoBar IsOpen="{x:Bind ViewModel.HasError, Mode=TwoWay}"
                          Severity="Error"
                          IsClosable="True"
-                         Title="{x:Bind ViewModel.ErrorCode, Mode=OneWay}"
                          Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" />
                 <Border Visibility="{x:Bind ViewModel.IsBusy, Mode=OneWay}"
                         Style="{StaticResource ObsidianCardStyle}" Padding="12">
@@ -162,7 +162,7 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- Step 3: Virtualized Preview Table -->
+                    <!-- Step 3: Paginated Preview Table (zero nested scroll) -->
                     <Border Style="{StaticResource ObsidianCardStyle}" Padding="14">
                         <StackPanel Spacing="10">
                             <Grid>
@@ -174,9 +174,27 @@
                                            HorizontalAlignment="Right" />
                             </Grid>
 
+                            <Grid Background="{ThemeResource Brush.Surface.L1}"
+                                  BorderBrush="{ThemeResource Brush.Border.Hairline}"
+                                  BorderThickness="0,0,0,1"
+                                  Padding="10,7"
+                                  ColumnSpacing="10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="86" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="ColHeaderDate" Grid.Column="0" Style="{StaticResource MicroLabelTextStyle}" />
+                                <TextBlock x:Name="ColHeaderDesc" Grid.Column="1" Style="{StaticResource MicroLabelTextStyle}" />
+                                <TextBlock x:Name="ColHeaderAmount" Grid.Column="2" Style="{StaticResource MicroLabelTextStyle}" />
+                                <TextBlock x:Name="ColHeaderStatus" Grid.Column="3" Style="{StaticResource MicroLabelTextStyle}" />
+                            </Grid>
+
                             <ListView ItemsSource="{x:Bind ViewModel.PreviewRows}"
-                                      MaxHeight="340"
-                                      SelectionMode="None">
+                                      SelectionMode="None"
+                                      ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                                 <ListView.ItemTemplate>
                                     <DataTemplate x:DataType="iface:ImportPreviewRow">
                                         <Grid Padding="6,6" ColumnSpacing="10">
@@ -197,6 +215,14 @@
                                     </DataTemplate>
                                 </ListView.ItemTemplate>
                             </ListView>
+
+                            <shared:PaginationBar x:Name="PreviewPaginationBar"
+                                                  UnitLabel="dòng"
+                                                  CurrentPage="{x:Bind ViewModel.PreviewCurrentPage, Mode=OneWay}"
+                                                  PageSize="{x:Bind ViewModel.PreviewPageSize, Mode=OneWay}"
+                                                  TotalItems="{x:Bind ViewModel.TotalPreviewCount, Mode=OneWay}"
+                                                  PageChanged="OnPreviewPageChanged"
+                                                  PageSizeChanged="OnPreviewPageSizeChanged" />
                         </StackPanel>
                     </Border>
                 </StackPanel>

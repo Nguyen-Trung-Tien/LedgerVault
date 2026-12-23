@@ -71,6 +71,7 @@
 
                             <TextBlock x:Name="WhatIfHeading" Grid.Row="3" Style="{StaticResource MicroLabelTextStyle}" />
                             <ScrollViewer Grid.Row="4"
+                                          MinHeight="140"
                                           VerticalScrollBarVisibility="Auto"
                                           HorizontalScrollBarVisibility="Disabled">
                                 <ItemsRepeater ItemsSource="{x:Bind ViewModel.WhatIfItems}">
@@ -124,10 +125,29 @@
                             <Grid RowSpacing="6">
                                 <Grid.RowDefinitions>
                                     <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
                                     <RowDefinition Height="*" />
                                 </Grid.RowDefinitions>
                                 <TextBlock x:Name="TableHeading" Grid.Row="0" Style="{StaticResource SectionTitleTextStyle}" />
-                                <ScrollViewer Grid.Row="1"
+                                <Grid Grid.Row="1"
+                                      Background="{ThemeResource Brush.Surface.L1}"
+                                      BorderBrush="{ThemeResource Brush.Border.Hairline}"
+                                      BorderThickness="0,0,0,1"
+                                      Padding="8,5"
+                                      ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="68" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="ColHeaderMonth" Grid.Column="0" Style="{StaticResource MicroLabelTextStyle}" />
+                                    <TextBlock x:Name="ColHeaderIncome" Grid.Column="1" Style="{StaticResource MicroLabelTextStyle}" />
+                                    <TextBlock x:Name="ColHeaderExpense" Grid.Column="2" Style="{StaticResource MicroLabelTextStyle}" />
+                                    <TextBlock x:Name="ColHeaderEnding" Grid.Column="3" Style="{StaticResource MicroLabelTextStyle}" HorizontalAlignment="Right" />
+                                </Grid>
+                                <ScrollViewer Grid.Row="2"
+                                              MinHeight="180"
                                               VerticalScrollBarVisibility="Auto"
                                               HorizontalScrollBarVisibility="Disabled">
                                     <ItemsRepeater ItemsSource="{x:Bind ViewModel.MonthRows}">

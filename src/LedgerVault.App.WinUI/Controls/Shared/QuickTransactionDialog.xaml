@@ -17,6 +17,7 @@
                 </Grid.ColumnDefinitions>
                 <ToggleButton x:Name="ExpenseTab"
                               Grid.Column="0"
+                              Style="{StaticResource LedgerToggleButtonStyle}"
                               HorizontalAlignment="Stretch"
                               MinHeight="34"
                               IsChecked="True"
@@ -29,6 +30,7 @@
                 </ToggleButton>
                 <ToggleButton x:Name="IncomeTab"
                               Grid.Column="1"
+                              Style="{StaticResource LedgerToggleButtonStyle}"
                               HorizontalAlignment="Stretch"
                               MinHeight="34"
                               Tag="income"
@@ -40,6 +42,7 @@
                 </ToggleButton>
                 <ToggleButton x:Name="TransferTab"
                               Grid.Column="2"
+                              Style="{StaticResource LedgerToggleButtonStyle}"
                               HorizontalAlignment="Stretch"
                               MinHeight="34"
                               Tag="transfer"

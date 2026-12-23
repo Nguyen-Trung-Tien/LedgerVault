@@ -14,7 +14,7 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0" Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+        <StackPanel x:Name="TitlePanel" Grid.Row="0" Grid.Column="0" Spacing="2" VerticalAlignment="Center">
             <TextBlock x:Name="TitleBlock"
                        Style="{StaticResource PageTitleTextStyle}"
                        TextTrimming="CharacterEllipsis" />

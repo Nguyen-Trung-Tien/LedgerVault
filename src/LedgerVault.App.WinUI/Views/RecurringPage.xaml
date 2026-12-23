@@ -80,7 +80,8 @@
                                     </DataTemplate>
                                 </ItemsRepeater.ItemTemplate>
                             </ItemsRepeater>
-                            <shared:PaginationBar UnitLabel="lịch"
+                            <shared:PaginationBar x:Name="RulesPaginationBar"
+                                                  UnitLabel="lịch"
                                                   CurrentPage="{x:Bind ViewModel.CurrentPage, Mode=OneWay}"
                                                   PageSize="{x:Bind ViewModel.PageSize, Mode=OneWay}"
                                                   TotalItems="{x:Bind ViewModel.TotalRulesCount, Mode=OneWay}"
@@ -106,8 +107,10 @@
                                            Foreground="{ThemeResource Brush.Text.Secondary}" />
                             </StackPanel>
                         </Border>
-                        <shared:MetricKpiCard x:Name="MonthlyCard" Value="{x:Bind ViewModel.MonthlyTotalText, Mode=OneWay}" Glyph="&#xE823;" ValueTone="Warning" />
-                        <shared:MetricKpiCard x:Name="YearlyCard" Value="{x:Bind ViewModel.YearlyTotalText, Mode=OneWay}" Glyph="&#xE787;" ValueTone="Expense" />
+                        <layout:ResponsiveFormGrid Columns="2" CollapseWidth="360" ColumnSpacing="10" RowSpacing="10">
+                            <shared:MetricKpiCard x:Name="MonthlyCard" Value="{x:Bind ViewModel.MonthlyTotalText, Mode=OneWay}" Glyph="&#xE823;" ValueTone="Warning" />
+                            <shared:MetricKpiCard x:Name="YearlyCard" Value="{x:Bind ViewModel.YearlyTotalText, Mode=OneWay}" Glyph="&#xE787;" ValueTone="Expense" />
+                        </layout:ResponsiveFormGrid>
                         <shared:MetricKpiCard x:Name="DueCountCard" Value="{x:Bind ViewModel.OverdueCountText, Mode=OneWay}" Glyph="&#xE7BA;" />
                     </StackPanel>
                 </layout:AsymmetricSplitView.SecondaryContent>

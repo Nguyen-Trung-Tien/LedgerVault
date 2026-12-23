@@ -524,4 +524,61 @@
   <data name="Accounts.SaveAndAddAnother" xml:space="preserve"><value>Save &amp; add another</value></data>
   <data name="Accounts.CreateStarterBundle" xml:space="preserve"><value>Create starter wallets</value></data>
   <data name="Dashboard.QuickWallet" xml:space="preserve"><value>New Wallet</value></data>
+  <data name="Transactions.ColMain" xml:space="preserve">
+    <value>ENTRY · DATE · ACCOUNTS</value>
+  </data>
+  <data name="Transactions.ColRight" xml:space="preserve">
+    <value>AMOUNT · ACTIONS</value>
+  </data>
+  <data name="Transactions.PaginationUnit" xml:space="preserve">
+    <value>transactions</value>
+  </data>
+  <data name="Forecast.ColMonth" xml:space="preserve">
+    <value>MONTH</value>
+  </data>
+  <data name="Forecast.ColIncome" xml:space="preserve">
+    <value>INCOME</value>
+  </data>
+  <data name="Forecast.ColExpense" xml:space="preserve">
+    <value>EXPENSE</value>
+  </data>
+  <data name="Forecast.ColEnding" xml:space="preserve">
+    <value>ENDING BALANCE</value>
+  </data>
+  <data name="Import.ColDate" xml:space="preserve">
+    <value>DATE</value>
+  </data>
+  <data name="Import.ColDescription" xml:space="preserve">
+    <value>DESCRIPTION · CATEGORY</value>
+  </data>
+  <data name="Import.ColAmount" xml:space="preserve">
+    <value>AMOUNT</value>
+  </data>
+  <data name="Import.ColStatus" xml:space="preserve">
+    <value>STATUS</value>
+  </data>
+  <data name="Import.PaginationUnit" xml:space="preserve">
+    <value>rows</value>
+  </data>
+  <data name="Receipts.PaginationUnit" xml:space="preserve">
+    <value>receipts</value>
+  </data>
+  <data name="Recurring.PaginationUnit" xml:space="preserve">
+    <value>rules</value>
+  </data>
+  <data name="Settings.BackupsPaginationUnit" xml:space="preserve">
+    <value>backups</value>
+  </data>
+  <data name="Settings.AuditsPaginationUnit" xml:space="preserve">
+    <value>events</value>
+  </data>
+  <data name="Settings.AuditColEvent" xml:space="preserve">
+    <value>EVENT CODE</value>
+  </data>
+  <data name="Settings.AuditColTime" xml:space="preserve">
+    <value>TIMESTAMP</value>
+  </data>
+  <data name="Common.ErrorTitle" xml:space="preserve">
+    <value>Action failed</value>
+  </data>
 </root>
