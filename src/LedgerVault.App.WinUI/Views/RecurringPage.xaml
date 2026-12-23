@@ -66,10 +66,10 @@
                                                 <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" HorizontalAlignment="Right">
                                                     <TextBlock Text="{x:Bind FormattedAmount}" Style="{StaticResource TabularValueTextStyle}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,4,0" />
                                                     <Button Style="{StaticResource LedgerPrimaryButtonStyle}" MinHeight="30" Height="30" Padding="10,0" Tag="{x:Bind RuleId}" Click="OnPostNowClick">
-                                                        <TextBlock Text="Ghi sổ" FontSize="12" />
+                                                        <TextBlock Text="{x:Bind PostNowLabel}" FontSize="12" />
                                                     </Button>
                                                     <Button Style="{StaticResource LedgerButtonStyle}" MinHeight="30" Height="30" Padding="10,0" Tag="{x:Bind RuleId}" Click="OnSkipClick">
-                                                        <TextBlock Text="Bỏ qua" FontSize="12" />
+                                                        <TextBlock Text="{x:Bind SkipLabel}" FontSize="12" />
                                                     </Button>
                                                     <Button Style="{StaticResource LedgerDangerButtonStyle}" MinHeight="30" Height="30" MinWidth="32" Padding="0" Tag="{x:Bind RuleId}" Click="OnDeleteClick" ToolTipService.ToolTip="Xóa lịch định kỳ">
                                                         <FontIcon Glyph="&#xE74D;" FontSize="12" />

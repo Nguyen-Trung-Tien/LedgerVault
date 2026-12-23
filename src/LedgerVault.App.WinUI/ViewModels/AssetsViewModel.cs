@@ -15,7 +15,8 @@ public sealed record AssetHoldingDisplayItem(
     string ValuationText,
     string PnlText,
     string LastValuationDate,
-    bool HasCustomValuation);
+    bool HasCustomValuation,
+    string UpdateValuationLabel);
 
 public sealed partial class AssetsViewModel : ObservableObject
 {
@@ -88,7 +89,8 @@ public sealed partial class AssetsViewModel : ObservableObject
                     Fmt(h.LatestValuationMinor, h.Currency),
                     (h.UnrealizedPnlMinor >= 0 ? "+" : "") + Fmt(h.UnrealizedPnlMinor, h.Currency),
                     h.LastValuationDate,
-                    h.LastValuationDate != "—"));
+                    h.LastValuationDate != "—",
+                    _loc.GetString("Assets.UpdateValuationBtn", "Cập nhật giá")));
             }
 
             IsEmpty = Holdings.Count == 0;

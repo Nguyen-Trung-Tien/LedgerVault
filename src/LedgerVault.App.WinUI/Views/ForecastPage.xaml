@@ -13,9 +13,9 @@
         <layout:AdaptivePageShell.HeaderActions>
             <layout:ResponsiveWrapPanel HorizontalSpacing="8" VerticalSpacing="8">
                 <ComboBox x:Name="HorizonCombo" Style="{StaticResource LedgerComboBoxStyle}" Width="120" SelectionChanged="OnHorizonChanged">
-                    <ComboBoxItem Content="3 Months" Tag="3" />
-                    <ComboBoxItem Content="6 Months" Tag="6" IsSelected="True" />
-                    <ComboBoxItem Content="12 Months" Tag="12" />
+                    <ComboBoxItem x:Name="Horizon3Item" Tag="3" />
+                    <ComboBoxItem x:Name="Horizon6Item" Tag="6" IsSelected="True" />
+                    <ComboBoxItem x:Name="Horizon12Item" Tag="12" />
                 </ComboBox>
                 <Button Style="{StaticResource LedgerButtonStyle}" Click="OnResetWhatIfClick">
                     <StackPanel Orientation="Horizontal" Spacing="6">
@@ -69,7 +69,7 @@
                                                   CurrencyCode="VND"
                                                   AmountMinorChanged="OnSafetyBufferChanged" />
                                 <Button Grid.Column="1" Style="{StaticResource LedgerButtonStyle}" VerticalAlignment="Bottom" Command="{x:Bind ViewModel.SimulateCommand}">
-                                    <TextBlock Text="Apply" />
+                                    <TextBlock x:Name="ApplyBtnText" />
                                 </Button>
                             </Grid>
 

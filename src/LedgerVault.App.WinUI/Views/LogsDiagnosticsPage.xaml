@@ -18,7 +18,7 @@
                           Width="110"
                           SelectedValuePath="Tag"
                           SelectionChanged="OnLevelChanged">
-                    <ComboBoxItem Content="ALL" Tag="ALL" IsSelected="True" />
+                    <ComboBoxItem x:Name="LevelAllItem" Tag="ALL" IsSelected="True" />
                     <ComboBoxItem Content="INFO" Tag="INF" />
                     <ComboBoxItem Content="WARN" Tag="WRN" />
                     <ComboBoxItem Content="ERROR" Tag="ERR" />

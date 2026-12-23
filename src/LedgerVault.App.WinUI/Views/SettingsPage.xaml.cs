@@ -135,6 +135,14 @@ public sealed partial class SettingsPage : Page
 
     private void OnSectionChanged(object? sender, string key) => SelectSection(key);
 
+    private void OnSwitchVaultTextLoaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is TextBlock tb)
+        {
+            tb.Text = _loc.GetString("Settings.SwitchVaultBtn", "Chuyển két");
+        }
+    }
+
     private void OnBackupsPageChanged(object? sender, int page) => ViewModel.SetBackupsPage(page);
     private void OnBackupsPageSizeChanged(object? sender, int pageSize) => ViewModel.SetBackupsPageSize(pageSize);
     private void OnAuditsPageChanged(object? sender, int page) => ViewModel.SetAuditsPage(page);

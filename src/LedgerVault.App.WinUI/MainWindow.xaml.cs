@@ -702,9 +702,21 @@ public sealed partial class MainWindow : Window
             UpdateLockChrome(isLocked: false);
         }
 
-        Microsoft.UI.Xaml.Media.Animation.NavigationTransitionInfo navTransition = suppressTransition
-            ? new Microsoft.UI.Xaml.Media.Animation.SuppressNavigationTransitionInfo()
-            : new Microsoft.UI.Xaml.Media.Animation.EntranceNavigationTransitionInfo();
+        var navTransition = new Microsoft.UI.Xaml.Media.Animation.SuppressNavigationTransitionInfo();
+        var motion = App.Services.GetService<MotionPreferences>();
+        var shouldFade = !suppressTransition && !(motion?.IsReducedMotion ?? false);
+        if (shouldFade)
+        {
+            ContentFrame.OpacityTransition ??= new ScalarTransition
+            {
+                Duration = motion?.TabIndicatorDuration ?? TimeSpan.FromMilliseconds(120)
+            };
+            ContentFrame.Opacity = 0.0;
+        }
+        else
+        {
+            ContentFrame.Opacity = 1.0;
+        }
         switch (tag)
         {
             case "dashboard":
@@ -758,8 +770,13 @@ public sealed partial class MainWindow : Window
                     ? tag
                     : _loc.GetString(info.I18nKey, info.FallbackTitle);
                 var glyph = string.IsNullOrEmpty(info.Glyph) ? "\uE8F1" : info.Glyph;
-                ContentFrame.Navigate(typeof(PlaceholderPage), new PlaceholderNavArgs(title, glyph));
+                ContentFrame.Navigate(typeof(PlaceholderPage), new PlaceholderNavArgs(title, glyph), navTransition);
                 break;
+        }
+
+        if (shouldFade)
+        {
+            DispatcherQueue.TryEnqueue(() => ContentFrame.Opacity = 1.0);
         }
     }
 

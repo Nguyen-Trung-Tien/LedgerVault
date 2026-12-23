@@ -15,5 +15,8 @@
    - Mọi Card L2, Panel, Input, Table Header và Modal dùng **`BorderThickness="1"`** (`1px`), không trộn `1.5px`/`2px` cho viền khung; nút bấm không đổi `Padding`/`BorderThickness` khi hover/pressed/loading (chống giật layout).
    - **Chống vỡ viền WinUI 3 trên Chip/Tab:** Cấm dùng `CornerRadius` pill lớn (`>= 12px` hoặc `999px`) kèm viền `1px` màu tương phản cao trên `Button`/`ToggleButton` mặc định. Filter chip & tab dùng `Radius.XS` (`4px`) với `ControlTemplate` phẳng (`UseLayoutRounding="True"`, `BackgroundSizing="InnerBorderEdge"`); trạng thái Active ưu tiên nền `Brush.Badge.BrassBg` + chữ `SemiBold` + `BorderBrush="Transparent"` (không đổi `BorderThickness`).
 8. **0 Emoji Policy:** Tuyệt đối không dùng emoji trong UI/thông báo; dùng 100% `Segoe Fluent Icons`.
-9. **Keyboard-First & Reduced Motion:** Hỗ trợ đầy đủ phím tắt (`Ctrl+K`, `Ctrl+N`, `Ctrl+S`, `Ctrl+F`, `Ctrl+L`, `Ctrl+Shift+M`, `Ctrl+,`, `F5`, `Esc`), `AutomationProperties.Name` cho nút icon, và tôn trọng `UISettings.AnimationsEnabled`.
+9. **Keyboard-First, GPU Motion & Reduced Motion:**
+   - Hỗ trợ đầy đủ phím tắt (`Ctrl+K`, `Ctrl+N`, `Ctrl+S`, `Ctrl+F`, `Ctrl+L`, `Ctrl+Shift+M`, `Ctrl+,`, `F5`, `Esc`) và `AutomationProperties.Name` cho nút icon.
+   - **GPU Composition mặc định:** Ưu tiên `OpacityTransition` / `Vector3Transition` (`Scale`/`Translation`) kèm `MotionPreferences.IsReducedMotion` (tự về `0ms` khi tắt `UISettings.AnimationsEnabled`).
+   - **Cấm gây layout pass khi animate:** Không dùng `DispatcherTimer` lặp ngắn (`50ms`) để gán `Width`/`Height`/`Margin`; dùng `ScaleTransform.ScaleX` hoặc Composition animation. Chỉ gắn `ThemeShadow` lên lớp nổi tĩnh (Dialog/Drawer/Toast), **cấm gắn lên thẻ trong `ScrollViewer`**.
 10. **Dirty State Guard:** Cảnh báo khi rời trang/đóng app mà form còn thay đổi chưa lưu.

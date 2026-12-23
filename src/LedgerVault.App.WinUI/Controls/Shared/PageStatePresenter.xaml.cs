@@ -1,13 +1,15 @@
+using LedgerVault.App.WinUI.Services;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Markup;
-using Microsoft.UI.Xaml.Media.Animation;
 
 namespace LedgerVault.App.WinUI.Controls.Shared;
 
 [ContentProperty(Name = nameof(PopulatedContent))]
 public sealed partial class PageStatePresenter : UserControl
 {
+    private readonly MotionPreferences? _motion;
     private bool _hasShownPopulated;
     private UIElement? _activeElement;
     public static readonly DependencyProperty IsLoadingProperty = DependencyProperty.Register(
@@ -52,7 +54,18 @@ public sealed partial class PageStatePresenter : UserControl
     public PageStatePresenter()
     {
         InitializeComponent();
+        _motion = App.Services?.GetService<MotionPreferences>();
+        ConfigureGpuTransitions();
         UpdateVisualStates();
+    }
+
+    private void ConfigureGpuTransitions()
+    {
+        var dur = _motion?.StateSwapDuration ?? TimeSpan.FromMilliseconds(150);
+        LoadingView.OpacityTransition = new ScalarTransition { Duration = dur };
+        EmptyView.OpacityTransition = new ScalarTransition { Duration = dur };
+        ErrorView.OpacityTransition = new ScalarTransition { Duration = dur };
+        PopulatedPresenter.OpacityTransition = new ScalarTransition { Duration = dur };
     }
 
     public bool IsLoading
@@ -220,20 +233,22 @@ public sealed partial class PageStatePresenter : UserControl
         }
     }
 
-    private static void FadeIn(UIElement element)
+    private void FadeIn(UIElement element)
     {
-        var sb = new Storyboard();
-        var anim = new DoubleAnimation
+        if (_motion?.IsReducedMotion ?? false)
         {
-            From = 0.0,
-            To = 1.0,
-            Duration = new Duration(TimeSpan.FromMilliseconds(160)),
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-        };
-        Storyboard.SetTarget(anim, element);
-        Storyboard.SetTargetProperty(anim, "Opacity");
-        sb.Children.Add(anim);
-        sb.Begin();
+            element.Opacity = 1.0;
+            return;
+        }
+
+        element.Opacity = 0.0;
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (ReferenceEquals(_activeElement, element))
+            {
+                element.Opacity = 1.0;
+            }
+        });
     }
 
     private void OnEmptyActionClick(object sender, RoutedEventArgs e) => EmptyActionClick?.Invoke(this, e);

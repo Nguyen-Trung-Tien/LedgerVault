@@ -38,6 +38,10 @@ public sealed partial class ForecastPage : Page
         ScenarioHeading.Text = _loc.GetString("Forecast.ScenarioHeading", "Scenario Controls");
         LiquidCard.Label = _loc.GetString("Forecast.StartingLiquid", "STARTING LIQUID CASH");
         BufferBox.Header = _loc.GetString("Forecast.SafetyBuffer", "Safety Buffer");
+        Horizon3Item.Content = _loc.GetString("Forecast.Horizon3", "3 tháng");
+        Horizon6Item.Content = _loc.GetString("Forecast.Horizon6", "6 tháng");
+        Horizon12Item.Content = _loc.GetString("Forecast.Horizon12", "12 tháng");
+        ApplyBtnText.Text = _loc.GetString("Forecast.Apply", "Áp dụng");
         WhatIfHeading.Text = _loc.GetString("Forecast.WhatIfHeading", "WHAT-IF EVENTS (ZERO MUTATION TO LEDGER)");
         ChartHeading.Text = _loc.GetString("Forecast.ChartHeading", "Projected Cumulative Cashflow");
         TableHeading.Text = _loc.GetString("Forecast.TableHeading", "Monthly Breakdown");

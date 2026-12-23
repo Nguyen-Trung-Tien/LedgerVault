@@ -93,7 +93,7 @@ public sealed partial class BudgetsViewModel : ObservableObject
             TotalAllocatedText = Fmt(ov.TotalAllocatedMinor);
             TotalSpentText = Fmt(ov.TotalSpentMinor);
             TotalRemainingText = Fmt(ov.TotalRemainingMinor);
-            PaceSummaryText = $"Day {ov.DayOfMonth} / {ov.DaysInMonth}";
+            PaceSummaryText = _loc.Format("Budgets.PaceSummary", "Ngày {0} / {1}", ov.DayOfMonth, ov.DaysInMonth);
 
             Envelopes.Clear();
             foreach (var env in ov.Envelopes)
@@ -147,7 +147,7 @@ public sealed partial class BudgetsViewModel : ObservableObject
         var res = await _budgetService.RolloverMonthAsync(ActiveVaultId, MonthKey);
         if (res.IsSuccess)
         {
-            StatusMessage = $"Rolled over {res.Value} envelope(s) to {_currentMonth.AddMonths(1):yyyy-MM}.";
+            StatusMessage = _loc.Format("Budgets.RolloverSuccess", "Đã chuyển {0} phong bì sang tháng {1}.", res.Value, $"{_currentMonth.AddMonths(1):yyyy-MM}");
             HasStatusMessage = true;
         }
     }

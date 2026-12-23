@@ -590,4 +590,55 @@
   <data name="Forecast.DurationMonthsShort" xml:space="preserve">
     <value>{0} mo</value>
   </data>
+  <data name="Forecast.Horizon3" xml:space="preserve">
+    <value>3 Months</value>
+  </data>
+  <data name="Forecast.Horizon6" xml:space="preserve">
+    <value>6 Months</value>
+  </data>
+  <data name="Forecast.Horizon12" xml:space="preserve">
+    <value>12 Months</value>
+  </data>
+  <data name="Forecast.Apply" xml:space="preserve">
+    <value>Apply</value>
+  </data>
+  <data name="Logs.LevelAll" xml:space="preserve">
+    <value>ALL</value>
+  </data>
+  <data name="Budgets.PaceSummary" xml:space="preserve">
+    <value>Day {0} / {1}</value>
+  </data>
+  <data name="Budgets.RolloverSuccess" xml:space="preserve">
+    <value>Rolled over {0} envelope(s) to {1}.</value>
+  </data>
+  <data name="Debts.PayoffSummary" xml:space="preserve">
+    <value>{0} mo · Interest {1}</value>
+  </data>
+  <data name="Debts.DatesSummary" xml:space="preserve">
+    <value>Stmt {0} · Due {1}</value>
+  </data>
+  <data name="Debts.SnowballLabel" xml:space="preserve">
+    <value>SNOWBALL (SMALLEST BALANCE FIRST)</value>
+  </data>
+  <data name="Debts.AvalancheLabel" xml:space="preserve">
+    <value>AVALANCHE (HIGHEST APR FIRST)</value>
+  </data>
+  <data name="Import.SummaryText" xml:space="preserve">
+    <value>{0} rows · {1} ready · {2} duplicates · {3} errors</value>
+  </data>
+  <data name="Import.CommitSuccess" xml:space="preserve">
+    <value>Imported {0} entries ({1} duplicates skipped, {2} errors).</value>
+  </data>
+  <data name="Assets.UpdateValuationBtn" xml:space="preserve">
+    <value>Update price</value>
+  </data>
+  <data name="Recurring.PostNowBtn" xml:space="preserve">
+    <value>Post now</value>
+  </data>
+  <data name="Recurring.SkipBtn" xml:space="preserve">
+    <value>Skip</value>
+  </data>
+  <data name="Settings.SwitchVaultBtn" xml:space="preserve">
+    <value>Switch vault</value>
+  </data>
 </root>

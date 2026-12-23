@@ -74,7 +74,7 @@
                                                             <TextBlock Text="{x:Bind PnlText}" Style="{StaticResource TabularValueTextStyle}" FontSize="11" Foreground="{ThemeResource Brush.Status.Income}" HorizontalAlignment="Right" />
                                                         </StackPanel>
                                                         <Button Style="{StaticResource LedgerButtonStyle}" MinHeight="30" Height="30" Padding="10,0" VerticalAlignment="Center" Tag="{x:Bind}" Click="OnUpdateValuationClick">
-                                                            <TextBlock Text="Cập nhật giá" FontSize="12" />
+                                                            <TextBlock Text="{x:Bind UpdateValuationLabel}" FontSize="12" />
                                                         </Button>
                                                         <Button Style="{StaticResource LedgerDangerButtonStyle}"
                                                                 MinHeight="30" Height="30" MinWidth="32" Padding="0"

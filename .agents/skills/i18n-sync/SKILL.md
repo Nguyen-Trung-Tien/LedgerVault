@@ -20,3 +20,8 @@ Khi thêm màn hình mới, nút bấm, nhãn, tooltip, hoặc mã lỗi `ERROR_
 5. **Xác nhận 2 chiều:**
    - Chạy kiểm tra đồng bộ key `vi` ↔ `en` trong `scripts/verify.ps1` (không key thiếu, không key rỗng).
    - **Kiểm tra từ code C# → `.resw`:** Mọi key truyền vào `_loc.GetString("...")` / `_loc.Format("...")` bắt buộc phải tồn tại trong cả `Strings/vi/Resources.resw` và `Strings/en/Resources.resw` (cấm dựa vào tham số `fallback` vì sẽ làm sót bản dịch khi đổi ngôn ngữ).
+   - **Quét chuỗi hard-code chưa đi qua `_loc`:** Kiểm tra định kỳ `<ComboBoxItem Content="...">`, `<TextBlock Text="...">` trong `DataTemplate` và chuỗi nội suy `$"..."` trong `ViewModels/*.cs`:
+     ```powershell
+     Get-ChildItem "src\LedgerVault.App.WinUI\Views" -Filter *.xaml |
+       Select-String -Pattern '<ComboBoxItem Content="|<TextBlock\s+Text="(?!\{)'
+     ```

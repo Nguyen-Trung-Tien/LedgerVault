@@ -168,6 +168,7 @@ public sealed partial class LogsDiagnosticsPage : Page, IPageShortcutTarget
     {
         PageShell.Title = _loc.GetString("Nav.Logs", "Nhật ký & Chẩn đoán");
         SearchBox.PlaceholderText = _loc.GetString("Logs.SearchPlaceholder", "Lọc dòng log...");
+        LevelAllItem.Content = _loc.GetString("Logs.LevelAll", "TẤT CẢ");
         RefreshText.Text = _loc.GetString("Common.Refresh", "Làm mới");
         IntegrityButtonText.Text = _loc.GetString("Dashboard.IntegrityCheck", "Kiểm tra DB");
         CopyLogsText.Text = _loc.GetString("Logs.CopyAll", "Copy log");

@@ -191,14 +191,9 @@
         <Setter Property="Padding" Value="14" />
     </Style>
 
-    <!-- Elevated L2/L3 Card Style (subtle 3D bevel + ThemeShadow for hero/lock/about cards) -->
-    <!-- Note: set Translation="0,0,16" directly on the Border element because UIElement.Translation is not a DependencyProperty -->
+    <!-- Elevated L2 Card Style (crisp strong 1px border — NO ThemeShadow inside ScrollViewers for 60-120fps scrolling) -->
     <Style x:Key="ObsidianCardElevatedStyle" TargetType="Border" BasedOn="{StaticResource ObsidianCardStyle}">
-        <Setter Property="Shadow">
-            <Setter.Value>
-                <ThemeShadow />
-            </Setter.Value>
-        </Setter>
+        <Setter Property="BorderBrush" Value="{ThemeResource Brush.Border.Strong}" />
     </Style>
 
     <!-- Tactile Icon Badge with crisp solid 1px border -->
@@ -400,6 +395,9 @@
                             CornerRadius="{TemplateBinding CornerRadius}"
                             BackgroundSizing="InnerBorderEdge"
                             UseLayoutRounding="True">
+                        <Border.OpacityTransition>
+                            <ScalarTransition Duration="0:0:0.12" />
+                        </Border.OpacityTransition>
                         <ContentPresenter x:Name="ContentPresenter"
                                           Content="{TemplateBinding Content}"
                                           ContentTemplate="{TemplateBinding ContentTemplate}"
@@ -410,25 +408,19 @@
                             <VisualStateGroup x:Name="CommonStates">
                                 <VisualState x:Name="Normal" />
                                 <VisualState x:Name="PointerOver">
-                                    <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="RootBorder"
-                                                         Storyboard.TargetProperty="Opacity"
-                                                         To="0.88" Duration="0:0:0.08" />
-                                    </Storyboard>
+                                    <VisualState.Setters>
+                                        <Setter Target="RootBorder.Opacity" Value="0.88" />
+                                    </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="Pressed">
-                                    <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="RootBorder"
-                                                         Storyboard.TargetProperty="Opacity"
-                                                         To="0.76" Duration="0:0:0.05" />
-                                    </Storyboard>
+                                    <VisualState.Setters>
+                                        <Setter Target="RootBorder.Opacity" Value="0.76" />
+                                    </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="Disabled">
-                                    <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="RootBorder"
-                                                         Storyboard.TargetProperty="Opacity"
-                                                         To="0.45" Duration="0:0:0" />
-                                    </Storyboard>
+                                    <VisualState.Setters>
+                                        <Setter Target="RootBorder.Opacity" Value="0.45" />
+                                    </VisualState.Setters>
                                 </VisualState>
                             </VisualStateGroup>
                         </VisualStateManager.VisualStateGroups>
@@ -462,6 +454,9 @@
                             CornerRadius="{TemplateBinding CornerRadius}"
                             BackgroundSizing="InnerBorderEdge"
                             UseLayoutRounding="True">
+                        <Border.OpacityTransition>
+                            <ScalarTransition Duration="0:0:0.12" />
+                        </Border.OpacityTransition>
                         <ContentPresenter x:Name="ContentPresenter"
                                           Content="{TemplateBinding Content}"
                                           ContentTemplate="{TemplateBinding ContentTemplate}"
@@ -473,70 +468,42 @@
                             <VisualStateGroup x:Name="CommonStates">
                                 <VisualState x:Name="Normal" />
                                 <VisualState x:Name="PointerOver">
-                                    <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="RootBorder"
-                                                         Storyboard.TargetProperty="Opacity"
-                                                         To="0.88" Duration="0:0:0.08" />
-                                    </Storyboard>
+                                    <VisualState.Setters>
+                                        <Setter Target="RootBorder.Opacity" Value="0.88" />
+                                    </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="Pressed">
-                                    <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="RootBorder"
-                                                         Storyboard.TargetProperty="Opacity"
-                                                         To="0.76" Duration="0:0:0.05" />
-                                    </Storyboard>
+                                    <VisualState.Setters>
+                                        <Setter Target="RootBorder.Opacity" Value="0.76" />
+                                    </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="Disabled">
-                                    <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="RootBorder"
-                                                         Storyboard.TargetProperty="Opacity"
-                                                         To="0.45" Duration="0:0:0" />
-                                    </Storyboard>
+                                    <VisualState.Setters>
+                                        <Setter Target="RootBorder.Opacity" Value="0.45" />
+                                    </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="Checked">
-                                    <Storyboard>
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="RootBorder" Storyboard.TargetProperty="Background">
-                                            <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource Brush.Badge.BrassBg}" />
-                                        </ObjectAnimationUsingKeyFrames>
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="RootBorder" Storyboard.TargetProperty="BorderBrush">
-                                            <DiscreteObjectKeyFrame KeyTime="0" Value="Transparent" />
-                                        </ObjectAnimationUsingKeyFrames>
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ContentPresenter" Storyboard.TargetProperty="Foreground">
-                                            <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource Brush.Accent.Signature}" />
-                                        </ObjectAnimationUsingKeyFrames>
-                                    </Storyboard>
+                                    <VisualState.Setters>
+                                        <Setter Target="RootBorder.Background" Value="{ThemeResource Brush.Badge.BrassBg}" />
+                                        <Setter Target="RootBorder.BorderBrush" Value="Transparent" />
+                                        <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource Brush.Accent.Signature}" />
+                                    </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="CheckedPointerOver">
-                                    <Storyboard>
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="RootBorder" Storyboard.TargetProperty="Background">
-                                            <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource Brush.Badge.BrassBg}" />
-                                        </ObjectAnimationUsingKeyFrames>
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="RootBorder" Storyboard.TargetProperty="BorderBrush">
-                                            <DiscreteObjectKeyFrame KeyTime="0" Value="Transparent" />
-                                        </ObjectAnimationUsingKeyFrames>
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ContentPresenter" Storyboard.TargetProperty="Foreground">
-                                            <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource Brush.Accent.Signature}" />
-                                        </ObjectAnimationUsingKeyFrames>
-                                        <DoubleAnimation Storyboard.TargetName="RootBorder"
-                                                         Storyboard.TargetProperty="Opacity"
-                                                         To="0.88" Duration="0:0:0.08" />
-                                    </Storyboard>
+                                    <VisualState.Setters>
+                                        <Setter Target="RootBorder.Background" Value="{ThemeResource Brush.Badge.BrassBg}" />
+                                        <Setter Target="RootBorder.BorderBrush" Value="Transparent" />
+                                        <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource Brush.Accent.Signature}" />
+                                        <Setter Target="RootBorder.Opacity" Value="0.88" />
+                                    </VisualState.Setters>
                                 </VisualState>
                                 <VisualState x:Name="CheckedPressed">
-                                    <Storyboard>
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="RootBorder" Storyboard.TargetProperty="Background">
-                                            <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource Brush.Badge.BrassBg}" />
-                                        </ObjectAnimationUsingKeyFrames>
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="RootBorder" Storyboard.TargetProperty="BorderBrush">
-                                            <DiscreteObjectKeyFrame KeyTime="0" Value="Transparent" />
-                                        </ObjectAnimationUsingKeyFrames>
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ContentPresenter" Storyboard.TargetProperty="Foreground">
-                                            <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource Brush.Accent.Signature}" />
-                                        </ObjectAnimationUsingKeyFrames>
-                                        <DoubleAnimation Storyboard.TargetName="RootBorder"
-                                                         Storyboard.TargetProperty="Opacity"
-                                                         To="0.76" Duration="0:0:0.05" />
-                                    </Storyboard>
+                                    <VisualState.Setters>
+                                        <Setter Target="RootBorder.Background" Value="{ThemeResource Brush.Badge.BrassBg}" />
+                                        <Setter Target="RootBorder.BorderBrush" Value="Transparent" />
+                                        <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource Brush.Accent.Signature}" />
+                                        <Setter Target="RootBorder.Opacity" Value="0.76" />
+                                    </VisualState.Setters>
                                 </VisualState>
                             </VisualStateGroup>
                         </VisualStateManager.VisualStateGroups>

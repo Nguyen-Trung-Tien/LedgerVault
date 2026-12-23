@@ -85,8 +85,8 @@ public sealed partial class DebtsViewModel : ObservableObject
 
             TotalDebtText = Fmt(ov.TotalDebtMinor);
             TotalMinPaymentText = Fmt(ov.TotalMinimumPaymentMinor);
-            SnowballSummaryText = $"{ov.Comparison.Snowball.MonthsToPayoff} mo · Interest {Fmt(ov.Comparison.Snowball.TotalInterestMinor)}";
-            AvalancheSummaryText = $"{ov.Comparison.Avalanche.MonthsToPayoff} mo · Interest {Fmt(ov.Comparison.Avalanche.TotalInterestMinor)}";
+            SnowballSummaryText = _loc.Format("Debts.PayoffSummary", "{0} tháng · Lãi {1}", ov.Comparison.Snowball.MonthsToPayoff, Fmt(ov.Comparison.Snowball.TotalInterestMinor));
+            AvalancheSummaryText = _loc.Format("Debts.PayoffSummary", "{0} tháng · Lãi {1}", ov.Comparison.Avalanche.MonthsToPayoff, Fmt(ov.Comparison.Avalanche.TotalInterestMinor));
             InterestSavingsText = Fmt(Math.Max(0L, ov.Comparison.InterestSavedByAvalancheMinor));
 
             Debts.Clear();
@@ -99,7 +99,7 @@ public sealed partial class DebtsViewModel : ObservableObject
                     Fmt(d.CurrentBalanceMinor, d.Currency),
                     d.CreditLimitMinor > 0 ? Fmt(d.CreditLimitMinor, d.Currency) : "—",
                     $"{d.AnnualInterestRatePercent:0.##}% APR",
-                    $"Stmt {d.NextStatementDate} · Due {d.NextDueDate}",
+                    _loc.Format("Debts.DatesSummary", "Sao kê {0} · Hạn {1}", d.NextStatementDate, d.NextDueDate),
                     inst));
             }
 

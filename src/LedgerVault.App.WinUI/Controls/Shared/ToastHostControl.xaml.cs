@@ -1,4 +1,5 @@
 using LedgerVault.App.WinUI.Services;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -15,8 +16,8 @@ namespace LedgerVault.App.WinUI.Controls.Shared;
 public sealed partial class ToastHostControl : UserControl
 {
     private const int MaxVisibleToasts = 3;
-    private const int TickIntervalMs = 50;
 
+    private readonly MotionPreferences? _motion;
     private readonly List<ToastEntry> _entries = [];
     private ToastNotificationService? _service;
     private bool _isCompactWidth;
@@ -24,6 +25,7 @@ public sealed partial class ToastHostControl : UserControl
     public ToastHostControl()
     {
         InitializeComponent();
+        _motion = App.Services?.GetService<MotionPreferences>();
         SizeChanged += (_, _) => ApplyResponsiveLayout();
     }
 
@@ -90,7 +92,7 @@ public sealed partial class ToastHostControl : UserControl
         ToastStack.Children.Add(entry.Root);
 
         PlayEnterAnimation(entry.Root);
-        entry.Timer.Start();
+        StartCountdown(entry);
     }
 
     private ToastEntry BuildToastCard(ToastNotification toast)
@@ -120,11 +122,14 @@ public sealed partial class ToastHostControl : UserControl
             MinWidth = _isCompactWidth ? 0 : 300,
             MaxWidth = _isCompactWidth ? double.PositiveInfinity : 400,
             HorizontalAlignment = _isCompactWidth ? HorizontalAlignment.Stretch : HorizontalAlignment.Right,
-            RenderTransform = new TranslateTransform { Y = 18 },
             Opacity = 0,
             Shadow = new ThemeShadow(),
-            Translation = new System.Numerics.Vector3(0, 0, 24)
+            Translation = new System.Numerics.Vector3(0, 14, 24)
         };
+        var panelDur = _motion?.PanelSlideDuration ?? TimeSpan.FromMilliseconds(200);
+        var fadeDur = _motion?.StateSwapDuration ?? TimeSpan.FromMilliseconds(160);
+        cardBorder.OpacityTransition = new ScalarTransition { Duration = fadeDur };
+        cardBorder.TranslationTransition = new Vector3Transition { Duration = panelDur };
 
         var outerGrid = new Grid();
         outerGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -249,10 +254,12 @@ public sealed partial class ToastHostControl : UserControl
         var progressFill = new Border
         {
             Height = 3,
-            HorizontalAlignment = HorizontalAlignment.Left,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
             Background = accentBrush,
             CornerRadius = new CornerRadius(0, 0, 0, 8),
-            Opacity = 0.75
+            Opacity = 0.75,
+            RenderTransformOrigin = new Windows.Foundation.Point(0, 0.5),
+            RenderTransform = new ScaleTransform { ScaleX = 1.0 }
         };
         progressTrack.Child = progressFill;
         Grid.SetRow(progressTrack, 1);
@@ -261,35 +268,69 @@ public sealed partial class ToastHostControl : UserControl
         cardBorder.Child = outerGrid;
 
         var timer = DispatcherQueue.CreateTimer();
-        timer.Interval = TimeSpan.FromMilliseconds(TickIntervalMs);
+        timer.IsRepeating = false;
 
-        var entry = new ToastEntry(toast, cardBorder, progressFill, progressTrack, timer);
+        var entry = new ToastEntry(toast, cardBorder, progressFill, timer);
 
         closeBtn.Click += (_, _) => DismissEntry(entry);
-        cardBorder.PointerEntered += (_, _) => entry.IsPaused = true;
-        cardBorder.PointerExited += (_, _) => entry.IsPaused = false;
-
-        timer.Tick += (_, _) =>
-        {
-            if (entry.IsDismissing || entry.IsPaused)
-            {
-                return;
-            }
-
-            entry.ElapsedMs += TickIntervalMs;
-            var remainingRatio = Math.Clamp(1.0 - (double)entry.ElapsedMs / toast.DurationMs, 0.0, 1.0);
-            if (progressTrack.ActualWidth > 0)
-            {
-                progressFill.Width = progressTrack.ActualWidth * remainingRatio;
-            }
-
-            if (entry.ElapsedMs >= toast.DurationMs)
-            {
-                DismissEntry(entry);
-            }
-        };
+        cardBorder.PointerEntered += (_, _) => PauseCountdown(entry);
+        cardBorder.PointerExited += (_, _) => ResumeCountdown(entry);
+        timer.Tick += (_, _) => DismissEntry(entry);
 
         return entry;
+    }
+
+    private void StartCountdown(ToastEntry entry)
+    {
+        entry.RemainingMs = Math.Max(100, entry.Toast.DurationMs);
+        entry.StartedAtUtc = DateTimeOffset.UtcNow;
+        entry.Timer.Interval = TimeSpan.FromMilliseconds(entry.RemainingMs);
+        entry.Timer.Start();
+
+        if (!(_motion?.IsReducedMotion ?? false) && entry.ProgressFill.RenderTransform is ScaleTransform st)
+        {
+            st.ScaleX = 1.0;
+            var sb = new Storyboard();
+            var shrink = new DoubleAnimation
+            {
+                From = 1.0,
+                To = 0.0,
+                Duration = new Duration(TimeSpan.FromMilliseconds(entry.RemainingMs))
+            };
+            Storyboard.SetTarget(shrink, st);
+            Storyboard.SetTargetProperty(shrink, "ScaleX");
+            sb.Children.Add(shrink);
+            entry.ProgressStoryboard = sb;
+            sb.Begin();
+        }
+    }
+
+    private static void PauseCountdown(ToastEntry entry)
+    {
+        if (entry.IsDismissing || entry.IsPaused)
+        {
+            return;
+        }
+
+        entry.IsPaused = true;
+        entry.Timer.Stop();
+        var elapsed = (DateTimeOffset.UtcNow - entry.StartedAtUtc).TotalMilliseconds;
+        entry.RemainingMs = Math.Max(0, entry.RemainingMs - elapsed);
+        entry.ProgressStoryboard?.Pause();
+    }
+
+    private static void ResumeCountdown(ToastEntry entry)
+    {
+        if (entry.IsDismissing || !entry.IsPaused)
+        {
+            return;
+        }
+
+        entry.IsPaused = false;
+        entry.StartedAtUtc = DateTimeOffset.UtcNow;
+        entry.Timer.Interval = TimeSpan.FromMilliseconds(Math.Max(50, entry.RemainingMs));
+        entry.Timer.Start();
+        entry.ProgressStoryboard?.Resume();
     }
 
     private void DismissEntry(ToastEntry entry)
@@ -301,74 +342,59 @@ public sealed partial class ToastHostControl : UserControl
 
         entry.IsDismissing = true;
         entry.Timer.Stop();
+        entry.ProgressStoryboard?.Stop();
+        entry.ProgressStoryboard = null;
         _entries.Remove(entry);
 
-        var sb = new Storyboard();
-        var fadeOut = new DoubleAnimation
+        if (_motion?.IsReducedMotion ?? false)
         {
-            To = 0,
-            Duration = new Duration(TimeSpan.FromMilliseconds(180)),
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
-        };
-        Storyboard.SetTarget(fadeOut, entry.Root);
-        Storyboard.SetTargetProperty(fadeOut, "Opacity");
+            ToastStack.Children.Remove(entry.Root);
+            return;
+        }
 
-        var slideDown = new DoubleAnimation
+        entry.Root.Opacity = 0;
+        entry.Root.Translation = new System.Numerics.Vector3(0, 12, 24);
+
+        var cleanup = DispatcherQueue.CreateTimer();
+        cleanup.IsRepeating = false;
+        cleanup.Interval = _motion?.StateSwapDuration ?? TimeSpan.FromMilliseconds(180);
+        cleanup.Tick += (_, _) =>
         {
-            To = 12,
-            Duration = new Duration(TimeSpan.FromMilliseconds(180)),
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
+            cleanup.Stop();
+            ToastStack.Children.Remove(entry.Root);
         };
-        Storyboard.SetTarget(slideDown, entry.Root.RenderTransform);
-        Storyboard.SetTargetProperty(slideDown, "Y");
-
-        sb.Children.Add(fadeOut);
-        sb.Children.Add(slideDown);
-        sb.Completed += (_, _) => ToastStack.Children.Remove(entry.Root);
-        sb.Begin();
+        cleanup.Start();
     }
 
-    private static void PlayEnterAnimation(Border card)
+    private void PlayEnterAnimation(Border card)
     {
-        var sb = new Storyboard();
-        var fadeIn = new DoubleAnimation
+        if (_motion?.IsReducedMotion ?? false)
         {
-            From = 0,
-            To = 1,
-            Duration = new Duration(TimeSpan.FromMilliseconds(220)),
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-        };
-        Storyboard.SetTarget(fadeIn, card);
-        Storyboard.SetTargetProperty(fadeIn, "Opacity");
+            card.Opacity = 1;
+            card.Translation = new System.Numerics.Vector3(0, 0, 24);
+            return;
+        }
 
-        var slideUp = new DoubleAnimation
+        DispatcherQueue.TryEnqueue(() =>
         {
-            From = 18,
-            To = 0,
-            Duration = new Duration(TimeSpan.FromMilliseconds(240)),
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-        };
-        Storyboard.SetTarget(slideUp, card.RenderTransform);
-        Storyboard.SetTargetProperty(slideUp, "Y");
-
-        sb.Children.Add(fadeIn);
-        sb.Children.Add(slideUp);
-        sb.Begin();
+            card.Opacity = 1;
+            card.Translation = new System.Numerics.Vector3(0, 0, 24);
+        });
     }
 
     private sealed class ToastEntry(
         ToastNotification toast,
         Border root,
         Border progressFill,
-        Border progressTrack,
         DispatcherQueueTimer timer)
     {
         public ToastNotification Toast { get; } = toast;
         public Border Root { get; } = root;
         public Border ProgressFill { get; } = progressFill;
-        public Border ProgressTrack { get; } = progressTrack;
         public DispatcherQueueTimer Timer { get; } = timer;
-        public int ElapsedMs { get; set; }
+        public Storyboard? ProgressStoryboard { get; set; }
+        public DateTimeOffset StartedAtUtc { get; set; }
+        public double RemainingMs { get; set; }
         public bool IsPaused { get; set; }
         public bool IsDismissing { get; set; }
     }

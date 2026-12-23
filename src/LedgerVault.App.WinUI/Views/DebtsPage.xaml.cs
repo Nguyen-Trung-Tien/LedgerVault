@@ -49,8 +49,8 @@ public sealed partial class DebtsPage : Page
         SimulatorHeading.Text = _loc.GetString("Debts.SimulatorHeading", "Snowball vs Avalanche Simulator");
         ExtraPaymentBox.Header = _loc.GetString("Debts.ExtraPayment", "Extra Monthly Payment");
         SimulateBtnText.Text = _loc.GetString("Debts.Simulate", "Recalculate");
-        SnowballCard.Label = "SNOWBALL (SMALLEST BALANCE FIRST)";
-        AvalancheCard.Label = "AVALANCHE (HIGHEST APR FIRST)";
+        SnowballCard.Label = _loc.GetString("Debts.SnowballLabel", "SNOWBALL (TRẢ NỢ NHỎ TRƯỚC)");
+        AvalancheCard.Label = _loc.GetString("Debts.AvalancheLabel", "AVALANCHE (TRẢ LÃI CAO TRƯỚC)");
         SavingsCard.Label = _loc.GetString("Debts.InterestSaved", "INTEREST SAVED BY AVALANCHE");
         StatePresenter.EmptyTitle = _loc.GetString("Debts.EmptyTitle", "Chưa có thẻ tín dụng hoặc hồ sơ nợ");
         StatePresenter.EmptyDescription = _loc.GetString("Debts.EmptyDesc", "Cấu hình thẻ tín dụng hoặc khoản vay để theo dõi ngày sao kê, hạn thanh toán và mô phỏng Snowball vs Avalanche.");

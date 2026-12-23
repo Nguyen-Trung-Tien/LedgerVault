@@ -127,7 +127,7 @@ public sealed partial class ImportWizardViewModel : ObservableObject
             RefreshPreviewPage();
 
             HasPreview = _allPreviewRows.Count > 0;
-            SummaryText = $"{res.Value.TotalRows} rows · {res.Value.ValidRows} ready · {res.Value.DuplicateRows} duplicates · {res.Value.ErrorRows} errors";
+            SummaryText = _loc.Format("Import.SummaryText", "{0} dòng · {1} hợp lệ · {2} trùng · {3} lỗi", res.Value.TotalRows, res.Value.ValidRows, res.Value.DuplicateRows, res.Value.ErrorRows);
         }
         finally
         {
@@ -157,7 +157,7 @@ public sealed partial class ImportWizardViewModel : ObservableObject
                 return;
             }
 
-            StatusMessage = $"Imported {res.Value.ImportedRows} entries ({res.Value.SkippedDuplicates} duplicates skipped, {res.Value.ErrorRows} errors).";
+            StatusMessage = _loc.Format("Import.CommitSuccess", "Đã nhập {0} giao dịch (bỏ qua {1} trùng, {2} lỗi).", res.Value.ImportedRows, res.Value.SkippedDuplicates, res.Value.ErrorRows);
             HasStatusMessage = true;
             _lastPreview = null;
             _allPreviewRows.Clear();

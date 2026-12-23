@@ -14,7 +14,9 @@ public sealed record RecurringDisplayItem(
     string NextDueDate,
     string DueBucket,
     string FormattedAmount,
-    bool IsActive);
+    bool IsActive,
+    string PostNowLabel,
+    string SkipLabel);
 
 public sealed partial class RecurringViewModel : ObservableObject
 {
@@ -140,7 +142,9 @@ public sealed partial class RecurringViewModel : ObservableObject
                     r.Rule.NextDueDate,
                     bucketLabel,
                     LocaleFormatter.FormatMoney(r.AmountMinor, r.Currency, lang, masked),
-                    r.Rule.IsActive));
+                    r.Rule.IsActive,
+                    _loc.GetString("Recurring.PostNowBtn", "Ghi sổ"),
+                    _loc.GetString("Recurring.SkipBtn", "Bỏ qua")));
             }
 
             _allRules = items;

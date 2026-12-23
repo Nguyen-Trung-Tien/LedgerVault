@@ -138,7 +138,7 @@
                                                         Padding="12,4"
                                                         Tag="{x:Bind Id}"
                                                         Click="OnSwitchVaultClick">
-                                                    <TextBlock Text="Chuyển két" FontSize="12" />
+                                                    <TextBlock FontSize="12" Loaded="OnSwitchVaultTextLoaded" />
                                                 </Button>
                                                 <Button Style="{StaticResource LedgerDangerButtonStyle}"
                                                         MinHeight="28" Height="28" MinWidth="30" Padding="0"
