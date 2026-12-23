@@ -41,6 +41,20 @@ Khi người dùng báo giao diện bị cắt không cuộn được, cuộn ch
    - Triệu chứng: `dotnet build` xanh và `vi == en` nhưng đổi ngôn ngữ vẫn hiện chuỗi fallback tiếng Việt vì khóa chưa tồn tại trong `Strings/{vi|en}/Resources.resw`.
    - Cách sửa: luôn thêm khóa vào cả `vi/Resources.resw` lẫn `en/Resources.resw` và chạy script quét bên dưới.
 
+9. **Hiển thị mã lỗi kỹ thuật thô lên tiêu đề thông báo (`IO_FILE_NOT_FOUND`, `INTERNAL_UNEXPECTED`):**
+   - Triệu chứng: `InfoBar Title="{x:Bind ViewModel.ErrorCode}"` hoặc `_toast.ShowError(ErrorCode, msg)` in mã kỹ thuật `UPPER_SNAKE_CASE` ra màn hình.
+   - Cách sửa: bỏ `Title` mã lỗi trên `InfoBar` và dùng `_loc.GetString("Common.ErrorTitle", "Đã xảy ra lỗi")` cho tiêu đề `Toast`. Chỉ giữ mã kỹ thuật ở dòng phụ nhỏ màu xám trong `ErrorState.xaml` kèm nút *Copy details*.
+
+10. **Giật layout khi bật/tắt `Switch` / `ToggleButton` / `FilterChip`:**
+    - Triệu chứng: thanh công cụ hoặc các nút kế bên bị nhảy ngang mỗi lần bấm chuyển trạng thái.
+    - Cách sửa:
+      - `ToggleSwitch` trong toolbar dùng chung 1 nhãn cho cả `OnContent` và `OffContent` (cấm đổi giữa `"Active only"` / `"Show archived"`).
+      - `ToggleButton` và `FilterChip` giữ cố định `FontWeight="Medium"` ở mọi `VisualState` (cấm đổi `Normal` ↔ `SemiBold` khi checked/active).
+
+11. **Ô nhập tiền dùng `NumberBox` (`double`) thay vì `ui:CurrencyInput` (`long`):**
+    - Triệu chứng: không có phân tách hàng nghìn trực tiếp khi gõ (`10000000`), khó đọc và vi phạm lệnh đỏ cấm `double` cho tiền tệ.
+    - Cách sửa: mọi ô nhập tiền bắt buộc dùng `ui:CurrencyInput` + backing field `long` (`*Minor`); chỉ dùng `NumberBox` cho số nguyên nhỏ/%, ngày 1–28, số tháng, chỉ số cột, phút tự khóa.
+
 ## Lệnh PowerShell rà soát nhanh (chạy từ repo root)
 
 ```powershell
@@ -57,4 +71,9 @@ $code = Get-ChildItem "src\LedgerVault.App.WinUI" -Recurse -Include *.cs | Where
 } | Sort-Object -Unique
 "vi=$($vi.Count) en=$($en.Count) missingFromResw=$(($code | ? { $_ -notin $vi -or $_ -notin $en }).Count)"
 $code | ? { $_ -notin $vi -or $_ -notin $en }
+
+# 3. Tìm mã lỗi thô trên Title/Toast và NumberBox nhập tiền tiềm ẩn
+Get-ChildItem "src\LedgerVault.App.WinUI" -Recurse -Include *.xaml,*.cs |
+  Where-Object { $_.FullName -notmatch "\\bin\\|\\obj\\" } |
+  Select-String -Pattern 'Title="\{x:Bind ViewModel\.ErrorCode|ShowError\(.*ErrorCode|NumberBox.*(Amount|Payment|Buffer|Price|Budget|Salary|Balance)'
 ```

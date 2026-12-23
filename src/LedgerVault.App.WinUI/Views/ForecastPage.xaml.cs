@@ -20,6 +20,7 @@ public sealed partial class ForecastPage : Page
         ViewModel = App.Services.GetRequiredService<ForecastViewModel>();
         _loc = App.Services.GetRequiredService<LocalizationService>();
         InitializeComponent();
+        BufferBox.SetMinorValue(ViewModel.SafetyBufferMinor);
         ApplyLocalizedText();
         Loaded += async (_, _) =>
         {
@@ -47,6 +48,11 @@ public sealed partial class ForecastPage : Page
     }
 
     private void OnRetryClick(object sender, RoutedEventArgs e) => _ = ViewModel.SimulateAsync();
+
+    private void OnSafetyBufferChanged(object? sender, long? amountMinor)
+    {
+        ViewModel.SafetyBufferMinor = Math.Max(0L, amountMinor ?? 0L);
+    }
     private async void OnResetWhatIfClick(object sender, RoutedEventArgs e) => await ViewModel.ResetWhatIfAsync();
 
     private async void OnHorizonChanged(object sender, SelectionChangedEventArgs e)

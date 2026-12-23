@@ -92,8 +92,9 @@ public sealed partial class AccountsPage : Page
         TotalAssetsCard.Label = _loc.GetString("Accounts.TotalAssets", "TỔNG TÀI SẢN");
         TotalLiabilitiesCard.Label = _loc.GetString("Accounts.TotalLiabilities", "TỔNG NỢ PHẢI TRẢ");
         CountCard.Label = _loc.GetString("Accounts.CountLabel", "SỐ TÀI KHOẢN");
-        ShowArchivedToggle.OffContent = _loc.GetString("Accounts.ActiveOnly", "Active only");
-        ShowArchivedToggle.OnContent = _loc.GetString("Accounts.ShowArchived", "Show archived");
+        var archivedLabel = _loc.GetString("Accounts.ShowArchived", "Show archived");
+        ShowArchivedToggle.OffContent = archivedLabel;
+        ShowArchivedToggle.OnContent = archivedLabel;
         EmptyStateView.Title = _loc.GetString("Accounts.EmptyTitle", "No accounts or wallets yet");
         EmptyStateView.Description = _loc.GetString("Accounts.Empty", "Create your first cash wallet, bank account, credit card, or savings account to start tracking real balances.");
         EmptyStateView.ActionText = _loc.GetString("Accounts.AddButton", "Add Wallet");

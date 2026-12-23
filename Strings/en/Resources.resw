@@ -581,4 +581,13 @@
   <data name="Common.ErrorTitle" xml:space="preserve">
     <value>Action failed</value>
   </data>
+  <data name="Forecast.AlertNegative" xml:space="preserve">
+    <value>Cashflow alert: {0} month(s) projected negative balance!</value>
+  </data>
+  <data name="Forecast.AlertBelowBuffer" xml:space="preserve">
+    <value>Warning: {0} month(s) drop below safety buffer.</value>
+  </data>
+  <data name="Forecast.DurationMonthsShort" xml:space="preserve">
+    <value>{0} mo</value>
+  </data>
 </root>

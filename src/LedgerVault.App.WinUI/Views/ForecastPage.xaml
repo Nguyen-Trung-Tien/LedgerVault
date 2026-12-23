@@ -5,6 +5,7 @@
     xmlns:charts="using:LedgerVault.App.WinUI.Controls.Charts"
     xmlns:layout="using:LedgerVault.App.WinUI.Controls.Layout"
     xmlns:shared="using:LedgerVault.App.WinUI.Controls.Shared"
+    xmlns:ui="using:LedgerVault.App.WinUI.Controls.UI"
     xmlns:vm="using:LedgerVault.App.WinUI.ViewModels"
     Background="{ThemeResource Brush.Canvas}">
 
@@ -63,7 +64,10 @@
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <NumberBox x:Name="BufferBox" Grid.Column="0" Style="{StaticResource LedgerNumberBoxStyle}" Minimum="0" Value="{x:Bind ViewModel.SafetyBuffer, Mode=TwoWay}" />
+                                <ui:CurrencyInput x:Name="BufferBox"
+                                                  Grid.Column="0"
+                                                  CurrencyCode="VND"
+                                                  AmountMinorChanged="OnSafetyBufferChanged" />
                                 <Button Grid.Column="1" Style="{StaticResource LedgerButtonStyle}" VerticalAlignment="Bottom" Command="{x:Bind ViewModel.SimulateCommand}">
                                     <TextBlock Text="Apply" />
                                 </Button>

@@ -22,6 +22,7 @@ public sealed partial class DebtsPage : Page
         _vaultService = App.Services.GetRequiredService<IVaultService>();
         _dialogService = App.Services.GetRequiredService<DialogService>();
         InitializeComponent();
+        ExtraPaymentBox.SetMinorValue(ViewModel.ExtraMonthlyPaymentMinor);
         ApplyLocalizedText();
         Loaded += async (_, _) => await ViewModel.LoadAsync();
         Unloaded += OnUnloaded;
@@ -57,6 +58,11 @@ public sealed partial class DebtsPage : Page
     }
 
     private void OnRetryClick(object sender, RoutedEventArgs e) => _ = ViewModel.LoadAsync();
+
+    private void OnExtraPaymentChanged(object? sender, long? amountMinor)
+    {
+        ViewModel.ExtraMonthlyPaymentMinor = Math.Max(0L, amountMinor ?? 0L);
+    }
 
     private async void OnDeleteDebtProfileClick(object sender, RoutedEventArgs e)
     {

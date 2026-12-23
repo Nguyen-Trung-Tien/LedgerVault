@@ -4,6 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:layout="using:LedgerVault.App.WinUI.Controls.Layout"
     xmlns:shared="using:LedgerVault.App.WinUI.Controls.Shared"
+    xmlns:ui="using:LedgerVault.App.WinUI.Controls.UI"
     xmlns:vm="using:LedgerVault.App.WinUI.ViewModels"
     Background="{ThemeResource Brush.Canvas}">
 
@@ -105,11 +106,10 @@
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <NumberBox x:Name="ExtraPaymentBox"
-                                           Grid.Column="0"
-                                           Style="{StaticResource LedgerNumberBoxStyle}"
-                                           Minimum="0"
-                                           Value="{x:Bind ViewModel.ExtraMonthlyPayment, Mode=TwoWay}" />
+                                <ui:CurrencyInput x:Name="ExtraPaymentBox"
+                                                  Grid.Column="0"
+                                                  CurrencyCode="VND"
+                                                  AmountMinorChanged="OnExtraPaymentChanged" />
                                 <Button Grid.Column="1" Style="{StaticResource LedgerPrimaryButtonStyle}" VerticalAlignment="Bottom" Command="{x:Bind ViewModel.LoadCommand}">
                                     <TextBlock x:Name="SimulateBtnText" />
                                 </Button>

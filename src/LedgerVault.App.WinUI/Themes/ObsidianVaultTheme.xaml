@@ -383,6 +383,7 @@
         <Setter Property="MinHeight" Value="28" />
         <Setter Property="Padding" Value="12,4" />
         <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontWeight" Value="Medium" />
         <Setter Property="FontFamily" Value="{StaticResource Font.UI}" />
         <Setter Property="CornerRadius" Value="{StaticResource Radius.XS}" />
         <Setter Property="BorderThickness" Value="1" />
@@ -446,6 +447,7 @@
         <Setter Property="MinHeight" Value="30" />
         <Setter Property="Padding" Value="10,4" />
         <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontWeight" Value="Medium" />
         <Setter Property="FontFamily" Value="{StaticResource Font.UI}" />
         <Setter Property="UseLayoutRounding" Value="True" />
         <Setter Property="UseSystemFocusVisuals" Value="True" />
@@ -501,9 +503,6 @@
                                         <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ContentPresenter" Storyboard.TargetProperty="Foreground">
                                             <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource Brush.Accent.Signature}" />
                                         </ObjectAnimationUsingKeyFrames>
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ContentPresenter" Storyboard.TargetProperty="FontWeight">
-                                            <DiscreteObjectKeyFrame KeyTime="0" Value="SemiBold" />
-                                        </ObjectAnimationUsingKeyFrames>
                                     </Storyboard>
                                 </VisualState>
                                 <VisualState x:Name="CheckedPointerOver">
@@ -516,9 +515,6 @@
                                         </ObjectAnimationUsingKeyFrames>
                                         <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ContentPresenter" Storyboard.TargetProperty="Foreground">
                                             <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource Brush.Accent.Signature}" />
-                                        </ObjectAnimationUsingKeyFrames>
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ContentPresenter" Storyboard.TargetProperty="FontWeight">
-                                            <DiscreteObjectKeyFrame KeyTime="0" Value="SemiBold" />
                                         </ObjectAnimationUsingKeyFrames>
                                         <DoubleAnimation Storyboard.TargetName="RootBorder"
                                                          Storyboard.TargetProperty="Opacity"
@@ -535,9 +531,6 @@
                                         </ObjectAnimationUsingKeyFrames>
                                         <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ContentPresenter" Storyboard.TargetProperty="Foreground">
                                             <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource Brush.Accent.Signature}" />
-                                        </ObjectAnimationUsingKeyFrames>
-                                        <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ContentPresenter" Storyboard.TargetProperty="FontWeight">
-                                            <DiscreteObjectKeyFrame KeyTime="0" Value="SemiBold" />
                                         </ObjectAnimationUsingKeyFrames>
                                         <DoubleAnimation Storyboard.TargetName="RootBorder"
                                                          Storyboard.TargetProperty="Opacity"

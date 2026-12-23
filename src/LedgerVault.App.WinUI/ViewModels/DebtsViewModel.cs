@@ -26,7 +26,7 @@ public sealed partial class DebtsViewModel : ObservableObject
     public ObservableCollection<DebtDisplayItem> Debts { get; } = [];
     public ObservableCollection<AccountSummary> AllAccounts { get; } = [];
 
-    [ObservableProperty] public partial double ExtraMonthlyPayment { get; set; } = 1_000_000;
+    [ObservableProperty] public partial long ExtraMonthlyPaymentMinor { get; set; } = 1_000_000;
     [ObservableProperty] public partial string TotalDebtText { get; set; } = "0 ₫";
     [ObservableProperty] public partial string TotalMinPaymentText { get; set; } = "0 ₫";
     [ObservableProperty] public partial string SnowballSummaryText { get; set; } = "—";
@@ -68,7 +68,7 @@ public sealed partial class DebtsViewModel : ObservableObject
                 foreach (var a in accRes.Value) AllAccounts.Add(a);
             }
 
-            var extra = double.IsNaN(ExtraMonthlyPayment) ? 0L : (long)Math.Max(0, Math.Round(ExtraMonthlyPayment));
+            var extra = Math.Max(0L, ExtraMonthlyPaymentMinor);
             var res = await _debtService.GetOverviewAsync(ActiveVaultId, extra);
             if (!res.IsSuccess || res.Value is null)
             {

@@ -101,19 +101,18 @@ public sealed partial class FilterChipBar : UserControl
         foreach (var btn in _buttons)
         {
             var isSelected = string.Equals(btn.Tag as string, SelectedKey, StringComparison.OrdinalIgnoreCase);
+            btn.FontWeight = Microsoft.UI.Text.FontWeights.Medium;
             if (isSelected)
             {
                 if (activeBg is Brush ab) btn.Background = ab;
                 if (activeFg is Brush af) btn.Foreground = af;
                 btn.BorderBrush = activeBorder;
-                btn.FontWeight = Microsoft.UI.Text.FontWeights.SemiBold;
             }
             else
             {
                 if (idleBg is Brush ib) btn.Background = ib;
                 if (idleFg is Brush iff) btn.Foreground = iff;
                 if (idleBorder is Brush ibr) btn.BorderBrush = ibr;
-                btn.FontWeight = Microsoft.UI.Text.FontWeights.Normal;
             }
         }
     }

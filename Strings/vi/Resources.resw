@@ -581,4 +581,13 @@
   <data name="Common.ErrorTitle" xml:space="preserve">
     <value>Đã xảy ra lỗi</value>
   </data>
+  <data name="Forecast.AlertNegative" xml:space="preserve">
+    <value>Cảnh báo dòng tiền: Có {0} tháng dự kiến bị âm số dư!</value>
+  </data>
+  <data name="Forecast.AlertBelowBuffer" xml:space="preserve">
+    <value>Cảnh báo: Có {0} tháng thấp hơn quỹ dự phòng an toàn.</value>
+  </data>
+  <data name="Forecast.DurationMonthsShort" xml:space="preserve">
+    <value>{0} tháng</value>
+  </data>
 </root>

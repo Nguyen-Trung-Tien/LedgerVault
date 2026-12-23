@@ -36,7 +36,7 @@ public sealed partial class ForecastViewModel : ObservableObject
     public ObservableCollection<ForecastMonthDisplay> MonthRows { get; } = [];
 
     [ObservableProperty] public partial int HorizonMonths { get; set; } = 6;
-    [ObservableProperty] public partial double SafetyBuffer { get; set; } = 10_000_000;
+    [ObservableProperty] public partial long SafetyBufferMinor { get; set; } = 10_000_000;
     [ObservableProperty] public partial decimal SafetyBufferDecimal { get; set; } = 10_000_000m;
     [ObservableProperty] public partial string CurrentLiquidText { get; set; } = "0 ₫";
     [ObservableProperty] public partial string RiskAlertText { get; set; } = string.Empty;
@@ -68,7 +68,7 @@ public sealed partial class ForecastViewModel : ObservableObject
         HasError = false;
         try
         {
-            var bufMinor = double.IsNaN(SafetyBuffer) ? 0L : (long)Math.Max(0, Math.Round(SafetyBuffer));
+            var bufMinor = Math.Max(0L, SafetyBufferMinor);
             var res = await _forecastService.SimulateAsync(ActiveVaultId, HorizonMonths, bufMinor, _disabledIds);
             if (!res.IsSuccess || res.Value is null)
             {
@@ -88,9 +88,9 @@ public sealed partial class ForecastViewModel : ObservableObject
             SafetyBufferDecimal = bufMinor / divisor;
             HasRiskAlert = sim.NegativeMonthsCount > 0 || sim.BelowBufferMonthsCount > 0;
             RiskAlertText = sim.NegativeMonthsCount > 0
-                ? $"Cashflow alert: {sim.NegativeMonthsCount} month(s) projected negative balance!"
+                ? _loc.Format("Forecast.AlertNegative", "Cảnh báo dòng tiền: Có {0} tháng dự kiến bị âm số dư!", sim.NegativeMonthsCount)
                 : sim.BelowBufferMonthsCount > 0
-                    ? $"Warning: {sim.BelowBufferMonthsCount} month(s) drop below safety buffer."
+                    ? _loc.Format("Forecast.AlertBelowBuffer", "Cảnh báo: Có {0} tháng thấp hơn quỹ dự phòng an toàn.", sim.BelowBufferMonthsCount)
                     : string.Empty;
 
             ChartPoints = sim.Months.Select(m => new ForecastChartPoint(
@@ -106,7 +106,7 @@ public sealed partial class ForecastViewModel : ObservableObject
                     it.Name,
                     it.Kind.ToString(),
                     (it.Kind == ScenarioItemKind.Income ? "+" : "-") + Fmt(it.AmountMinor),
-                    $"{it.StartMonth} · {it.DurationMonths} mo",
+                    $"{it.StartMonth} · {_loc.Format("Forecast.DurationMonthsShort", "{0} tháng", it.DurationMonths)}",
                     !_disabledIds.Contains(it.Id)));
             }
 

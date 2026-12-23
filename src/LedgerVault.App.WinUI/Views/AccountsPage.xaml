@@ -18,7 +18,8 @@
             <layout:ResponsiveWrapPanel HorizontalSpacing="8" VerticalSpacing="8">
                 <ToggleSwitch x:Name="ShowArchivedToggle"
                               IsOn="{x:Bind ViewModel.IncludeArchived, Mode=TwoWay}"
-                              MinWidth="0" />
+                              MinWidth="0"
+                              VerticalAlignment="Center" />
                 <Button x:Name="RefreshButton"
                         Style="{StaticResource LedgerButtonStyle}"
                         Command="{x:Bind ViewModel.LoadCommand}">
