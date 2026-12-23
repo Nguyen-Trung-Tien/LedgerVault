@@ -290,6 +290,7 @@
         <Setter Property="CornerRadius" Value="{StaticResource Radius.SM}" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="FontFamily" Value="{StaticResource Font.UI}" />
+        <Setter Property="PasswordRevealMode" Value="Peek" />
     </Style>
 
     <!-- Standard ComboBox (1px border, Radius.SM) -->

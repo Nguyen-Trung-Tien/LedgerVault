@@ -182,13 +182,17 @@ public sealed partial class AppLockPage : Page
         };
         var pinBox = new PasswordBox
         {
+            Style = (Style)Microsoft.UI.Xaml.Application.Current.Resources["LedgerPasswordBoxStyle"],
             Header = _loc.GetString("Vault.InitialPinHeader", "Mã PIN 6 số (bắt buộc)"),
-            MaxLength = 6
+            MaxLength = 6,
+            PasswordRevealMode = PasswordRevealMode.Peek
         };
         var confirmPinBox = new PasswordBox
         {
+            Style = (Style)Microsoft.UI.Xaml.Application.Current.Resources["LedgerPasswordBoxStyle"],
             Header = _loc.GetString("Lock.ConfirmPin", "Nhập lại mã PIN mới"),
-            MaxLength = 6
+            MaxLength = 6,
+            PasswordRevealMode = PasswordRevealMode.Peek
         };
 
         var panel = new StackPanel { Spacing = 10, MinWidth = 360 };
@@ -275,13 +279,17 @@ public sealed partial class AppLockPage : Page
         };
         var newPinBox = new PasswordBox
         {
+            Style = (Style)Microsoft.UI.Xaml.Application.Current.Resources["LedgerPasswordBoxStyle"],
             Header = _loc.GetString("Lock.NewPin", "Mã PIN mới (6 chữ số)"),
-            MaxLength = 6
+            MaxLength = 6,
+            PasswordRevealMode = PasswordRevealMode.Peek
         };
         var confirmPinBox = new PasswordBox
         {
+            Style = (Style)Microsoft.UI.Xaml.Application.Current.Resources["LedgerPasswordBoxStyle"],
             Header = _loc.GetString("Lock.ConfirmPin", "Nhập lại mã PIN mới"),
-            MaxLength = 6
+            MaxLength = 6,
+            PasswordRevealMode = PasswordRevealMode.Peek
         };
         var errText = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
         if (ThemeService.ResolveBrush("Brush.Status.Expense", ActualTheme) is Microsoft.UI.Xaml.Media.Brush errBrush)
@@ -520,7 +528,13 @@ public sealed partial class AppLockPage : Page
         var hasPin = ViewModel.HasPinConfigured;
 
         var verifyBox = hasPin
-            ? (Control)new PasswordBox { Header = _loc.GetString("Lock.DeleteVaultPinPrompt", "Nhập mã PIN hiện tại của két để xác nhận xóa vĩnh viễn:"), MaxLength = 6 }
+            ? (Control)new PasswordBox
+            {
+                Style = (Style)Microsoft.UI.Xaml.Application.Current.Resources["LedgerPasswordBoxStyle"],
+                Header = _loc.GetString("Lock.DeleteVaultPinPrompt", "Nhập mã PIN hiện tại của két để xác nhận xóa vĩnh viễn:"),
+                MaxLength = 6,
+                PasswordRevealMode = PasswordRevealMode.Peek
+            }
             : new TextBox { Header = string.Format(_loc.GetString("Lock.DeleteVaultNamePrompt", "Gõ đúng tên két \"{0}\" để xác nhận xóa vĩnh viễn:"), vault.Name), PlaceholderText = vault.Name };
 
         var errText = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };

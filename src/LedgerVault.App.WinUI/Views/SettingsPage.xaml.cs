@@ -345,7 +345,13 @@ public sealed partial class SettingsPage : Page
         var hasPin = lockState.HasPinConfigured;
 
         var verifyBox = hasPin
-            ? (Control)new PasswordBox { Header = _loc.GetString("Lock.DeleteVaultPinPrompt", "Nhập mã PIN hiện tại của két để xác nhận xóa vĩnh viễn:"), MaxLength = 6 }
+            ? (Control)new PasswordBox
+            {
+                Style = (Style)Microsoft.UI.Xaml.Application.Current.Resources["LedgerPasswordBoxStyle"],
+                Header = _loc.GetString("Lock.DeleteVaultPinPrompt", "Nhập mã PIN hiện tại của két để xác nhận xóa vĩnh viễn:"),
+                MaxLength = 6,
+                PasswordRevealMode = PasswordRevealMode.Peek
+            }
             : new TextBox { Header = string.Format(_loc.GetString("Lock.DeleteVaultNamePrompt", "Gõ đúng tên két \"{0}\" để xác nhận xóa vĩnh viễn:"), vault.Name), PlaceholderText = vault.Name };
 
         var errText = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
@@ -609,8 +615,18 @@ public sealed partial class SettingsPage : Page
 
     private async void OnCreateBackupClick(object sender, RoutedEventArgs e)
     {
-        var pwBox = new PasswordBox { Header = _loc.GetString("Settings.BackupPasswordPrompt", "Mật khẩu sao lưu (tối thiểu 10 ký tự)") };
-        var confirmPwBox = new PasswordBox { Header = _loc.GetString("Settings.BackupConfirmPassword", "Xác nhận mật khẩu sao lưu") };
+        var pwBox = new PasswordBox
+        {
+            Style = (Style)Microsoft.UI.Xaml.Application.Current.Resources["LedgerPasswordBoxStyle"],
+            Header = _loc.GetString("Settings.BackupPasswordPrompt", "Mật khẩu sao lưu (tối thiểu 10 ký tự)"),
+            PasswordRevealMode = PasswordRevealMode.Peek
+        };
+        var confirmPwBox = new PasswordBox
+        {
+            Style = (Style)Microsoft.UI.Xaml.Application.Current.Resources["LedgerPasswordBoxStyle"],
+            Header = _loc.GetString("Settings.BackupConfirmPassword", "Xác nhận mật khẩu sao lưu"),
+            PasswordRevealMode = PasswordRevealMode.Peek
+        };
         var destBox = new TextBox
         {
             Header = _loc.GetString("Settings.BackupChooseLocation", "Đường dẫn lưu (để trống = thư mục mặc định)"),
@@ -712,7 +728,12 @@ public sealed partial class SettingsPage : Page
             if (file is not null) pathBox.Text = file.Path;
         };
 
-        var pwBox = new PasswordBox { Header = _loc.GetString("Settings.BackupPasswordPrompt", "Mật khẩu sao lưu (tối thiểu 10 ký tự)") };
+        var pwBox = new PasswordBox
+        {
+            Style = (Style)Microsoft.UI.Xaml.Application.Current.Resources["LedgerPasswordBoxStyle"],
+            Header = _loc.GetString("Settings.BackupPasswordPrompt", "Mật khẩu sao lưu (tối thiểu 10 ký tự)"),
+            PasswordRevealMode = PasswordRevealMode.Peek
+        };
         var panel = new StackPanel { Spacing = 10, MinWidth = 380 };
         panel.Children.Add(pathBox);
         panel.Children.Add(browseBtn);
