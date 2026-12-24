@@ -91,22 +91,28 @@ public sealed partial class AppLockViewModel : ObservableObject, IDisposable
         }
     }
 
-    partial void OnSelectedVaultChanged(VaultSummary? value)
+    partial void OnSelectedVaultChanged(VaultSummary? oldValue, VaultSummary? newValue)
     {
         _lockStateCts?.Cancel();
         _lockStateCts?.Dispose();
         _lockStateCts = null;
         ClearError();
-        PinInput = string.Empty;
 
-        if (value is null)
+        // Only clear typed PIN when switching from one loaded vault to another,
+        // NOT during initial startup load (null -> initial vault) which previously caused a 2-attempt PIN bug.
+        if (oldValue is not null && !string.Equals(oldValue.Id, newValue?.Id, StringComparison.Ordinal))
+        {
+            PinInput = string.Empty;
+        }
+
+        if (newValue is null)
         {
             return;
         }
 
         _lockStateCts = new CancellationTokenSource();
         var ct = _lockStateCts.Token;
-        _ = SafeRefreshLockStateAsync(value.Id, ct);
+        _ = SafeRefreshLockStateAsync(newValue.Id, ct);
     }
 
     private async Task SafeRefreshLockStateAsync(string vaultId, CancellationToken ct)
@@ -134,13 +140,14 @@ public sealed partial class AppLockViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    public async Task UnlockWithPinAsync()
+    public async Task<bool> UnlockWithPinAsync(string? pinOverride = null)
     {
         if (SelectedVault is null || IsBusy || IsLockedOut)
         {
-            return;
+            return false;
         }
 
+        var pinToVerify = pinOverride ?? PinInput;
         IsBusy = true;
         ClearError();
         try
@@ -150,21 +157,22 @@ public sealed partial class AppLockViewModel : ObservableObject, IDisposable
                 // No PIN configured yet for this vault — allow entering directly.
                 await SwitchToSelectedVaultIfNeededAsync();
                 VaultUnlocked?.Invoke(this, EventArgs.Empty);
-                return;
+                return true;
             }
 
-            var res = await _appLockService.VerifyPinAndUnlockAsync(SelectedVault.Id, PinInput);
+            var res = await _appLockService.VerifyPinAndUnlockAsync(SelectedVault.Id, pinToVerify);
             if (!res.IsSuccess)
             {
                 PinInput = string.Empty;
                 ShowError(res.Error ?? ErrorCatalog.Create(ErrorCodes.CryptoInvalidPin));
                 await RefreshLockStateAsync(SelectedVault.Id, CancellationToken.None);
-                return;
+                return false;
             }
 
             PinInput = string.Empty;
             await SwitchToSelectedVaultIfNeededAsync();
             VaultUnlocked?.Invoke(this, EventArgs.Empty);
+            return true;
         }
         finally
         {

@@ -376,7 +376,7 @@ public sealed partial class SettingsPage : Page
                 vault.Name),
             TextWrapping = TextWrapping.Wrap
         });
-        panel.Children.Add(verifyBox);
+        panel.Children.Add(verifyBox is PasswordBox vpw ? PasswordInputHelper.WrapWithRevealToggle(vpw) : verifyBox);
         panel.Children.Add(errText);
 
         var dlg = new ContentDialog
@@ -523,9 +523,9 @@ public sealed partial class SettingsPage : Page
         }
 
         var panel = new StackPanel { Spacing = 12, MinWidth = 340 };
-        panel.Children.Add(currentPinBox);
-        panel.Children.Add(newPinBox);
-        panel.Children.Add(confirmPinBox);
+        panel.Children.Add(PasswordInputHelper.WrapWithRevealToggle(currentPinBox));
+        panel.Children.Add(PasswordInputHelper.WrapWithRevealToggle(newPinBox));
+        panel.Children.Add(PasswordInputHelper.WrapWithRevealToggle(confirmPinBox));
         panel.Children.Add(validationText);
 
         var dlg = new ContentDialog
@@ -596,7 +596,7 @@ public sealed partial class SettingsPage : Page
 
         var panel = new StackPanel { Spacing = 12, MinWidth = 340 };
         panel.Children.Add(notice);
-        panel.Children.Add(currentPinBox);
+        panel.Children.Add(PasswordInputHelper.WrapWithRevealToggle(currentPinBox));
 
         var dlg = new ContentDialog
         {
@@ -657,8 +657,8 @@ public sealed partial class SettingsPage : Page
         };
 
         var panel = new StackPanel { Spacing = 10, MinWidth = 380 };
-        panel.Children.Add(pwBox);
-        panel.Children.Add(confirmPwBox);
+        panel.Children.Add(PasswordInputHelper.WrapWithRevealToggle(pwBox));
+        panel.Children.Add(PasswordInputHelper.WrapWithRevealToggle(confirmPwBox));
         panel.Children.Add(destBox);
         panel.Children.Add(browseBtn);
 
@@ -745,7 +745,7 @@ public sealed partial class SettingsPage : Page
         var panel = new StackPanel { Spacing = 10, MinWidth = 380 };
         panel.Children.Add(pathBox);
         panel.Children.Add(browseBtn);
-        panel.Children.Add(pwBox);
+        panel.Children.Add(PasswordInputHelper.WrapWithRevealToggle(pwBox));
 
         var dlg = new ContentDialog
         {

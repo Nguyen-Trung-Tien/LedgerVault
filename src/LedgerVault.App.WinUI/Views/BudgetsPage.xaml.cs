@@ -138,30 +138,33 @@ public sealed partial class BudgetsPage : Page, IPageShortcutTarget
             return;
         }
 
-        var initialSelection = preselected is not null
-            ? cats.FirstOrDefault(c => c.Id == preselected.Id) ?? cats[0]
-            : cats[0];
+        var initialIdx = preselected is not null
+            ? Math.Max(0, cats.FindIndex(c => string.Equals(c.Id, preselected.Id, StringComparison.Ordinal)))
+            : 0;
 
         var catCombo = new ComboBox
         {
             Header = _loc.GetString("Budgets.Category", isEn ? "Category" : "Danh mục chi tiêu"),
             ItemsSource = cats,
             DisplayMemberPath = "Name",
-            SelectedItem = initialSelection,
             HorizontalAlignment = HorizontalAlignment.Stretch
         };
+        catCombo.SelectedIndex = initialIdx;
+
+        var selectedInitialCat = cats[initialIdx];
+        var existingEnv = ViewModel.Envelopes.FirstOrDefault(e => string.Equals(e.CategoryId, selectedInitialCat.Id, StringComparison.Ordinal));
 
         var amountInput = new CurrencyInput
         {
             Header = _loc.GetString("Budgets.AmountMinor", isEn ? "Monthly Budget Limit" : "Hạn mức ngân sách / tháng"),
             CurrencyCode = "VND"
         };
-        amountInput.SetMinorValue(2_000_000);
+        amountInput.SetMinorValue(existingEnv is not null ? existingEnv.AllocatedMinor : 2_000_000);
 
         var rolloverToggle = new ToggleSwitch
         {
             Header = _loc.GetString("Budgets.RolloverEnabled", isEn ? "Enable Rollover to Next Month" : "Chuyển phần dư sang tháng sau"),
-            IsOn = true
+            IsOn = existingEnv?.RolloverEnabled ?? true
         };
 
         var panel = new StackPanel { Spacing = 10, MinWidth = 340 };
@@ -176,22 +179,40 @@ public sealed partial class BudgetsPage : Page, IPageShortcutTarget
             PrimaryButtonText = _loc.GetString("Common.Save", isEn ? "Save" : "Lưu"),
             CloseButtonText = _loc.GetString("Common.Cancel", isEn ? "Cancel" : "Hủy"),
             DefaultButton = ContentDialogButton.Primary,
-            IsPrimaryButtonEnabled = catCombo.SelectedItem is Category && amountInput.TryParseMinor(out var initAmt) && initAmt > 0,
+            IsPrimaryButtonEnabled = true,
             XamlRoot = XamlRoot
         };
         DialogService.ApplyObsidianDialogStyle(dlg);
 
+        Category? ResolveSelectedCategory() =>
+            catCombo.SelectedItem as Category
+            ?? (catCombo.SelectedIndex >= 0 && catCombo.SelectedIndex < cats.Count ? cats[catCombo.SelectedIndex] : null);
+
         void Validate()
         {
             dlg.IsPrimaryButtonEnabled =
-                catCombo.SelectedItem is Category
+                ResolveSelectedCategory() is not null
                 && amountInput.TryParseMinor(out var val) && val > 0;
         }
-        catCombo.SelectionChanged += (_, _) => Validate();
+
+        catCombo.SelectionChanged += (_, _) =>
+        {
+            if (ResolveSelectedCategory() is { } chosen)
+            {
+                var env = ViewModel.Envelopes.FirstOrDefault(e => string.Equals(e.CategoryId, chosen.Id, StringComparison.Ordinal));
+                if (env is not null)
+                {
+                    amountInput.SetMinorValue(env.AllocatedMinor);
+                    rolloverToggle.IsOn = env.RolloverEnabled;
+                }
+            }
+            Validate();
+        };
         amountInput.AmountMinorChanged += (_, _) => Validate();
+        dlg.Opened += (_, _) => Validate();
 
         if (await dlg.ShowAsync() == ContentDialogResult.Primary
-            && catCombo.SelectedItem is Category selected
+            && ResolveSelectedCategory() is { } selected
             && amountInput.TryParseMinor(out var amt) && amt > 0)
         {
             await ViewModel.SaveEnvelopeAsync(selected.Id, amt, rolloverToggle.IsOn);

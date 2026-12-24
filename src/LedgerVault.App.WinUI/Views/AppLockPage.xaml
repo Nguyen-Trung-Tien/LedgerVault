@@ -108,12 +108,36 @@
                                              HorizontalAlignment="Right"
                                              Click="OnForgotPinClick" />
                         </Grid>
-                        <PasswordBox x:Name="PinBox"
-                                     Style="{StaticResource LedgerPasswordBoxStyle}"
-                                     MaxLength="6"
-                                     IsEnabled="{x:Bind ViewModel.IsLockedOut, Mode=OneWay, Converter={StaticResource InverseBoolConverter}}"
-                                     PasswordChanged="OnPinChanged"
-                                     KeyDown="OnPinKeyDown" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <PasswordBox x:Name="PinBox"
+                                         Grid.Column="0"
+                                         Style="{StaticResource LedgerPasswordBoxStyle}"
+                                         CornerRadius="6,0,0,6"
+                                         PasswordRevealMode="Hidden"
+                                         MaxLength="6"
+                                         IsEnabled="{x:Bind ViewModel.IsLockedOut, Mode=OneWay, Converter={StaticResource InverseBoolConverter}}"
+                                         PasswordChanged="OnPinChanged"
+                                         KeyDown="OnPinKeyDown" />
+                            <Button x:Name="PinRevealButton"
+                                    Grid.Column="1"
+                                    Style="{StaticResource LedgerButtonStyle}"
+                                    CornerRadius="0,6,6,0"
+                                    BorderThickness="0,1,1,1"
+                                    Width="34"
+                                    MinWidth="34"
+                                    Height="32"
+                                    MinHeight="32"
+                                    Padding="0"
+                                    IsTabStop="False"
+                                    AutomationProperties.Name="Show PIN"
+                                    Click="OnTogglePinRevealClick">
+                                <FontIcon x:Name="PinRevealIcon" Glyph="&#xE7B3;" FontSize="13" />
+                            </Button>
+                        </Grid>
                     </StackPanel>
 
                     <!-- Primary Unlock Button (Anti-layout-shift) -->

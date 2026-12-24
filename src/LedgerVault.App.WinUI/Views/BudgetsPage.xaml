@@ -107,6 +107,7 @@
                                                    ActionClick="OnAllocateEnvelopeClick" />
                                 <ScrollViewer Grid.Row="1"
                                               MinHeight="180"
+                                              Visibility="{x:Bind ViewModel.IsEmpty, Mode=OneWay, Converter={StaticResource InverseBoolToVisibilityConverter}}"
                                               VerticalScrollBarVisibility="Auto"
                                               HorizontalScrollBarVisibility="Disabled">
                                     <ItemsRepeater ItemsSource="{x:Bind ViewModel.Envelopes}">

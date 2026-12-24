@@ -776,4 +776,10 @@
   <data name="QuickTx.Description" xml:space="preserve">
     <value>Description</value>
   </data>
+  <data name="Common.ShowPassword" xml:space="preserve">
+    <value>Show password</value>
+  </data>
+  <data name="Common.HidePassword" xml:space="preserve">
+    <value>Hide password</value>
+  </data>
 </root>

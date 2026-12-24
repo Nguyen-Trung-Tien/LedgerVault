@@ -275,7 +275,7 @@
         <Setter Property="FontFamily" Value="{StaticResource Font.UI}" />
     </Style>
 
-    <!-- Standard PasswordBox (1px border, Radius.SM) -->
+    <!-- Standard PasswordBox (1px border, Radius.SM; reveal handled by explicit click-to-toggle eye button) -->
     <Style x:Key="LedgerPasswordBoxStyle" TargetType="PasswordBox">
         <Setter Property="MinHeight" Value="32" />
         <Setter Property="BorderThickness" Value="1" />
@@ -285,7 +285,7 @@
         <Setter Property="CornerRadius" Value="{StaticResource Radius.SM}" />
         <Setter Property="FontSize" Value="13" />
         <Setter Property="FontFamily" Value="{StaticResource Font.UI}" />
-        <Setter Property="PasswordRevealMode" Value="Peek" />
+        <Setter Property="PasswordRevealMode" Value="Hidden" />
     </Style>
 
     <!-- Standard ComboBox (1px border, Radius.SM) -->

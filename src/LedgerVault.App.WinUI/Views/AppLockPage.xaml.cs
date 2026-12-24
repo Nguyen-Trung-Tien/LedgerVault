@@ -95,6 +95,11 @@ public sealed partial class AppLockPage : Page
     {
         ApplyLocalizedText();
         await ViewModel.LoadAsync();
+        UpdateActionButtonsState();
+        if (ViewModel.HasPinConfigured && !ViewModel.IsLockedOut)
+        {
+            PinBox.Focus(FocusState.Programmatic);
+        }
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
@@ -118,6 +123,9 @@ public sealed partial class AppLockPage : Page
         SubtitleText.Text = _loc.GetString("Lock.Subtitle", "Local-first AES-256 encrypted workspace.");
         VaultLabel.Text = _loc.GetString("Lock.ActiveVault", "ACTIVE VAULT");
         PinLabel.Text = _loc.GetString("Lock.PinLabel", "6-DIGIT PIN");
+        var showTip = _loc.GetString("Common.ShowPassword", "Hiện mật khẩu");
+        ToolTipService.SetToolTip(PinRevealButton, showTip);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(PinRevealButton, showTip);
         ForgotPinButton.Content = _loc.GetString("Lock.ForgotPin", "Quên mã PIN?");
         UpdateActionButtonsState();
         HelloLabel.Text = _loc.GetString("Lock.WindowsHello", "Windows Hello");
@@ -133,20 +141,45 @@ public sealed partial class AppLockPage : Page
         UpdateActionButtonsState();
     }
 
+    private void OnTogglePinRevealClick(object sender, RoutedEventArgs e)
+    {
+        var reveal = PinBox.PasswordRevealMode != PasswordRevealMode.Visible;
+        PinBox.PasswordRevealMode = reveal ? PasswordRevealMode.Visible : PasswordRevealMode.Hidden;
+        PinRevealIcon.Glyph = reveal ? "\uED1A" : "\uE7B3";
+        var tip = _loc.GetString(reveal ? "Common.HidePassword" : "Common.ShowPassword", reveal ? "Ẩn mật khẩu" : "Hiện mật khẩu");
+        ToolTipService.SetToolTip(PinRevealButton, tip);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(PinRevealButton, tip);
+    }
+
     private async void OnPinKeyDown(object sender, KeyRoutedEventArgs e)
     {
         if (e.Key == VirtualKey.Enter)
         {
             e.Handled = true;
-            await ViewModel.UnlockWithPinAsync();
-            PinBox.Password = string.Empty;
+            await SubmitPinUnlockAsync();
         }
     }
 
     private async void OnUnlockPinClick(object sender, RoutedEventArgs e)
     {
-        await ViewModel.UnlockWithPinAsync();
+        await SubmitPinUnlockAsync();
+    }
+
+    private async Task SubmitPinUnlockAsync()
+    {
+        if (ViewModel.IsBusy || ViewModel.SelectedVault is null)
+        {
+            return;
+        }
+
+        var pin = PinBox.Password;
+        ViewModel.PinInput = pin;
+        var unlocked = await ViewModel.UnlockWithPinAsync(pin);
         PinBox.Password = string.Empty;
+        if (!unlocked && ViewModel.HasPinConfigured && !ViewModel.IsLockedOut)
+        {
+            PinBox.Focus(FocusState.Programmatic);
+        }
     }
 
     private async void OnWindowsHelloClick(object sender, RoutedEventArgs e)
@@ -199,8 +232,8 @@ public sealed partial class AppLockPage : Page
         panel.Children.Add(nameBox);
         panel.Children.Add(currencyCombo);
         panel.Children.Add(templateCombo);
-        panel.Children.Add(pinBox);
-        panel.Children.Add(confirmPinBox);
+        panel.Children.Add(PasswordInputHelper.WrapWithRevealToggle(pinBox));
+        panel.Children.Add(PasswordInputHelper.WrapWithRevealToggle(confirmPinBox));
 
         var dialog = new ContentDialog
         {
@@ -299,8 +332,8 @@ public sealed partial class AppLockPage : Page
 
         var panel = new StackPanel { Spacing = 10, MinWidth = 380 };
         panel.Children.Add(rKeyBox);
-        panel.Children.Add(newPinBox);
-        panel.Children.Add(confirmPinBox);
+        panel.Children.Add(PasswordInputHelper.WrapWithRevealToggle(newPinBox));
+        panel.Children.Add(PasswordInputHelper.WrapWithRevealToggle(confirmPinBox));
         panel.Children.Add(errText);
 
         var dlg = new ContentDialog
@@ -455,9 +488,9 @@ public sealed partial class AppLockPage : Page
         }
 
         var panel = new StackPanel { Spacing = 12, MinWidth = 340 };
-        panel.Children.Add(currentPinBox);
-        panel.Children.Add(newPinBox);
-        panel.Children.Add(confirmPinBox);
+        panel.Children.Add(PasswordInputHelper.WrapWithRevealToggle(currentPinBox));
+        panel.Children.Add(PasswordInputHelper.WrapWithRevealToggle(newPinBox));
+        panel.Children.Add(PasswordInputHelper.WrapWithRevealToggle(confirmPinBox));
         panel.Children.Add(validationText);
 
         var dialog = new ContentDialog
@@ -549,7 +582,7 @@ public sealed partial class AppLockPage : Page
             Text = _loc.GetString("Vault.DeleteMessage", "Xóa vĩnh viễn két này và toàn bộ dữ liệu mã hóa cục bộ? Thao tác không thể hoàn tác."),
             TextWrapping = TextWrapping.Wrap
         });
-        panel.Children.Add(verifyBox);
+        panel.Children.Add(verifyBox is PasswordBox vpw ? PasswordInputHelper.WrapWithRevealToggle(vpw) : verifyBox);
         panel.Children.Add(errText);
 
         var dlg = new ContentDialog
