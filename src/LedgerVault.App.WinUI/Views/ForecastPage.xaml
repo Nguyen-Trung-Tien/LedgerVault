@@ -46,10 +46,10 @@
         </layout:AdaptivePageShell.HeaderActions>
 
         <layout:AdaptivePageShell.Banners>
-            <InfoBar IsOpen="{x:Bind ViewModel.HasRiskAlert, Mode=OneWay}"
-                     Severity="Warning"
-                     IsClosable="False"
-                     Message="{x:Bind ViewModel.RiskAlertText, Mode=OneWay}" />
+            <shared:NoticeStrip IsOpen="{x:Bind ViewModel.HasRiskAlert, Mode=OneWay}"
+                                Severity="Warning"
+                                IsClosable="False"
+                                Message="{x:Bind ViewModel.RiskAlertText, Mode=OneWay}" />
         </layout:AdaptivePageShell.Banners>
 
         <shared:PageStatePresenter IsLoading="{x:Bind ViewModel.IsLoading, Mode=OneWay}"

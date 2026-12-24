@@ -2,6 +2,7 @@
     x:Class="LedgerVault.App.WinUI.Controls.Shared.QuickTransactionDialog"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:shared="using:LedgerVault.App.WinUI.Controls.Shared"
     xmlns:ui="using:LedgerVault.App.WinUI.Controls.UI"
     xmlns:layout="using:LedgerVault.App.WinUI.Controls.Layout"
     DefaultButton="Primary">
@@ -54,10 +55,10 @@
                 </ToggleButton>
             </Grid>
 
-            <InfoBar x:Name="InlineErrorBar"
-                     Severity="Error"
-                     IsClosable="False"
-                     IsOpen="False" />
+            <shared:NoticeStrip x:Name="InlineErrorStrip"
+                                Severity="Error"
+                                IsClosable="False"
+                                IsOpen="False" />
 
             <!-- Amount -->
             <ui:CurrencyInput x:Name="AmountInput" CurrencyCode="VND" />
@@ -81,10 +82,10 @@
 
             <!-- Friendly guard when Transfer mode has < 2 wallet accounts -->
             <StackPanel x:Name="TransferNeedTwoWalletsPanel" Spacing="6" Visibility="Collapsed">
-                <InfoBar x:Name="NeedTwoWalletsInfoBar"
-                         Severity="Warning"
-                         IsClosable="False"
-                         IsOpen="True" />
+                <shared:NoticeStrip x:Name="NeedTwoWalletsStrip"
+                                    Severity="Warning"
+                                    IsClosable="False"
+                                    IsOpen="True" />
                 <Button x:Name="QuickCreateWalletToggleBtn"
                         Style="{StaticResource LedgerButtonStyle}"
                         HorizontalAlignment="Left"

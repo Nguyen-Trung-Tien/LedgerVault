@@ -327,17 +327,17 @@ public sealed partial class AboutPage : Page
         UpdateProgressRing.IsActive = true;
         UpdateDownloadBar.Visibility = Visibility.Collapsed;
         UpdateDownloadBar.Value = 0;
-        UpdateInfoBar.IsOpen = false;
+        UpdateNoticeStrip.IsOpen = false;
 
         try
         {
             var result = await _updateService.CheckForUpdatesAsync(GetCurrentVersionString(), ct);
             if (!result.IsSuccess || result.Value is null)
             {
-                UpdateInfoBar.Severity = InfoBarSeverity.Warning;
-                UpdateInfoBar.Title = _loc.GetString("About.CheckFailedTitle", "Update check unavailable");
-                UpdateInfoBar.Message = _loc.GetString("About.CheckFailedMessage", "Could not reach the release server. Verify internet access or open GitHub Releases manually.");
-                UpdateInfoBar.IsOpen = true;
+                UpdateNoticeStrip.Severity = Controls.Shared.NoticeSeverity.Warning;
+                UpdateNoticeStrip.Title = _loc.GetString("About.CheckFailedTitle", "Update check unavailable");
+                UpdateNoticeStrip.Message = _loc.GetString("About.CheckFailedMessage", "Could not reach the release server. Verify internet access or open GitHub Releases manually.");
+                UpdateNoticeStrip.IsOpen = true;
                 return;
             }
 
@@ -350,10 +350,10 @@ public sealed partial class AboutPage : Page
             if (!info.IsUpdateAvailable)
             {
                 UpdateStatusText.Text = _loc.GetString("About.UpToDate", "Up to date");
-                UpdateInfoBar.Severity = InfoBarSeverity.Success;
-                UpdateInfoBar.Title = _loc.GetString("About.UpToDate", "Up to date");
-                UpdateInfoBar.Message = $"LedgerVault v{info.CurrentVersion}";
-                UpdateInfoBar.IsOpen = true;
+                UpdateNoticeStrip.Severity = Controls.Shared.NoticeSeverity.Success;
+                UpdateNoticeStrip.Title = _loc.GetString("About.UpToDate", "Up to date");
+                UpdateNoticeStrip.Message = $"LedgerVault v{info.CurrentVersion}";
+                UpdateNoticeStrip.IsOpen = true;
                 return;
             }
 
@@ -371,22 +371,22 @@ public sealed partial class AboutPage : Page
 
                 if (!confirm)
                 {
-                    UpdateInfoBar.Severity = InfoBarSeverity.Informational;
-                    UpdateInfoBar.Title = _loc.GetString("About.UpdateAvailableTitle", "Update available");
-                    UpdateInfoBar.Message = $"v{info.LatestVersion} ({info.AssetFileName})";
-                    UpdateInfoBar.IsOpen = true;
+                    UpdateNoticeStrip.Severity = Controls.Shared.NoticeSeverity.Info;
+                    UpdateNoticeStrip.Title = _loc.GetString("About.UpdateAvailableTitle", "Update available");
+                    UpdateNoticeStrip.Message = $"v{info.LatestVersion} ({info.AssetFileName})";
+                    UpdateNoticeStrip.IsOpen = true;
                     return;
                 }
 
                 allowUnverified = true;
             }
 
-            UpdateInfoBar.Severity = InfoBarSeverity.Informational;
-            UpdateInfoBar.Title = _loc.GetString("About.UpdateAvailableTitle", "Update available");
-            UpdateInfoBar.Message = info.HasChecksum
+            UpdateNoticeStrip.Severity = Controls.Shared.NoticeSeverity.Info;
+            UpdateNoticeStrip.Title = _loc.GetString("About.UpdateAvailableTitle", "Update available");
+            UpdateNoticeStrip.Message = info.HasChecksum
                 ? $"v{info.LatestVersion} ({info.AssetFileName}) — SHA-256 verification enabled."
                 : $"v{info.LatestVersion} ({info.AssetFileName})";
-            UpdateInfoBar.IsOpen = true;
+            UpdateNoticeStrip.IsOpen = true;
             UpdateDownloadBar.Visibility = Visibility.Visible;
 
             var progress = new Progress<TaskProgress>(p =>
@@ -400,10 +400,10 @@ public sealed partial class AboutPage : Page
             var downloadRes = await _updateService.DownloadAndVerifyInstallerAsync(info, allowUnverified, progress, ct);
             if (!downloadRes.IsSuccess || string.IsNullOrWhiteSpace(downloadRes.Value))
             {
-                UpdateInfoBar.Severity = InfoBarSeverity.Error;
-                UpdateInfoBar.Title = _loc.GetString("About.DownloadFailedTitle", "Update verification failed");
-                UpdateInfoBar.Message = _loc.GetString("About.DownloadFailedMessage", "Download or SHA-256 verification failed. The file was discarded for safety.");
-                UpdateInfoBar.IsOpen = true;
+                UpdateNoticeStrip.Severity = Controls.Shared.NoticeSeverity.Error;
+                UpdateNoticeStrip.Title = _loc.GetString("About.DownloadFailedTitle", "Update verification failed");
+                UpdateNoticeStrip.Message = _loc.GetString("About.DownloadFailedMessage", "Download or SHA-256 verification failed. The file was discarded for safety.");
+                UpdateNoticeStrip.IsOpen = true;
                 return;
             }
 
@@ -416,12 +416,12 @@ public sealed partial class AboutPage : Page
 
             if (!launchRes.IsSuccess)
             {
-                UpdateInfoBar.Severity = InfoBarSeverity.Error;
-                UpdateInfoBar.Title = _loc.GetString("About.DownloadFailedTitle", "Update verification failed");
-                UpdateInfoBar.Message = launchRes.Error is { } err
+                UpdateNoticeStrip.Severity = Controls.Shared.NoticeSeverity.Error;
+                UpdateNoticeStrip.Title = _loc.GetString("About.DownloadFailedTitle", "Update verification failed");
+                UpdateNoticeStrip.Message = launchRes.Error is { } err
                     ? _loc.GetErrorMessage(err)
                     : _loc.GetString("About.DownloadFailedMessage", "Could not launch the installer.");
-                UpdateInfoBar.IsOpen = true;
+                UpdateNoticeStrip.IsOpen = true;
                 return;
             }
 

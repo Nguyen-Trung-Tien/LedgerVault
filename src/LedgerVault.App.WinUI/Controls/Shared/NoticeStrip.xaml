@@ -1,0 +1,78 @@
+<UserControl
+    x:Class="LedgerVault.App.WinUI.Controls.Shared.NoticeStrip"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Visibility="Collapsed">
+
+    <Border x:Name="RootBorder"
+            Background="{ThemeResource Brush.Surface.L2}"
+            BorderBrush="{ThemeResource Brush.Border.Hairline}"
+            BorderThickness="1"
+            CornerRadius="{StaticResource Radius.SM}">
+        <Grid ColumnSpacing="10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="3" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Left semantic accent strip -->
+            <Border x:Name="AccentStrip"
+                    Grid.Column="0"
+                    CornerRadius="8,0,0,8" />
+
+            <!-- Compact Fluent icon badge -->
+            <Border x:Name="IconBadge"
+                    Grid.Column="1"
+                    Width="26"
+                    Height="26"
+                    CornerRadius="6"
+                    VerticalAlignment="Center"
+                    UseLayoutRounding="True"
+                    Margin="2,9,0,9">
+                <FontIcon x:Name="SeverityIcon"
+                          FontSize="12.5"
+                          HorizontalAlignment="Center"
+                          VerticalAlignment="Center" />
+            </Border>
+
+            <!-- Title + Message -->
+            <StackPanel Grid.Column="2"
+                        Spacing="2"
+                        VerticalAlignment="Center"
+                        Margin="0,8,8,8">
+                <TextBlock x:Name="TitleText"
+                           FontSize="12.5"
+                           FontWeight="SemiBold"
+                           Foreground="{ThemeResource Brush.Text.Primary}"
+                           TextWrapping="Wrap"
+                           Visibility="Collapsed" />
+                <TextBlock x:Name="MessageText"
+                           FontSize="12.5"
+                           Foreground="{ThemeResource Brush.Text.Secondary}"
+                           TextWrapping="Wrap"
+                           Visibility="Collapsed" />
+            </StackPanel>
+
+            <!-- Optional dismiss button -->
+            <Button x:Name="CloseButton"
+                    Grid.Column="3"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    Width="26"
+                    Height="26"
+                    Padding="0"
+                    CornerRadius="6"
+                    VerticalAlignment="Center"
+                    Margin="0,0,8,0"
+                    Visibility="Collapsed"
+                    AutomationProperties.Name="Close notice"
+                    Click="OnCloseClick">
+                <FontIcon Glyph="&#xE711;"
+                          FontSize="10"
+                          Foreground="{ThemeResource Brush.Text.Secondary}" />
+            </Button>
+        </Grid>
+    </Border>
+</UserControl>

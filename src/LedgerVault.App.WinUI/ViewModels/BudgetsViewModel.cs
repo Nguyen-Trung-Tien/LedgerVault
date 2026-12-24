@@ -28,6 +28,7 @@ public sealed partial class BudgetsViewModel : ObservableObject, IDisposable
     private readonly IVaultService _vaultService;
     private readonly LocalizationService _loc;
     private readonly PrivacyMaskService _privacyMask;
+    private readonly ToastNotificationService _toast;
     private DateOnly _currentMonth = new(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1);
     private bool _hasLoadedOnce;
     private bool _disposed;
@@ -52,12 +53,14 @@ public sealed partial class BudgetsViewModel : ObservableObject, IDisposable
         IBudgetService budgetService,
         IVaultService vaultService,
         LocalizationService loc,
-        PrivacyMaskService privacyMask)
+        PrivacyMaskService privacyMask,
+        ToastNotificationService toast)
     {
         _budgetService = budgetService;
         _vaultService = vaultService;
         _loc = loc;
         _privacyMask = privacyMask;
+        _toast = toast;
         MonthKey = _currentMonth.ToString("yyyy-MM", CultureInfo.InvariantCulture);
         _privacyMask.MaskChanged += OnMaskChanged;
         _loc.LanguageChanged += OnExternalChanged;
@@ -174,12 +177,14 @@ public sealed partial class BudgetsViewModel : ObservableObject, IDisposable
         {
             StatusMessage = _loc.Format("Budgets.RolloverSuccess", "Đã chuyển {0} phong bì sang tháng {1}.", res.Value, $"{_currentMonth.AddMonths(1):yyyy-MM}");
             HasStatusMessage = true;
+            _toast.ShowSuccess(StatusMessage);
         }
         else if (res.Error is { } err)
         {
             ErrorCode = err.Code;
             ErrorMessage = _loc.GetErrorMessage(err);
             HasError = true;
+            _toast.ShowError(_loc.GetString("Common.ErrorTitle", "Đã xảy ra lỗi"), ErrorMessage);
         }
     }
 
@@ -190,6 +195,7 @@ public sealed partial class BudgetsViewModel : ObservableObject, IDisposable
         {
             StatusMessage = _loc.GetString("Budgets.Saved", "Budget envelope saved.");
             HasStatusMessage = true;
+            _toast.ShowSuccess(StatusMessage);
             await LoadAsync();
         }
         else if (res.Error is { } err)
@@ -197,6 +203,7 @@ public sealed partial class BudgetsViewModel : ObservableObject, IDisposable
             ErrorCode = err.Code;
             ErrorMessage = _loc.GetErrorMessage(err);
             HasError = true;
+            _toast.ShowError(_loc.GetString("Common.ErrorTitle", "Đã xảy ra lỗi"), ErrorMessage);
         }
     }
 
@@ -207,6 +214,7 @@ public sealed partial class BudgetsViewModel : ObservableObject, IDisposable
         {
             StatusMessage = _loc.GetString("Budgets.Deleted", "Đã xóa phong bì ngân sách.");
             HasStatusMessage = true;
+            _toast.ShowSuccess(StatusMessage);
             await LoadAsync();
         }
         else
@@ -214,6 +222,7 @@ public sealed partial class BudgetsViewModel : ObservableObject, IDisposable
             ErrorCode = res.Error?.Code ?? "INTERNAL_UNEXPECTED";
             ErrorMessage = res.Error is { } e ? _loc.GetErrorMessage(e) : "Failed to delete budget envelope.";
             HasError = true;
+            _toast.ShowError(_loc.GetString("Common.ErrorTitle", "Đã xảy ra lỗi"), ErrorMessage);
         }
     }
 }

@@ -12,11 +12,11 @@
         </Grid.RowDefinitions>
 
         <!-- State 4: Partial / Degraded Notice -->
-        <InfoBar x:Name="PartialInfoBar"
-                 Grid.Row="0"
-                 Severity="Informational"
-                 IsClosable="False"
-                 IsOpen="False" />
+        <shared:NoticeStrip x:Name="PartialNoticeStrip"
+                            Grid.Row="0"
+                            Severity="Info"
+                            IsClosable="False"
+                            IsOpen="False" />
 
         <Grid Grid.Row="1">
             <!-- State 1: Initial Loading Skeleton (shown ONLY before first data load) -->

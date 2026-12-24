@@ -152,8 +152,8 @@ public sealed partial class PageStatePresenter : UserControl
     {
         if (d is PageStatePresenter presenter)
         {
-            presenter.PartialInfoBar.IsOpen = presenter.HasPartialNotice && !string.IsNullOrWhiteSpace(presenter.PartialNoticeText);
-            presenter.PartialInfoBar.Message = presenter.PartialNoticeText;
+            presenter.PartialNoticeStrip.IsOpen = presenter.HasPartialNotice && !string.IsNullOrWhiteSpace(presenter.PartialNoticeText);
+            presenter.PartialNoticeStrip.Message = presenter.PartialNoticeText;
         }
     }
 

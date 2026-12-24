@@ -157,7 +157,7 @@
                         Grid.Row="1"
                         PaneDisplayMode="Left"
                         IsBackButtonVisible="Collapsed"
-                        IsSettingsVisible="True"
+                        IsSettingsVisible="False"
                         OpenPaneLength="240"
                         CompactPaneLength="48"
                         CompactModeThresholdWidth="0"
@@ -214,6 +214,9 @@
             <NavigationView.FooterMenuItems>
                 <NavigationViewItem Content="Khóa két" Tag="lock">
                     <NavigationViewItem.Icon><FontIcon Glyph="&#xE72E;" /></NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem x:Name="NavSettingsItem" Content="Cài đặt" Tag="settings">
+                    <NavigationViewItem.Icon><FontIcon Glyph="&#xE713;" /></NavigationViewItem.Icon>
                 </NavigationViewItem>
             </NavigationView.FooterMenuItems>
 

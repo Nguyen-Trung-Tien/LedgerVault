@@ -36,29 +36,19 @@
         </layout:AdaptivePageShell.HeaderActions>
 
         <layout:AdaptivePageShell.Banners>
-            <StackPanel Spacing="8">
-                <InfoBar IsOpen="{x:Bind ViewModel.HasStatusMessage, Mode=TwoWay}"
-                         Severity="Success"
-                         IsClosable="True"
-                         Message="{x:Bind ViewModel.StatusMessage, Mode=OneWay}" />
-                <InfoBar IsOpen="{x:Bind ViewModel.HasError, Mode=TwoWay}"
-                         Severity="Error"
-                         IsClosable="True"
-                         Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" />
-                <Border Visibility="{x:Bind ViewModel.IsBusy, Mode=OneWay}"
-                        Style="{StaticResource ObsidianCardStyle}" Padding="12">
-                    <Grid ColumnSpacing="12">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <ProgressBar Grid.Column="0" Value="{x:Bind ViewModel.ProgressPercent, Mode=OneWay}" Maximum="100" VerticalAlignment="Center" />
-                        <Button Grid.Column="1" Style="{StaticResource LedgerDangerButtonStyle}" MinHeight="28" Padding="10,2" Command="{x:Bind ViewModel.CancelImportCommand}">
-                            <TextBlock x:Name="CancelBtnText" FontSize="12" />
-                        </Button>
-                    </Grid>
-                </Border>
-            </StackPanel>
+            <Border Visibility="{x:Bind ViewModel.IsBusy, Mode=OneWay}"
+                    Style="{StaticResource ObsidianCardStyle}" Padding="12">
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <ProgressBar Grid.Column="0" Value="{x:Bind ViewModel.ProgressPercent, Mode=OneWay}" Maximum="100" VerticalAlignment="Center" />
+                    <Button Grid.Column="1" Style="{StaticResource LedgerDangerButtonStyle}" MinHeight="28" Padding="10,2" Command="{x:Bind ViewModel.CancelImportCommand}">
+                        <TextBlock x:Name="CancelBtnText" FontSize="12" />
+                    </Button>
+                </Grid>
+            </Border>
         </layout:AdaptivePageShell.Banners>
 
         <layout:AsymmetricSplitView PrimaryStar="65" SecondaryStar="35" CollapseWidth="940" CompactMode="StackVertically">

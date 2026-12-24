@@ -2,6 +2,7 @@
     x:Class="LedgerVault.App.WinUI.Views.AboutPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:shared="using:LedgerVault.App.WinUI.Controls.Shared"
     xmlns:layout="using:LedgerVault.App.WinUI.Controls.Layout"
     Background="{ThemeResource Brush.Canvas}">
 
@@ -162,10 +163,10 @@
                                          Value="0"
                                          Visibility="Collapsed"
                                          Foreground="{ThemeResource Brush.Accent.Emerald}" />
-                            <InfoBar x:Name="UpdateInfoBar"
-                                     IsOpen="False"
-                                     IsClosable="True"
-                                     Severity="Informational" />
+                            <shared:NoticeStrip x:Name="UpdateNoticeStrip"
+                                                IsOpen="False"
+                                                IsClosable="True"
+                                                Severity="Info" />
                             <TextBlock x:Name="UpdateNoteText"
                                        FontSize="12.5"
                                        Foreground="{ThemeResource Brush.Text.Secondary}"

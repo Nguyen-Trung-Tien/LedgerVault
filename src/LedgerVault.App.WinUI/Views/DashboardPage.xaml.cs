@@ -82,8 +82,8 @@ public sealed partial class DashboardPage : Page, IPageShortcutTarget
         QuickTransferText.Text = _loc.GetString("QuickTx.Transfer", "Chuyển khoản");
         QuickWalletText.Text = _loc.GetString("Dashboard.QuickWallet", "Ví mới");
         SyncPrivacyMaskButton(_privacyMask.IsMasked);
-        RecoveredInfoBar.Title = _loc.GetString("Dashboard.SettingsRecoveredTitle", "Settings Recovered");
-        RecoveredInfoBar.Message = _loc.GetString("Dashboard.SettingsRecoveredMessage", "Corrupt settings.json was backed up and defaults restored.");
+        RecoveredNoticeStrip.Title = _loc.GetString("Dashboard.SettingsRecoveredTitle", "Settings Recovered");
+        RecoveredNoticeStrip.Message = _loc.GetString("Dashboard.SettingsRecoveredMessage", "Corrupt settings.json was backed up and defaults restored.");
 
         NetWorthLabel.Text = _loc.GetString("Dashboard.NetWorth", "NET WORTH");
         AssetsLabel.Text = _loc.GetString("Accounts.TotalAssets", "TOTAL ASSETS");

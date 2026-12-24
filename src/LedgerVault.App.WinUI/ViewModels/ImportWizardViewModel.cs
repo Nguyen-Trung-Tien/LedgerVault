@@ -22,6 +22,7 @@ public sealed partial class ImportWizardViewModel : ObservableObject
     private readonly IVaultService _vaultService;
     private readonly IBackgroundTaskRunner _taskRunner;
     private readonly LocalizationService _loc;
+    private readonly ToastNotificationService _toast;
     private ImportPreviewResult? _lastPreview;
     private readonly List<ImportPreviewRowDisplay> _allPreviewRows = [];
 
@@ -60,7 +61,8 @@ public sealed partial class ImportWizardViewModel : ObservableObject
         ICategoryService categoryService,
         IVaultService vaultService,
         IBackgroundTaskRunner taskRunner,
-        LocalizationService loc)
+        LocalizationService loc,
+        ToastNotificationService toast)
     {
         _importService = importService;
         _accountService = accountService;
@@ -68,6 +70,7 @@ public sealed partial class ImportWizardViewModel : ObservableObject
         _vaultService = vaultService;
         _taskRunner = taskRunner;
         _loc = loc;
+        _toast = toast;
     }
 
     private string ActiveVaultId => string.IsNullOrWhiteSpace(_vaultService.ActiveVaultId) ? "default" : _vaultService.ActiveVaultId;
@@ -134,6 +137,7 @@ public sealed partial class ImportWizardViewModel : ObservableObject
                 ErrorMessage = res.Error is { } e ? _loc.GetErrorMessage(e) : "Preview failed.";
                 IsFileLockedError = ErrorCode == "IO_FILE_LOCKED";
                 HasError = true;
+                _toast.ShowError(_loc.GetString("Common.ErrorTitle", "Đã xảy ra lỗi"), ErrorMessage);
                 return;
             }
 
@@ -187,11 +191,13 @@ public sealed partial class ImportWizardViewModel : ObservableObject
                 ErrorCode = res.Error?.Code ?? "INTERNAL_UNEXPECTED";
                 ErrorMessage = res.Error is { } e ? _loc.GetErrorMessage(e) : "Import failed.";
                 HasError = true;
+                _toast.ShowError(_loc.GetString("Common.ErrorTitle", "Đã xảy ra lỗi"), ErrorMessage);
                 return;
             }
 
             StatusMessage = _loc.Format("Import.CommitSuccess", "Đã nhập {0} giao dịch (bỏ qua {1} trùng, {2} lỗi).", res.Value.ImportedRows, res.Value.SkippedDuplicates, res.Value.ErrorRows);
             HasStatusMessage = true;
+            _toast.ShowSuccess(StatusMessage);
             _lastPreview = null;
             _allPreviewRows.Clear();
             TotalPreviewCount = 0;
@@ -236,6 +242,7 @@ public sealed partial class ImportWizardViewModel : ObservableObject
             ErrorCode = res.Error?.Code ?? "VALIDATION_REQUIRED";
             ErrorMessage = res.Error is { } e ? _loc.GetErrorMessage(e) : "Failed to save rule.";
             HasError = true;
+            _toast.ShowError(_loc.GetString("Common.ErrorTitle", "Đã xảy ra lỗi"), ErrorMessage);
             return;
         }
 
@@ -259,9 +266,11 @@ public sealed partial class ImportWizardViewModel : ObservableObject
             ErrorCode = res.Error?.Code ?? "VALIDATION_REQUIRED";
             ErrorMessage = res.Error is { } e ? _loc.GetErrorMessage(e) : "Failed to save template.";
             HasError = true;
+            _toast.ShowError(_loc.GetString("Common.ErrorTitle", "Đã xảy ra lỗi"), ErrorMessage);
             return;
         }
 
+        _toast.ShowSuccess(_loc.GetString("Import.SaveTemplate", "Đã lưu mẫu"), name);
         await LoadMetadataAsync();
     }
 

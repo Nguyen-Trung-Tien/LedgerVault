@@ -58,10 +58,10 @@
 
         <layout:AdaptivePageShell.Banners>
             <StackPanel Spacing="8">
-                <InfoBar IsOpen="{x:Bind ViewModel.HasPartialNotice, Mode=OneWay}"
-                         Severity="Informational"
-                         IsClosable="False"
-                         Message="{x:Bind ViewModel.PartialNoticeText, Mode=OneWay}" />
+                <shared:NoticeStrip IsOpen="{x:Bind ViewModel.HasPartialNotice, Mode=OneWay}"
+                                    Severity="Info"
+                                    IsClosable="False"
+                                    Message="{x:Bind ViewModel.PartialNoticeText, Mode=OneWay}" />
                 <shared:ErrorState x:Name="ErrorStateView"
                                    Visibility="{x:Bind ViewModel.HasError, Mode=OneWay}"
                                    RetryCommand="{x:Bind ViewModel.LoadCommand}" />

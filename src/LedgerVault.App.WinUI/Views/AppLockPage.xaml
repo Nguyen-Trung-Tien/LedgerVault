@@ -2,6 +2,7 @@
     x:Class="LedgerVault.App.WinUI.Views.AppLockPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:shared="using:LedgerVault.App.WinUI.Controls.Shared"
     xmlns:ui="using:LedgerVault.App.WinUI.Controls.UI"
     Background="{ThemeResource Brush.Canvas}">
 
@@ -86,17 +87,17 @@
                         </Grid>
                     </StackPanel>
 
-                    <!-- Error / Lockout InfoBar -->
-                    <InfoBar IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
-                             Severity="Error"
-                             IsClosable="False"
-                             Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" />
+                    <!-- Error / Lockout Notice -->
+                    <shared:NoticeStrip IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
+                                        Severity="Error"
+                                        IsClosable="False"
+                                        Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}" />
 
-                    <!-- Success Status InfoBar -->
-                    <InfoBar IsOpen="{x:Bind ViewModel.HasStatusMessage, Mode=OneWay}"
-                             Severity="Success"
-                             IsClosable="True"
-                             Message="{x:Bind ViewModel.StatusMessage, Mode=OneWay}" />
+                    <!-- Success Status Notice -->
+                    <shared:NoticeStrip IsOpen="{x:Bind ViewModel.HasStatusMessage, Mode=TwoWay}"
+                                        Severity="Success"
+                                        IsClosable="True"
+                                        Message="{x:Bind ViewModel.StatusMessage, Mode=OneWay}" />
 
                     <!-- PIN Unlock Input (hidden when vault has no PIN configured) -->
                     <StackPanel x:Name="PinSectionPanel" Spacing="5">

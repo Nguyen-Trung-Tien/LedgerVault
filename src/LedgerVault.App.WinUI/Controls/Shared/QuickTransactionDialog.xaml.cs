@@ -108,7 +108,7 @@ public sealed partial class QuickTransactionDialog : ContentDialog
         NotesBox.Header = _loc.GetString("QuickTx.Notes", "Ghi chú (tùy chọn)");
         AddAnotherCheckBox.Content = _loc.GetString("QuickTx.SaveAndAddAnother", "Lưu & thêm giao dịch tiếp");
 
-        NeedTwoWalletsInfoBar.Message = _loc.GetString("QuickTx.NeedTwoWallets", "Cần ít nhất 2 tài khoản/ví để chuyển khoản nội bộ.");
+        NeedTwoWalletsStrip.Message = _loc.GetString("QuickTx.NeedTwoWallets", "Cần ít nhất 2 tài khoản/ví để chuyển khoản nội bộ.");
         QuickCreateWalletToggleText.Text = _loc.GetString("QuickTx.CreateWalletBtn", "Tạo ví mới nhanh");
         NewWalletNameBox.PlaceholderText = _loc.GetString("QuickTx.NewWalletPlaceholder", "Tên ví mới (VD: Techcombank)...");
         CreateQuickWalletBtnText.Text = _loc.GetString("Common.Add", "Thêm");
@@ -248,7 +248,7 @@ public sealed partial class QuickTransactionDialog : ContentDialog
         {
             PopulateCategories();
         }
-        InlineErrorBar.IsOpen = false;
+        InlineErrorStrip.IsOpen = false;
     }
 
     private void StyleTab(ToggleButton btn, bool active, string activeBgKey, string activeFgKey)
@@ -396,7 +396,7 @@ public sealed partial class QuickTransactionDialog : ContentDialog
 
     private async void OnPrimaryButtonClick(ContentDialog sender, ContentDialogButtonClickEventArgs args)
     {
-        InlineErrorBar.IsOpen = false;
+        InlineErrorStrip.IsOpen = false;
 
         if (PrimaryAccountCombo.SelectedItem is not AccountOption primaryOpt)
         {
@@ -522,7 +522,7 @@ public sealed partial class QuickTransactionDialog : ContentDialog
                 AmountInput.Text = string.Empty;
                 DescriptionBox.Text = string.Empty;
                 NotesBox.Text = string.Empty;
-                InlineErrorBar.IsOpen = false;
+                InlineErrorStrip.IsOpen = false;
             }
         }
         finally
@@ -562,9 +562,9 @@ public sealed partial class QuickTransactionDialog : ContentDialog
 
     private void ShowError(string message)
     {
-        InlineErrorBar.Severity = InfoBarSeverity.Error;
-        InlineErrorBar.Message = message;
-        InlineErrorBar.IsOpen = true;
+        InlineErrorStrip.Severity = NoticeSeverity.Error;
+        InlineErrorStrip.Message = message;
+        InlineErrorStrip.IsOpen = true;
     }
 
     private sealed record AccountOption(AccountSummary Value, string Label)

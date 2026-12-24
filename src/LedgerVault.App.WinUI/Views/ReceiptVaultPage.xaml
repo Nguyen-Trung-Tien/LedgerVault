@@ -38,13 +38,6 @@
             </layout:ResponsiveWrapPanel>
         </layout:AdaptivePageShell.HeaderActions>
 
-        <layout:AdaptivePageShell.Banners>
-            <InfoBar IsOpen="{x:Bind ViewModel.HasStatusMessage, Mode=TwoWay}"
-                     Severity="Success"
-                     IsClosable="True"
-                     Message="{x:Bind ViewModel.StatusMessage, Mode=OneWay}" />
-        </layout:AdaptivePageShell.Banners>
-
         <shared:PageStatePresenter x:Name="StatePresenter"
                                    IsLoading="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
                                    HasError="{x:Bind ViewModel.HasError, Mode=OneWay}"

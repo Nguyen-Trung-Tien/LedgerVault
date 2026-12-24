@@ -13,6 +13,7 @@ public sealed partial class ReceiptVaultViewModel : ObservableObject, IDisposabl
     private readonly ILedgerService _ledgerService;
     private readonly IVaultService _vaultService;
     private readonly LocalizationService _loc;
+    private readonly ToastNotificationService _toast;
     private bool _hasLoadedOnce;
     private bool _disposed;
 
@@ -40,12 +41,14 @@ public sealed partial class ReceiptVaultViewModel : ObservableObject, IDisposabl
         IReceiptVaultService receiptService,
         ILedgerService ledgerService,
         IVaultService vaultService,
-        LocalizationService loc)
+        LocalizationService loc,
+        ToastNotificationService toast)
     {
         _receiptService = receiptService;
         _ledgerService = ledgerService;
         _vaultService = vaultService;
         _loc = loc;
+        _toast = toast;
         _loc.LanguageChanged += OnExternalChanged;
         _vaultService.ActiveVaultChanged += OnActiveVaultChanged;
     }
@@ -123,6 +126,7 @@ public sealed partial class ReceiptVaultViewModel : ObservableObject, IDisposabl
             ErrorCode = res.Error?.Code ?? "CRYPTO_DECRYPT_FAILED";
             ErrorMessage = res.Error is { } err ? _loc.GetErrorMessage(err) : "Decrypt failed.";
             HasError = true;
+            _toast.ShowError(_loc.GetString("Common.ErrorTitle", "Đã xảy ra lỗi"), ErrorMessage);
             return null;
         }
 
@@ -137,11 +141,13 @@ public sealed partial class ReceiptVaultViewModel : ObservableObject, IDisposabl
             ErrorCode = res.Error?.Code ?? "IO_IMAGE_DECODE_FAILED";
             ErrorMessage = res.Error is { } err ? _loc.GetErrorMessage(err) : "Store failed.";
             HasError = true;
+            _toast.ShowError(_loc.GetString("Common.ErrorTitle", "Đã xảy ra lỗi"), ErrorMessage);
             return;
         }
 
         StatusMessage = _loc.GetString("Receipts.StoredSuccess", "Receipt encrypted (AES-256-GCM) and stored.");
         HasStatusMessage = true;
+        _toast.ShowSuccess(StatusMessage);
         await LoadAsync();
     }
 
@@ -154,11 +160,13 @@ public sealed partial class ReceiptVaultViewModel : ObservableObject, IDisposabl
             ErrorCode = res.Error?.Code ?? "INTERNAL_UNEXPECTED";
             ErrorMessage = res.Error is { } err ? _loc.GetErrorMessage(err) : _loc.GetErrorMessage("Error.Internal.Unexpected", "Delete failed.");
             HasError = true;
+            _toast.ShowError(_loc.GetString("Common.ErrorTitle", "Đã xảy ra lỗi"), ErrorMessage);
             return;
         }
 
         SelectedReceipt = null;
         HasSelectedReceipt = false;
+        _toast.ShowSuccess(_loc.GetString("Common.Delete", "Đã xóa"));
         await LoadAsync();
     }
 

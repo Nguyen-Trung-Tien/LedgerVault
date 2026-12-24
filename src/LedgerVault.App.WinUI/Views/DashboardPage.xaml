@@ -60,10 +60,10 @@
 
         <layout:AdaptivePageShell.Banners>
             <StackPanel Spacing="8">
-                <InfoBar x:Name="RecoveredInfoBar"
-                         IsOpen="{x:Bind ViewModel.SettingsRecovered, Mode=OneWay}"
-                         Severity="Warning"
-                         IsClosable="True" />
+                <shared:NoticeStrip x:Name="RecoveredNoticeStrip"
+                                    IsOpen="{x:Bind ViewModel.SettingsRecovered, Mode=OneWay}"
+                                    Severity="Warning"
+                                    IsClosable="True" />
             </StackPanel>
         </layout:AdaptivePageShell.Banners>
 

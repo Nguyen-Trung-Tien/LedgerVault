@@ -766,11 +766,6 @@ public sealed partial class MainWindow : Window
                 }
             }
         }
-
-        if (NavView.SettingsItem is NavigationViewItem settingsItem)
-        {
-            settingsItem.Content = _loc.GetString("Nav.Settings", "Settings");
-        }
     }
 
     private async void OnNavigationSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
@@ -923,7 +918,7 @@ public sealed partial class MainWindow : Window
                 || string.Equals(tag, "logs", StringComparison.Ordinal)
                 || string.Equals(tag, "about", StringComparison.Ordinal))
             {
-                NavView.SelectedItem = NavView.SettingsItem;
+                NavView.SelectedItem = NavSettingsItem;
                 return;
             }
 
