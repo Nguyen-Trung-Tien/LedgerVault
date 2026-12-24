@@ -1,6 +1,6 @@
-using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using LedgerVault.App.WinUI.Controls.Shared;
 using LedgerVault.App.WinUI.Services;
 using LedgerVault.Application.Interfaces;
 
@@ -22,10 +22,11 @@ public sealed partial class DebtsViewModel : ObservableObject, IDisposable
     private readonly IVaultService _vaultService;
     private readonly LocalizationService _loc;
     private readonly PrivacyMaskService _privacyMask;
+    private bool _hasLoadedOnce;
     private bool _disposed;
 
-    public ObservableCollection<DebtDisplayItem> Debts { get; } = [];
-    public ObservableCollection<AccountSummary> AllAccounts { get; } = [];
+    public BatchObservableCollection<DebtDisplayItem> Debts { get; } = [];
+    public BatchObservableCollection<AccountSummary> AllAccounts { get; } = [];
 
     [ObservableProperty] public partial long ExtraMonthlyPaymentMinor { get; set; } = 1_000_000;
     [ObservableProperty] public partial string TotalDebtText { get; set; } = "0 ₫";
@@ -53,11 +54,16 @@ public sealed partial class DebtsViewModel : ObservableObject, IDisposable
         _privacyMask = privacyMask;
         _privacyMask.MaskChanged += OnMaskChanged;
         _loc.LanguageChanged += OnExternalChanged;
-        _vaultService.ActiveVaultChanged += OnExternalChanged;
+        _vaultService.ActiveVaultChanged += OnActiveVaultChanged;
     }
 
     private void OnMaskChanged(object? sender, bool isMasked) => _ = LoadAsync();
     private void OnExternalChanged(object? sender, string value) => _ = LoadAsync();
+    private void OnActiveVaultChanged(object? sender, string vaultId)
+    {
+        _hasLoadedOnce = false;
+        _ = LoadAsync();
+    }
 
     public void Dispose()
     {
@@ -66,7 +72,7 @@ public sealed partial class DebtsViewModel : ObservableObject, IDisposable
             _disposed = true;
             _privacyMask.MaskChanged -= OnMaskChanged;
             _loc.LanguageChanged -= OnExternalChanged;
-            _vaultService.ActiveVaultChanged -= OnExternalChanged;
+            _vaultService.ActiveVaultChanged -= OnActiveVaultChanged;
         }
     }
 
@@ -75,15 +81,21 @@ public sealed partial class DebtsViewModel : ObservableObject, IDisposable
     [RelayCommand]
     public async Task LoadAsync()
     {
-        IsLoading = true;
+        if (!_hasLoadedOnce)
+        {
+            IsLoading = true;
+        }
         HasError = false;
         try
         {
             var accRes = await _accountService.ListAccountsAsync(ActiveVaultId);
-            AllAccounts.Clear();
             if (accRes.IsSuccess && accRes.Value is not null)
             {
-                foreach (var a in accRes.Value) AllAccounts.Add(a);
+                AllAccounts.ReplaceAll(accRes.Value);
+            }
+            else
+            {
+                AllAccounts.Clear();
             }
 
             var extra = Math.Max(0L, ExtraMonthlyPaymentMinor);
@@ -109,13 +121,13 @@ public sealed partial class DebtsViewModel : ObservableObject, IDisposable
 
             var revolvingLabel = _loc.GetString("Debts.RevolvingLabel", "Dư nợ quay vòng");
             var aprLabel = _loc.GetString("Debts.AprUnit", "%/năm");
-            Debts.Clear();
+            var nextDebts = new List<DebtDisplayItem>(ov.Debts.Count);
             foreach (var d in ov.Debts)
             {
                 var inst = d.TotalInstallments > 0
                     ? _loc.Format("Debts.InstallmentProgress", "{0}/{1} kỳ", d.PaidInstallments, d.TotalInstallments)
                     : revolvingLabel;
-                Debts.Add(new DebtDisplayItem(
+                nextDebts.Add(new DebtDisplayItem(
                     d.AccountId,
                     d.AccountName,
                     Fmt(d.CurrentBalanceMinor, d.Currency),
@@ -124,8 +136,10 @@ public sealed partial class DebtsViewModel : ObservableObject, IDisposable
                     _loc.Format("Debts.DatesSummary", "Sao kê {0} · Hạn {1}", d.NextStatementDate, d.NextDueDate),
                     inst));
             }
+            Debts.ReplaceAll(nextDebts);
 
             IsEmpty = Debts.Count == 0;
+            _hasLoadedOnce = true;
         }
         finally
         {

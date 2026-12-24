@@ -217,7 +217,7 @@
                 </NavigationViewItem>
             </NavigationView.FooterMenuItems>
 
-            <Frame x:Name="ContentFrame" />
+            <Frame x:Name="ContentFrame" CacheSize="14" />
         </NavigationView>
 
         <!-- Global Floating Toast Notification Overlay (zero layout shift) -->

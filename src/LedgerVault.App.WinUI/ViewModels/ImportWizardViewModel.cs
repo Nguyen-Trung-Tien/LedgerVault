@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using LedgerVault.App.WinUI.Controls.Shared;
@@ -26,11 +25,11 @@ public sealed partial class ImportWizardViewModel : ObservableObject
     private ImportPreviewResult? _lastPreview;
     private readonly List<ImportPreviewRowDisplay> _allPreviewRows = [];
 
-    public ObservableCollection<ImportPreviewRowDisplay> PreviewRows { get; } = [];
-    public ObservableCollection<AutoRule> AutoRules { get; } = [];
-    public ObservableCollection<ImportTemplateRecord> Templates { get; } = [];
-    public ObservableCollection<AccountSummary> Accounts { get; } = [];
-    public ObservableCollection<Category> Categories { get; } = [];
+    public BatchObservableCollection<ImportPreviewRowDisplay> PreviewRows { get; } = [];
+    public BatchObservableCollection<AutoRule> AutoRules { get; } = [];
+    public BatchObservableCollection<ImportTemplateRecord> Templates { get; } = [];
+    public BatchObservableCollection<AccountSummary> Accounts { get; } = [];
+    public BatchObservableCollection<Category> Categories { get; } = [];
 
     [ObservableProperty] public partial int PreviewCurrentPage { get; set; } = 1;
     [ObservableProperty] public partial int PreviewPageSize { get; set; } = 20;
@@ -77,31 +76,43 @@ public sealed partial class ImportWizardViewModel : ObservableObject
     public async Task LoadMetadataAsync()
     {
         var accRes = await _accountService.ListAccountsAsync(ActiveVaultId);
-        Accounts.Clear();
         if (accRes.IsSuccess && accRes.Value is not null)
         {
-            foreach (var a in accRes.Value) Accounts.Add(a);
+            Accounts.ReplaceAll(accRes.Value);
+        }
+        else
+        {
+            Accounts.Clear();
         }
 
         var catRes = await _categoryService.ListCategoriesAsync(ActiveVaultId);
-        Categories.Clear();
         if (catRes.IsSuccess && catRes.Value is not null)
         {
-            foreach (var c in catRes.Value) Categories.Add(c);
+            Categories.ReplaceAll(catRes.Value);
+        }
+        else
+        {
+            Categories.Clear();
         }
 
         var rulesRes = await _importService.ListAutoRulesAsync(ActiveVaultId);
-        AutoRules.Clear();
         if (rulesRes.IsSuccess && rulesRes.Value is not null)
         {
-            foreach (var r in rulesRes.Value) AutoRules.Add(r);
+            AutoRules.ReplaceAll(rulesRes.Value);
+        }
+        else
+        {
+            AutoRules.Clear();
         }
 
         var tplRes = await _importService.ListImportTemplatesAsync(ActiveVaultId);
-        Templates.Clear();
         if (tplRes.IsSuccess && tplRes.Value is not null)
         {
-            foreach (var t in tplRes.Value) Templates.Add(t);
+            Templates.ReplaceAll(tplRes.Value);
+        }
+        else
+        {
+            Templates.Clear();
         }
     }
 
@@ -211,11 +222,7 @@ public sealed partial class ImportWizardViewModel : ObservableObject
     {
         var pageItems = PaginationBar.Slice(_allPreviewRows, PreviewCurrentPage, PreviewPageSize, out var clampedPage, out _);
         PreviewCurrentPage = clampedPage;
-        PreviewRows.Clear();
-        foreach (var row in pageItems)
-        {
-            PreviewRows.Add(row);
-        }
+        PreviewRows.ReplaceAll(pageItems);
     }
 
     [RelayCommand]

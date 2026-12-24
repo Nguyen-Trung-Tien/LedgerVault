@@ -21,6 +21,7 @@ public sealed partial class RecurringPage : Page, IPageShortcutTarget
 
     public RecurringPage()
     {
+        NavigationCacheMode = Microsoft.UI.Xaml.Navigation.NavigationCacheMode.Enabled;
         ViewModel = App.Services.GetRequiredService<RecurringViewModel>();
         _loc = App.Services.GetRequiredService<LocalizationService>();
         _vaultService = App.Services.GetRequiredService<IVaultService>();
@@ -28,8 +29,13 @@ public sealed partial class RecurringPage : Page, IPageShortcutTarget
         _dialogService = App.Services.GetRequiredService<DialogService>();
         InitializeComponent();
         ApplyLocalizedText();
-        _loc.LanguageChanged += OnLanguageChanged;
-        Loaded += async (_, _) => await ViewModel.LoadAsync();
+        Loaded += async (_, _) =>
+        {
+            _loc.LanguageChanged -= OnLanguageChanged;
+            _loc.LanguageChanged += OnLanguageChanged;
+            ApplyLocalizedText();
+            await ViewModel.LoadAsync();
+        };
         Unloaded += (_, _) => _loc.LanguageChanged -= OnLanguageChanged;
     }
 

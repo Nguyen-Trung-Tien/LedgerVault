@@ -782,4 +782,25 @@
   <data name="Common.HidePassword" xml:space="preserve">
     <value>Hide password</value>
   </data>
+  <data name="Accounts.BatchAddButton" xml:space="preserve">
+    <value>Add Multiple Wallets</value>
+  </data>
+  <data name="Accounts.BatchAddTitle" xml:space="preserve">
+    <value>Add Multiple Wallets &amp; Accounts</value>
+  </data>
+  <data name="Accounts.BatchAddHint" xml:space="preserve">
+    <value>Select multiple wallets or accounts to create at once. Duplicate names are automatically numbered (e.g., Vietcombank 2).</value>
+  </data>
+  <data name="Accounts.BatchAddCustomHeader" xml:space="preserve">
+    <value>Or enter custom wallet names (separated by commas or new lines)</value>
+  </data>
+  <data name="Accounts.BatchAddCustomPlaceholder" xml:space="preserve">
+    <value>e.g. Daily Wallet, Travel Fund, Techcombank 2</value>
+  </data>
+  <data name="Accounts.BatchAddSuccess" xml:space="preserve">
+    <value>Successfully created {0} new wallets / accounts.</value>
+  </data>
+  <data name="Accounts.AddedContinueNotice" xml:space="preserve">
+    <value>Added "{0}" — continue adding the next wallet.</value>
+  </data>
 </root>

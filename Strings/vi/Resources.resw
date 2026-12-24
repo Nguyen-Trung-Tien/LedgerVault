@@ -782,4 +782,25 @@
   <data name="Common.HidePassword" xml:space="preserve">
     <value>Ẩn mật khẩu</value>
   </data>
+  <data name="Accounts.BatchAddButton" xml:space="preserve">
+    <value>Thêm nhiều ví</value>
+  </data>
+  <data name="Accounts.BatchAddTitle" xml:space="preserve">
+    <value>Thêm nhiều ví &amp; tài khoản cùng lúc</value>
+  </data>
+  <data name="Accounts.BatchAddHint" xml:space="preserve">
+    <value>Chọn nhiều ví/tài khoản để tạo cùng lúc. Nếu trùng tên ví đã có, hệ thống sẽ tự đánh số (VD: Vietcombank 2).</value>
+  </data>
+  <data name="Accounts.BatchAddCustomHeader" xml:space="preserve">
+    <value>Hoặc nhập thêm tên các ví khác (ngăn cách bằng dấu phẩy hoặc xuống dòng)</value>
+  </data>
+  <data name="Accounts.BatchAddCustomPlaceholder" xml:space="preserve">
+    <value>VD: Ví đi làm, Ví du lịch, Techcombank 2</value>
+  </data>
+  <data name="Accounts.BatchAddSuccess" xml:space="preserve">
+    <value>Đã tạo thành công {0} ví / tài khoản mới.</value>
+  </data>
+  <data name="Accounts.AddedContinueNotice" xml:space="preserve">
+    <value>Đã thêm "{0}" — tiếp tục thêm ví tiếp theo.</value>
+  </data>
 </root>

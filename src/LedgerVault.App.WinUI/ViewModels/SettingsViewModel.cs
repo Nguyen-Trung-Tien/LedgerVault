@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using LedgerVault.App.WinUI.Controls.Shared;
@@ -25,9 +24,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly List<BackupFileInfo> _allBackups = [];
     private readonly List<AuditLog> _allAudits = [];
 
-    public ObservableCollection<VaultSummary> Vaults { get; } = [];
-    public ObservableCollection<AuditLog> RecentAudits { get; } = [];
-    public ObservableCollection<BackupFileInfo> Backups { get; } = [];
+    public BatchObservableCollection<VaultSummary> Vaults { get; } = [];
+    public BatchObservableCollection<AuditLog> RecentAudits { get; } = [];
+    public BatchObservableCollection<BackupFileInfo> Backups { get; } = [];
 
     [ObservableProperty] public partial int BackupsCurrentPage { get; set; } = 1;
     [ObservableProperty] public partial int BackupsPageSize { get; set; } = 10;
@@ -94,13 +93,13 @@ public sealed partial class SettingsViewModel : ObservableObject
             DataDirectoryPath = _appPaths.BaseDirectory;
 
             var vaultsRes = await _vaultService.ListVaultsAsync();
-            Vaults.Clear();
             if (vaultsRes.IsSuccess && vaultsRes.Value is not null)
             {
-                foreach (var v in vaultsRes.Value)
-                {
-                    Vaults.Add(v);
-                }
+                Vaults.ReplaceAll(vaultsRes.Value);
+            }
+            else
+            {
+                Vaults.Clear();
             }
 
             var lockState = await _appLockService.GetStateAsync(ActiveVaultId);
@@ -160,22 +159,14 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         var pageItems = PaginationBar.Slice(_allBackups, BackupsCurrentPage, BackupsPageSize, out var clampedPage, out _);
         BackupsCurrentPage = clampedPage;
-        Backups.Clear();
-        foreach (var item in pageItems)
-        {
-            Backups.Add(item);
-        }
+        Backups.ReplaceAll(pageItems);
     }
 
     private void RefreshAuditsPage()
     {
         var pageItems = PaginationBar.Slice(_allAudits, AuditsCurrentPage, AuditsPageSize, out var clampedPage, out _);
         AuditsCurrentPage = clampedPage;
-        RecentAudits.Clear();
-        foreach (var item in pageItems)
-        {
-            RecentAudits.Add(item);
-        }
+        RecentAudits.ReplaceAll(pageItems);
     }
 
     public async Task<bool> SaveGeneralSettingsAsync(Microsoft.UI.Xaml.FrameworkElement? themeRoot)

@@ -14,6 +14,7 @@ public sealed partial class DashboardPage : Page, IPageShortcutTarget
 
     public DashboardPage()
     {
+        NavigationCacheMode = Microsoft.UI.Xaml.Navigation.NavigationCacheMode.Enabled;
         ViewModel = App.Services.GetRequiredService<DashboardViewModel>();
         _loc = App.Services.GetRequiredService<LocalizationService>();
         _privacyMask = App.Services.GetRequiredService<PrivacyMaskService>();
@@ -21,8 +22,6 @@ public sealed partial class DashboardPage : Page, IPageShortcutTarget
         ApplyLocalizedText();
         SyncPrivacyMaskButton(_privacyMask.IsMasked);
 
-        _loc.LanguageChanged += OnLanguageChanged;
-        _privacyMask.MaskChanged += OnPrivacyMaskChanged;
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
     }
@@ -43,6 +42,12 @@ public sealed partial class DashboardPage : Page, IPageShortcutTarget
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
+        _loc.LanguageChanged -= OnLanguageChanged;
+        _loc.LanguageChanged += OnLanguageChanged;
+        _privacyMask.MaskChanged -= OnPrivacyMaskChanged;
+        _privacyMask.MaskChanged += OnPrivacyMaskChanged;
+        ApplyLocalizedText();
+        SyncPrivacyMaskButton(_privacyMask.IsMasked);
         await ViewModel.InitializeAsync();
     }
 
@@ -50,7 +55,6 @@ public sealed partial class DashboardPage : Page, IPageShortcutTarget
     {
         _loc.LanguageChanged -= OnLanguageChanged;
         _privacyMask.MaskChanged -= OnPrivacyMaskChanged;
-        ViewModel.Dispose();
     }
 
     private void OnPrivacyMaskChanged(object? sender, bool isMasked)
@@ -115,7 +119,7 @@ public sealed partial class DashboardPage : Page, IPageShortcutTarget
     private async void OnQuickExpenseClick(object sender, RoutedEventArgs e) => await OpenQuickModeAsync(Controls.Shared.QuickTransactionMode.Expense);
     private async void OnQuickIncomeClick(object sender, RoutedEventArgs e) => await OpenQuickModeAsync(Controls.Shared.QuickTransactionMode.Income);
     private async void OnQuickTransferClick(object sender, RoutedEventArgs e) => await OpenQuickModeAsync(Controls.Shared.QuickTransactionMode.Transfer);
-    private void OnQuickNewWalletClick(object sender, RoutedEventArgs e) => MainWindow.CurrentInstance?.NavigateToTag("accounts");
+    private void OnQuickNewWalletClick(object sender, RoutedEventArgs e) => MainWindow.CurrentInstance?.NavigateToTag("accounts:create");
 
     private async Task OpenQuickModeAsync(Controls.Shared.QuickTransactionMode mode)
     {

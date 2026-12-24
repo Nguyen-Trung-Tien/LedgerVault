@@ -31,6 +31,7 @@ public sealed partial class SettingsPage : Page
 
     public SettingsPage()
     {
+        NavigationCacheMode = NavigationCacheMode.Enabled;
         ViewModel = App.Services.GetRequiredService<SettingsViewModel>();
         _loc = App.Services.GetRequiredService<LocalizationService>();
         _dialogService = App.Services.GetRequiredService<DialogService>();
@@ -39,14 +40,16 @@ public sealed partial class SettingsPage : Page
         InitializeComponent();
         ApplyLocalizedText();
 
-        ViewModel.PropertyChanged += OnViewModelPropertyChanged;
-        _loc.LanguageChanged += OnLanguageChanged;
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
+        ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        ViewModel.PropertyChanged += OnViewModelPropertyChanged;
+        _loc.LanguageChanged -= OnLanguageChanged;
+        _loc.LanguageChanged += OnLanguageChanged;
         _isInitializing = true;
         try
         {

@@ -17,19 +17,24 @@ public sealed partial class AssetsPage : Page, IPageShortcutTarget
 
     public AssetsPage()
     {
+        NavigationCacheMode = Microsoft.UI.Xaml.Navigation.NavigationCacheMode.Enabled;
         ViewModel = App.Services.GetRequiredService<AssetsViewModel>();
         _loc = App.Services.GetRequiredService<LocalizationService>();
         _dialogService = App.Services.GetRequiredService<DialogService>();
         InitializeComponent();
         ApplyLocalizedText();
-        Loaded += async (_, _) => await ViewModel.LoadAsync();
+        Loaded += async (_, _) =>
+        {
+            _loc.LanguageChanged -= OnLanguageChanged;
+            _loc.LanguageChanged += OnLanguageChanged;
+            ApplyLocalizedText();
+            await ViewModel.LoadAsync();
+        };
         Unloaded += OnUnloaded;
-        _loc.LanguageChanged += OnLanguageChanged;
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
-        Unloaded -= OnUnloaded;
         _loc.LanguageChanged -= OnLanguageChanged;
     }
 

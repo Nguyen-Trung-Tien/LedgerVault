@@ -19,6 +19,7 @@ public sealed partial class DebtsPage : Page, IPageShortcutTarget
 
     public DebtsPage()
     {
+        NavigationCacheMode = Microsoft.UI.Xaml.Navigation.NavigationCacheMode.Enabled;
         ViewModel = App.Services.GetRequiredService<DebtsViewModel>();
         _loc = App.Services.GetRequiredService<LocalizationService>();
         _vaultService = App.Services.GetRequiredService<IVaultService>();
@@ -26,14 +27,18 @@ public sealed partial class DebtsPage : Page, IPageShortcutTarget
         InitializeComponent();
         ExtraPaymentBox.SetMinorValue(ViewModel.ExtraMonthlyPaymentMinor);
         ApplyLocalizedText();
-        Loaded += async (_, _) => await ViewModel.LoadAsync();
+        Loaded += async (_, _) =>
+        {
+            _loc.LanguageChanged -= OnLanguageChanged;
+            _loc.LanguageChanged += OnLanguageChanged;
+            ApplyLocalizedText();
+            await ViewModel.LoadAsync();
+        };
         Unloaded += OnUnloaded;
-        _loc.LanguageChanged += OnLanguageChanged;
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
-        Unloaded -= OnUnloaded;
         _loc.LanguageChanged -= OnLanguageChanged;
     }
 

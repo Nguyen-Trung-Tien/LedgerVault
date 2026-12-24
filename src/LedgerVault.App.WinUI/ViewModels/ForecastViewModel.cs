@@ -1,7 +1,7 @@
-using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using LedgerVault.App.WinUI.Controls.Charts;
+using LedgerVault.App.WinUI.Controls.Shared;
 using LedgerVault.App.WinUI.Services;
 using LedgerVault.Application.Interfaces;
 using LedgerVault.Domain.Enums;
@@ -31,14 +31,15 @@ public sealed partial class ForecastViewModel : ObservableObject, IDisposable
     private readonly LocalizationService _loc;
     private readonly PrivacyMaskService _privacyMask;
     private readonly HashSet<string> _disabledIds = new(StringComparer.Ordinal);
+    private bool _hasLoadedOnce;
     private bool _disposed;
 
     public bool IsSimulating { get; private set; }
     public string BaseCurrency { get; private set; } = "VND";
 
-    public ObservableCollection<ForecastScenarioSummary> Scenarios { get; } = [];
-    public ObservableCollection<ForecastItemToggle> WhatIfItems { get; } = [];
-    public ObservableCollection<ForecastMonthDisplay> MonthRows { get; } = [];
+    public BatchObservableCollection<ForecastScenarioSummary> Scenarios { get; } = [];
+    public BatchObservableCollection<ForecastItemToggle> WhatIfItems { get; } = [];
+    public BatchObservableCollection<ForecastMonthDisplay> MonthRows { get; } = [];
 
     [ObservableProperty] public partial ForecastScenarioSummary? SelectedScenario { get; set; }
     [ObservableProperty] public partial bool CanDeleteSelectedScenario { get; set; }
@@ -66,11 +67,16 @@ public sealed partial class ForecastViewModel : ObservableObject, IDisposable
         _privacyMask = privacyMask;
         _privacyMask.MaskChanged += OnMaskChanged;
         _loc.LanguageChanged += OnExternalChanged;
-        _vaultService.ActiveVaultChanged += OnExternalChanged;
+        _vaultService.ActiveVaultChanged += OnActiveVaultChanged;
     }
 
     private void OnMaskChanged(object? sender, bool isMasked) => _ = SimulateAsync();
     private void OnExternalChanged(object? sender, string value) => _ = SimulateAsync();
+    private void OnActiveVaultChanged(object? sender, string vaultId)
+    {
+        _hasLoadedOnce = false;
+        _ = SimulateAsync();
+    }
 
     public void Dispose()
     {
@@ -79,7 +85,7 @@ public sealed partial class ForecastViewModel : ObservableObject, IDisposable
             _disposed = true;
             _privacyMask.MaskChanged -= OnMaskChanged;
             _loc.LanguageChanged -= OnExternalChanged;
-            _vaultService.ActiveVaultChanged -= OnExternalChanged;
+            _vaultService.ActiveVaultChanged -= OnActiveVaultChanged;
         }
     }
 
@@ -94,7 +100,10 @@ public sealed partial class ForecastViewModel : ObservableObject, IDisposable
         }
 
         IsSimulating = true;
-        IsLoading = true;
+        if (!_hasLoadedOnce)
+        {
+            IsLoading = true;
+        }
         HasError = false;
         try
         {
@@ -102,8 +111,7 @@ public sealed partial class ForecastViewModel : ObservableObject, IDisposable
             if (scnRes.IsSuccess && scnRes.Value is not null)
             {
                 var prevId = SelectedScenario?.Id;
-                Scenarios.Clear();
-                foreach (var sc in scnRes.Value) Scenarios.Add(sc);
+                Scenarios.ReplaceAll(scnRes.Value);
                 SelectedScenario = Scenarios.FirstOrDefault(s => string.Equals(s.Id, prevId, StringComparison.Ordinal))
                     ?? Scenarios.FirstOrDefault();
                 CanDeleteSelectedScenario = SelectedScenario is { IsBaseline: false };
@@ -140,10 +148,10 @@ public sealed partial class ForecastViewModel : ObservableObject, IDisposable
                 Balance: m.EndingBalanceMinor / divisor,
                 TooltipText: $"{m.MonthKey}: {Fmt(m.EndingBalanceMinor)}")).ToList();
 
-            WhatIfItems.Clear();
+            var nextWhatIf = new List<ForecastItemToggle>(sim.Items.Count);
             foreach (var it in sim.Items)
             {
-                WhatIfItems.Add(new ForecastItemToggle(
+                nextWhatIf.Add(new ForecastItemToggle(
                     it.Id,
                     it.Name,
                     it.Kind.ToString(),
@@ -151,11 +159,12 @@ public sealed partial class ForecastViewModel : ObservableObject, IDisposable
                     $"{it.StartMonth} · {_loc.Format("Forecast.DurationMonthsShort", "{0} tháng", it.DurationMonths)}",
                     !_disabledIds.Contains(it.Id)));
             }
+            WhatIfItems.ReplaceAll(nextWhatIf);
 
-            MonthRows.Clear();
+            var nextMonths = new List<ForecastMonthDisplay>(sim.Months.Count);
             foreach (var m in sim.Months)
             {
-                MonthRows.Add(new ForecastMonthDisplay(
+                nextMonths.Add(new ForecastMonthDisplay(
                     m.MonthKey,
                     Fmt(m.ExpectedIncomeMinor),
                     Fmt(m.ExpectedExpenseMinor),
@@ -163,6 +172,8 @@ public sealed partial class ForecastViewModel : ObservableObject, IDisposable
                     Fmt(m.EndingBalanceMinor),
                     m.IsNegative));
             }
+            MonthRows.ReplaceAll(nextMonths);
+            _hasLoadedOnce = true;
         }
         finally
         {

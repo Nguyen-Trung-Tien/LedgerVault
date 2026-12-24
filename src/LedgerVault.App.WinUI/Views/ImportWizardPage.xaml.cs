@@ -19,6 +19,7 @@ public sealed partial class ImportWizardPage : Page, IPageShortcutTarget
 
     public ImportWizardPage()
     {
+        NavigationCacheMode = Microsoft.UI.Xaml.Navigation.NavigationCacheMode.Enabled;
         ViewModel = App.Services.GetRequiredService<ImportWizardViewModel>();
         _loc = App.Services.GetRequiredService<LocalizationService>();
         _vaultService = App.Services.GetRequiredService<IVaultService>();
@@ -26,15 +27,12 @@ public sealed partial class ImportWizardPage : Page, IPageShortcutTarget
         ApplyLocalizedText();
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
-        _loc.LanguageChanged += OnLanguageChanged;
         EncodingCombo.SelectedIndex = 0;
         DecimalSepCombo.SelectedIndex = 0;
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
-        Loaded -= OnLoaded;
-        Unloaded -= OnUnloaded;
         _loc.LanguageChanged -= OnLanguageChanged;
     }
 
@@ -42,6 +40,9 @@ public sealed partial class ImportWizardPage : Page, IPageShortcutTarget
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
+        _loc.LanguageChanged -= OnLanguageChanged;
+        _loc.LanguageChanged += OnLanguageChanged;
+        ApplyLocalizedText();
         await ViewModel.LoadMetadataAsync();
         if (ViewModel.Accounts.Count > 0 && TargetAccountCombo.SelectedIndex < 0) TargetAccountCombo.SelectedIndex = 0;
         if (ViewModel.Accounts.Count > 1 && OffsetAccountCombo.SelectedIndex < 0) OffsetAccountCombo.SelectedIndex = 1;

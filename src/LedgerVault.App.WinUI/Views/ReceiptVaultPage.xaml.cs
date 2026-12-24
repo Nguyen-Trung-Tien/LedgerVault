@@ -19,22 +19,29 @@ public sealed partial class ReceiptVaultPage : Page, IPageShortcutTarget
 
     public ReceiptVaultPage()
     {
+        NavigationCacheMode = Microsoft.UI.Xaml.Navigation.NavigationCacheMode.Enabled;
         ViewModel = App.Services.GetRequiredService<ReceiptVaultViewModel>();
         _loc = App.Services.GetRequiredService<LocalizationService>();
         _dialogService = App.Services.GetRequiredService<DialogService>();
         InitializeComponent();
         ApplyLocalizedText();
-        Loaded += async (_, _) => await ViewModel.LoadAsync();
+        Loaded += OnLoaded;
         Unloaded += OnUnloaded;
-        _loc.LanguageChanged += OnLanguageChanged;
     }
 
     public void OnRefreshShortcut() => _ = ViewModel.LoadAsync();
 
+    private async void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        _loc.LanguageChanged -= OnLanguageChanged;
+        _loc.LanguageChanged += OnLanguageChanged;
+        ApplyLocalizedText();
+        await ViewModel.LoadAsync();
+    }
+
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
         PreviewImage.Source = null;
-        Unloaded -= OnUnloaded;
         _loc.LanguageChanged -= OnLanguageChanged;
     }
 

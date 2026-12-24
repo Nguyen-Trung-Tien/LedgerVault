@@ -20,11 +20,13 @@ public sealed partial class AccountsPage : Page, IPageShortcutTarget
     private readonly DialogService _dialogService;
     private readonly ToastNotificationService _toast;
     private readonly ICorrelationContext _correlationContext;
+    private bool _openCreateAfterLoad;
 
     public void OnRefreshShortcut() => _ = ViewModel.LoadAsync();
 
     public AccountsPage()
     {
+        NavigationCacheMode = NavigationCacheMode.Enabled;
         ViewModel = App.Services.GetRequiredService<AccountsViewModel>();
         _loc = App.Services.GetRequiredService<LocalizationService>();
         _dialogService = App.Services.GetRequiredService<DialogService>();
@@ -34,21 +36,36 @@ public sealed partial class AccountsPage : Page, IPageShortcutTarget
 
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
-        _loc.LanguageChanged += OnLanguageChanged;
-        ViewModel.ErrorOccurred += OnViewModelErrorOccurred;
-        ViewModel.PropertyChanged += OnViewModelPropertyChanged;
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
+        _loc.LanguageChanged -= OnLanguageChanged;
+        _loc.LanguageChanged += OnLanguageChanged;
+        ViewModel.ErrorOccurred -= OnViewModelErrorOccurred;
+        ViewModel.ErrorOccurred += OnViewModelErrorOccurred;
+        ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        ViewModel.PropertyChanged += OnViewModelPropertyChanged;
         ApplyLocalizedText();
         await ViewModel.LoadAsync();
+        if (_openCreateAfterLoad)
+        {
+            _openCreateAfterLoad = false;
+            await ShowCreateAccountDialogAsync();
+        }
+    }
+
+    protected override void OnNavigatedTo(NavigationEventArgs e)
+    {
+        base.OnNavigatedTo(e);
+        if (string.Equals(e.Parameter as string, "create", StringComparison.OrdinalIgnoreCase))
+        {
+            _openCreateAfterLoad = true;
+        }
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
-        Loaded -= OnLoaded;
-        Unloaded -= OnUnloaded;
         _loc.LanguageChanged -= OnLanguageChanged;
         ViewModel.ErrorOccurred -= OnViewModelErrorOccurred;
         ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
@@ -67,12 +84,6 @@ public sealed partial class AccountsPage : Page, IPageShortcutTarget
         }
     }
 
-    protected override void OnNavigatedFrom(NavigationEventArgs e)
-    {
-        base.OnNavigatedFrom(e);
-        ViewModel.Dispose();
-    }
-
     private void OnLanguageChanged(object? sender, string language)
     {
         DispatcherQueue.TryEnqueue(ApplyLocalizedText);
@@ -89,6 +100,7 @@ public sealed partial class AccountsPage : Page, IPageShortcutTarget
         PageShell.Title = _loc.GetString("Accounts.Title", "Accounts & Wallets");
         PageShell.Subtitle = _loc.GetString("Accounts.Subtitle", "Manage cash, bank accounts, savings, cards, and opening balances.");
         AddAccountText.Text = _loc.GetString("Accounts.AddButton", "Add Wallet");
+        BatchAddText.Text = _loc.GetString("Accounts.BatchAddButton", "Thêm nhiều ví");
         RefreshText.Text = _loc.GetString("Accounts.Refresh", "Refresh");
         StarterBundleText.Text = _loc.GetString("Accounts.CreateStarterBundle", "Tạo nhanh bộ ví mẫu");
         TotalAssetsCard.Label = _loc.GetString("Accounts.TotalAssets", "TỔNG TÀI SẢN");
@@ -121,9 +133,161 @@ public sealed partial class AccountsPage : Page, IPageShortcutTarget
 
     private async void OnCreateStarterBundleClick(object sender, RoutedEventArgs e)
     {
-        await ViewModel.CreateAccountAsync("Tiền mặt", AccountType.Asset, AccountSubType.Cash, "VND", isLiquid: true, openingBalanceMinor: 0);
-        await ViewModel.CreateAccountAsync("Ngân hàng chính", AccountType.Asset, AccountSubType.Bank, "VND", isLiquid: true, openingBalanceMinor: 0);
-        await ViewModel.CreateAccountAsync("Quỹ tiết kiệm", AccountType.Asset, AccountSubType.Savings, "VND", isLiquid: false, openingBalanceMinor: 0);
+        await ViewModel.CreateAccountAsync(ResolveUniqueWalletName("Tiền mặt"), AccountType.Asset, AccountSubType.Cash, "VND", isLiquid: true, openingBalanceMinor: 0);
+        await ViewModel.CreateAccountAsync(ResolveUniqueWalletName("Ngân hàng chính"), AccountType.Asset, AccountSubType.Bank, "VND", isLiquid: true, openingBalanceMinor: 0);
+        await ViewModel.CreateAccountAsync(ResolveUniqueWalletName("Quỹ tiết kiệm"), AccountType.Asset, AccountSubType.Savings, "VND", isLiquid: false, openingBalanceMinor: 0);
+    }
+
+    private string ResolveUniqueWalletName(string baseName)
+    {
+        var existing = ViewModel.Accounts
+            .Select(a => a.Name)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        if (!existing.Contains(baseName))
+        {
+            return baseName;
+        }
+
+        for (var i = 2; i <= 99; i++)
+        {
+            var candidate = $"{baseName} {i}";
+            if (!existing.Contains(candidate))
+            {
+                return candidate;
+            }
+        }
+
+        return $"{baseName} {DateTime.Now:HHmm}";
+    }
+
+    private async void OnBatchAddWalletsClick(object sender, RoutedEventArgs e)
+    {
+        (string Label, AccountType Type, AccountSubType SubType, string Currency, bool IsLiquid)[] templates =
+        [
+            ("Tiền mặt", AccountType.Asset, AccountSubType.Cash, "VND", true),
+            ("Vietcombank", AccountType.Asset, AccountSubType.Bank, "VND", true),
+            ("Techcombank", AccountType.Asset, AccountSubType.Bank, "VND", true),
+            ("MB Bank", AccountType.Asset, AccountSubType.Bank, "VND", true),
+            ("BIDV", AccountType.Asset, AccountSubType.Bank, "VND", true),
+            ("VietinBank", AccountType.Asset, AccountSubType.Bank, "VND", true),
+            ("ACB", AccountType.Asset, AccountSubType.Bank, "VND", true),
+            ("VPBank", AccountType.Asset, AccountSubType.Bank, "VND", true),
+            ("TPBank", AccountType.Asset, AccountSubType.Bank, "VND", true),
+            ("MoMo", AccountType.Asset, AccountSubType.Cash, "VND", true),
+            ("ZaloPay", AccountType.Asset, AccountSubType.Cash, "VND", true),
+            ("VNPay", AccountType.Asset, AccountSubType.Cash, "VND", true),
+            ("Thẻ tín dụng", AccountType.Liability, AccountSubType.CreditCard, "VND", false),
+            ("Sổ tiết kiệm", AccountType.Asset, AccountSubType.Savings, "VND", false),
+            ("Vàng / SJC", AccountType.Asset, AccountSubType.Gold, "VND", false),
+            ("Chứng khoán", AccountType.Asset, AccountSubType.Investment, "VND", false),
+            ("Khoản vay", AccountType.Liability, AccountSubType.Loan, "VND", false),
+            ("Tài khoản USD", AccountType.Asset, AccountSubType.Bank, "USD", true)
+        ];
+
+        var checkBoxes = new List<(CheckBox Box, (string Label, AccountType Type, AccountSubType SubType, string Currency, bool IsLiquid) Spec)>();
+        var wrap = new Controls.Layout.ResponsiveWrapPanel { HorizontalSpacing = 10, VerticalSpacing = 6 };
+        foreach (var t in templates)
+        {
+            var cb = new CheckBox
+            {
+                Content = t.Label,
+                MinWidth = 140
+            };
+            checkBoxes.Add((cb, t));
+            wrap.Children.Add(cb);
+        }
+
+        var customNamesBox = new TextBox
+        {
+            Header = _loc.GetString("Accounts.BatchAddCustomHeader", "Hoặc nhập thêm tên các ví khác (ngăn cách bằng dấu phẩy hoặc xuống dòng)"),
+            PlaceholderText = _loc.GetString("Accounts.BatchAddCustomPlaceholder", "VD: Ví đi làm, Ví du lịch, Techcombank 2"),
+            AcceptsReturn = true,
+            TextWrapping = TextWrapping.Wrap,
+            MinHeight = 64
+        };
+        ApplyStyleIfExists(customNamesBox, "LedgerTextBoxStyle");
+
+        var hintText = new TextBlock
+        {
+            Text = _loc.GetString("Accounts.BatchAddHint", "Chọn nhiều ví/tài khoản để tạo cùng lúc. Nếu trùng tên ví đã có, hệ thống sẽ tự đánh số (VD: Vietcombank 2)."),
+            FontSize = 12,
+            TextWrapping = TextWrapping.Wrap
+        };
+        if (ThemeService.ResolveBrush("Brush.Text.Secondary", ActualTheme) is Microsoft.UI.Xaml.Media.Brush secBrush)
+        {
+            hintText.Foreground = secBrush;
+        }
+
+        var contentStack = new StackPanel { Spacing = 10, MinWidth = 460 };
+        contentStack.Children.Add(hintText);
+        contentStack.Children.Add(wrap);
+        contentStack.Children.Add(customNamesBox);
+
+        var scroll = new ScrollViewer
+        {
+            Content = contentStack,
+            MaxHeight = 460,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
+        };
+
+        var dlg = new ContentDialog
+        {
+            Title = _loc.GetString("Accounts.BatchAddTitle", "Thêm nhiều ví & tài khoản cùng lúc"),
+            Content = scroll,
+            PrimaryButtonText = _loc.GetString("Common.Add", "Thêm"),
+            CloseButtonText = _loc.GetString("Common.Cancel", "Hủy"),
+            DefaultButton = ContentDialogButton.Primary,
+            IsPrimaryButtonEnabled = false,
+            XamlRoot = XamlRoot
+        };
+        DialogService.ApplyObsidianDialogStyle(dlg);
+
+        void UpdateEnabled()
+        {
+            var anyChecked = checkBoxes.Any(c => c.Box.IsChecked == true);
+            var anyCustom = !string.IsNullOrWhiteSpace(customNamesBox.Text);
+            dlg.IsPrimaryButtonEnabled = anyChecked || anyCustom;
+        }
+        foreach (var (cb, _) in checkBoxes)
+        {
+            cb.Checked += (_, _) => UpdateEnabled();
+            cb.Unchecked += (_, _) => UpdateEnabled();
+        }
+        customNamesBox.TextChanged += (_, _) => UpdateEnabled();
+
+        if (await dlg.ShowAsync() != ContentDialogResult.Primary)
+        {
+            return;
+        }
+
+        var createdCount = 0;
+        foreach (var (cb, spec) in checkBoxes.Where(x => x.Box.IsChecked == true))
+        {
+            var uniqueName = ResolveUniqueWalletName(spec.Label);
+            var res = await ViewModel.CreateAccountAsync(uniqueName, spec.Type, spec.SubType, spec.Currency, spec.IsLiquid, 0);
+            if (res.IsSuccess) createdCount++;
+        }
+
+        if (!string.IsNullOrWhiteSpace(customNamesBox.Text))
+        {
+            var customNames = customNamesBox.Text
+                .Split([',', '\r', '\n', ';'], StringSplitOptions.RemoveEmptyEntries)
+                .Select(s => s.Trim())
+                .Where(s => !string.IsNullOrWhiteSpace(s));
+            foreach (var rawName in customNames)
+            {
+                var uniqueName = ResolveUniqueWalletName(rawName);
+                var res = await ViewModel.CreateAccountAsync(uniqueName, AccountType.Asset, AccountSubType.Cash, "VND", isLiquid: true, openingBalanceMinor: 0);
+                if (res.IsSuccess) createdCount++;
+            }
+        }
+
+        if (createdCount > 0)
+        {
+            _toast.ShowSuccess(_loc.Format("Accounts.BatchAddSuccess", "Đã tạo thành công {0} ví / tài khoản mới.", createdCount));
+        }
     }
 
     private async Task ShowCreateAccountDialogAsync()
@@ -204,6 +368,13 @@ public sealed partial class AccountsPage : Page, IPageShortcutTarget
             IsOpen = false
         };
 
+        var inlineSuccess = new InfoBar
+        {
+            Severity = InfoBarSeverity.Success,
+            IsClosable = true,
+            IsOpen = false
+        };
+
         var presetLabel = new TextBlock
         {
             Text = _loc.GetString("Accounts.QuickPresets", "Gợi ý nhanh:"),
@@ -244,7 +415,7 @@ public sealed partial class AccountsPage : Page, IPageShortcutTarget
             var preset = p;
             btn.Click += (_, _) =>
             {
-                nameBox.Text = preset.Label;
+                nameBox.Text = ResolveUniqueWalletName(preset.Label);
                 var idx = subTypeOptions.FindIndex(o => o.Value == preset.SubType);
                 if (idx >= 0) subTypeCombo.SelectedIndex = idx;
                 liquidCheck.IsChecked = preset.IsLiquid;
@@ -269,6 +440,7 @@ public sealed partial class AccountsPage : Page, IPageShortcutTarget
 
         var panel = new StackPanel { Spacing = 8, MinWidth = 400 };
         panel.Children.Add(inlineError);
+        panel.Children.Add(inlineSuccess);
         panel.Children.Add(presetLabel);
         panel.Children.Add(presetPanel);
         panel.Children.Add(nameBox);
@@ -279,10 +451,18 @@ public sealed partial class AccountsPage : Page, IPageShortcutTarget
         panel.Children.Add(liquidCheck);
         panel.Children.Add(addAnotherCheck);
 
+        var dialogScroll = new ScrollViewer
+        {
+            Content = panel,
+            MaxHeight = 460,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
+        };
+
         var dialog = new ContentDialog
         {
             Title = _loc.GetString("Accounts.CreateTitle", "Add New Wallet / Account"),
-            Content = panel,
+            Content = dialogScroll,
             PrimaryButtonText = _loc.GetString("Accounts.SaveButton", "Save Account"),
             CloseButtonText = _loc.GetString("Common.Cancel", "Cancel"),
             DefaultButton = ContentDialogButton.Primary,
@@ -339,6 +519,8 @@ public sealed partial class AccountsPage : Page, IPageShortcutTarget
                 if (addAnotherCheck.IsChecked == true)
                 {
                     args.Cancel = true;
+                    inlineSuccess.Message = _loc.Format("Accounts.AddedContinueNotice", "Đã thêm \"{0}\" — tiếp tục thêm ví tiếp theo.", trimmedName);
+                    inlineSuccess.IsOpen = true;
                     nameBox.Text = string.Empty;
                     openingInput.Text = string.Empty;
                     inlineError.IsOpen = false;
@@ -398,6 +580,13 @@ public sealed partial class AccountsPage : Page, IPageShortcutTarget
         {
             Severity = InfoBarSeverity.Error,
             IsClosable = false,
+            IsOpen = false
+        };
+
+        var inlineSuccess = new InfoBar
+        {
+            Severity = InfoBarSeverity.Success,
+            IsClosable = true,
             IsOpen = false
         };
 

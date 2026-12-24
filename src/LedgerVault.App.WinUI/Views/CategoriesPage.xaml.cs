@@ -33,6 +33,7 @@ public sealed partial class CategoriesPage : Page, IPageShortcutTarget
 
     public CategoriesPage()
     {
+        NavigationCacheMode = Microsoft.UI.Xaml.Navigation.NavigationCacheMode.Enabled;
         ViewModel = App.Services.GetRequiredService<CategoriesViewModel>();
         _loc = App.Services.GetRequiredService<LocalizationService>();
         _dialogService = App.Services.GetRequiredService<DialogService>();
@@ -40,7 +41,6 @@ public sealed partial class CategoriesPage : Page, IPageShortcutTarget
 
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
-        _loc.LanguageChanged += OnLanguageChanged;
     }
 
     public void OnFocusSearchShortcut() => SearchBox.Focus(FocusState.Programmatic);
@@ -49,16 +49,15 @@ public sealed partial class CategoriesPage : Page, IPageShortcutTarget
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
+        _loc.LanguageChanged -= OnLanguageChanged;
+        _loc.LanguageChanged += OnLanguageChanged;
         ApplyLocalizedText();
         await ViewModel.LoadAsync();
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
-        Loaded -= OnLoaded;
-        Unloaded -= OnUnloaded;
         _loc.LanguageChanged -= OnLanguageChanged;
-        ViewModel.Dispose();
     }
 
     private void OnLanguageChanged(object? sender, string _) => DispatcherQueue.TryEnqueue(ApplyLocalizedText);

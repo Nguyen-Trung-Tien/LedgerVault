@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using LedgerVault.App.WinUI.Controls.Shared;
@@ -14,12 +13,13 @@ public sealed partial class ReceiptVaultViewModel : ObservableObject, IDisposabl
     private readonly ILedgerService _ledgerService;
     private readonly IVaultService _vaultService;
     private readonly LocalizationService _loc;
+    private bool _hasLoadedOnce;
     private bool _disposed;
 
     private readonly List<Receipt> _allReceipts = [];
 
-    public ObservableCollection<Receipt> Receipts { get; } = [];
-    public ObservableCollection<JournalEntrySummary> RecentEntries { get; } = [];
+    public BatchObservableCollection<Receipt> Receipts { get; } = [];
+    public BatchObservableCollection<JournalEntrySummary> RecentEntries { get; } = [];
 
     [ObservableProperty] public partial int CurrentPage { get; set; } = 1;
     [ObservableProperty] public partial int PageSize { get; set; } = 12;
@@ -47,10 +47,15 @@ public sealed partial class ReceiptVaultViewModel : ObservableObject, IDisposabl
         _vaultService = vaultService;
         _loc = loc;
         _loc.LanguageChanged += OnExternalChanged;
-        _vaultService.ActiveVaultChanged += OnExternalChanged;
+        _vaultService.ActiveVaultChanged += OnActiveVaultChanged;
     }
 
     private void OnExternalChanged(object? sender, string value) => _ = LoadAsync();
+    private void OnActiveVaultChanged(object? sender, string vaultId)
+    {
+        _hasLoadedOnce = false;
+        _ = LoadAsync();
+    }
 
     public void Dispose()
     {
@@ -58,7 +63,7 @@ public sealed partial class ReceiptVaultViewModel : ObservableObject, IDisposabl
         {
             _disposed = true;
             _loc.LanguageChanged -= OnExternalChanged;
-            _vaultService.ActiveVaultChanged -= OnExternalChanged;
+            _vaultService.ActiveVaultChanged -= OnActiveVaultChanged;
         }
     }
 
@@ -67,15 +72,21 @@ public sealed partial class ReceiptVaultViewModel : ObservableObject, IDisposabl
     [RelayCommand]
     public async Task LoadAsync()
     {
-        IsLoading = true;
+        if (!_hasLoadedOnce)
+        {
+            IsLoading = true;
+        }
         HasError = false;
         try
         {
             var entriesRes = await _ledgerService.ListJournalEntriesAsync(ActiveVaultId, null, 50);
-            RecentEntries.Clear();
             if (entriesRes.IsSuccess && entriesRes.Value is not null)
             {
-                foreach (var e in entriesRes.Value) RecentEntries.Add(e);
+                RecentEntries.ReplaceAll(entriesRes.Value);
+            }
+            else
+            {
+                RecentEntries.Clear();
             }
 
             var res = await _receiptService.ListReceiptsAsync(ActiveVaultId);
@@ -93,6 +104,7 @@ public sealed partial class ReceiptVaultViewModel : ObservableObject, IDisposabl
             RefreshReceiptsPage();
             IsEmpty = _allReceipts.Count == 0;
             UpdateCacheText();
+            _hasLoadedOnce = true;
         }
         finally
         {
@@ -167,11 +179,7 @@ public sealed partial class ReceiptVaultViewModel : ObservableObject, IDisposabl
     {
         var pageItems = PaginationBar.Slice(_allReceipts, CurrentPage, PageSize, out var clampedPage, out _);
         CurrentPage = clampedPage;
-        Receipts.Clear();
-        foreach (var r in pageItems)
-        {
-            Receipts.Add(r);
-        }
+        Receipts.ReplaceAll(pageItems);
     }
 
     public void UpdateCacheText()

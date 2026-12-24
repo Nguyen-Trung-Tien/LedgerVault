@@ -1,7 +1,7 @@
-using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using LedgerVault.App.WinUI.Controls.Shared;
 using LedgerVault.App.WinUI.Services;
 using LedgerVault.Application.Common;
 using LedgerVault.Application.Interfaces;
@@ -44,7 +44,7 @@ public sealed partial class AccountsViewModel : ObservableObject, IDisposable
     private string? _bootstrappedVaultId;
     private bool _disposed;
 
-    public ObservableCollection<AccountListItem> Accounts { get; } = [];
+    public BatchObservableCollection<AccountListItem> Accounts { get; } = [];
 
     [ObservableProperty] public partial bool IsLoading { get; set; }
     [ObservableProperty] public partial bool IsEmpty { get; set; }
@@ -163,7 +163,7 @@ public sealed partial class AccountsViewModel : ObservableObject, IDisposable
             }
 
             var lang = _loc.CurrentLanguage;
-            Accounts.Clear();
+            var nextAccounts = new List<AccountListItem>(res.Value.Count);
 
             long totalAssetsVnd = 0;
             long totalLiabilitiesVnd = 0;
@@ -206,7 +206,7 @@ public sealed partial class AccountsViewModel : ObservableObject, IDisposable
                     }
                 }
 
-                Accounts.Add(new AccountListItem(
+                nextAccounts.Add(new AccountListItem(
                     Id: a.Id,
                     Name: a.Name,
                     Type: a.Type,
@@ -225,6 +225,8 @@ public sealed partial class AccountsViewModel : ObservableObject, IDisposable
                     ArchiveActionLabel: a.IsArchived ? restoreLabel : archiveLabel,
                     EditTooltip: editTooltip));
             }
+
+            Accounts.ReplaceAll(nextAccounts);
 
             TotalAssetsText = _privacyMask.Apply(LocaleFormatter.FormatMoney(totalAssetsVnd, "VND", lang));
             TotalLiabilitiesText = _privacyMask.Apply(LocaleFormatter.FormatMoney(totalLiabilitiesVnd, "VND", lang));

@@ -18,6 +18,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
     private readonly PrivacyMaskService _privacyMask;
     private readonly ILogger<DashboardViewModel> _logger;
     private CancellationTokenSource? _cts;
+    private bool _hasLoadedOnce;
     private bool _disposed;
 
     [ObservableProperty] public partial IReadOnlyList<ActionRailItem> ActionItems { get; set; } = [];
@@ -71,7 +72,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
         _privacyMask = privacyMask;
         _logger = logger;
 
-        _vaultService.ActiveVaultChanged += OnExternalRefreshTrigger;
+        _vaultService.ActiveVaultChanged += OnActiveVaultChanged;
         _loc.LanguageChanged += OnExternalRefreshTrigger;
         _privacyMask.MaskChanged += OnMaskChanged;
     }
@@ -79,8 +80,14 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
     private string ResolveVaultId() =>
         string.IsNullOrWhiteSpace(_vaultService.ActiveVaultId) ? "default" : _vaultService.ActiveVaultId;
 
-    private void OnExternalRefreshTrigger(object? sender, string _) => TriggerReload();
-    private void OnMaskChanged(object? sender, bool _) => TriggerReload();
+    private void OnActiveVaultChanged(object? sender, string vaultId)
+    {
+        _hasLoadedOnce = false;
+        TriggerReload();
+    }
+
+    private void OnExternalRefreshTrigger(object? sender, string value) => TriggerReload();
+    private void OnMaskChanged(object? sender, bool isMasked) => TriggerReload();
 
     private void TriggerReload()
     {
@@ -103,7 +110,10 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
         _cts = new CancellationTokenSource();
         var ct = _cts.Token;
 
-        IsLoading = true;
+        if (!_hasLoadedOnce)
+        {
+            IsLoading = true;
+        }
         HasError = false;
         ErrorCode = string.Empty;
         ErrorMessage = string.Empty;
@@ -177,6 +187,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
             var nextActionItems = h.ActionItems.ToList();
             ActionItems = nextActionItems;
             HasActionItems = nextActionItems.Count > 0;
+            _hasLoadedOnce = true;
         }
         catch (OperationCanceledException)
         {
@@ -207,7 +218,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
         if (!_disposed)
         {
             _disposed = true;
-            _vaultService.ActiveVaultChanged -= OnExternalRefreshTrigger;
+            _vaultService.ActiveVaultChanged -= OnActiveVaultChanged;
             _loc.LanguageChanged -= OnExternalRefreshTrigger;
             _privacyMask.MaskChanged -= OnMaskChanged;
             _cts?.Cancel();

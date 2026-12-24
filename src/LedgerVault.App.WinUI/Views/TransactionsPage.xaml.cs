@@ -21,6 +21,7 @@ public sealed partial class TransactionsPage : Page, IPageShortcutTarget
 
     public TransactionsPage()
     {
+        NavigationCacheMode = NavigationCacheMode.Enabled;
         ViewModel = App.Services.GetRequiredService<TransactionsViewModel>();
         _loc = App.Services.GetRequiredService<LocalizationService>();
         _dialogService = App.Services.GetRequiredService<DialogService>();
@@ -29,28 +30,22 @@ public sealed partial class TransactionsPage : Page, IPageShortcutTarget
 
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
-        _loc.LanguageChanged += OnLanguageChanged;
-        ViewModel.ErrorOccurred += OnViewModelErrorOccurred;
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
+        _loc.LanguageChanged -= OnLanguageChanged;
+        _loc.LanguageChanged += OnLanguageChanged;
+        ViewModel.ErrorOccurred -= OnViewModelErrorOccurred;
+        ViewModel.ErrorOccurred += OnViewModelErrorOccurred;
         ApplyLocalizedText();
         await ViewModel.LoadAsync();
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
-        Loaded -= OnLoaded;
-        Unloaded -= OnUnloaded;
         _loc.LanguageChanged -= OnLanguageChanged;
         ViewModel.ErrorOccurred -= OnViewModelErrorOccurred;
-    }
-
-    protected override void OnNavigatedFrom(NavigationEventArgs e)
-    {
-        base.OnNavigatedFrom(e);
-        ViewModel.Dispose();
     }
 
     private void OnLanguageChanged(object? sender, string language)

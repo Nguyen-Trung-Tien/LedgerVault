@@ -1,7 +1,7 @@
-using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using LedgerVault.App.WinUI.Controls.Shared;
 using LedgerVault.App.WinUI.Services;
 using LedgerVault.Application.Interfaces;
 using LedgerVault.Domain.Entities;
@@ -29,10 +29,11 @@ public sealed partial class BudgetsViewModel : ObservableObject, IDisposable
     private readonly LocalizationService _loc;
     private readonly PrivacyMaskService _privacyMask;
     private DateOnly _currentMonth = new(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1);
+    private bool _hasLoadedOnce;
     private bool _disposed;
 
-    public ObservableCollection<BudgetEnvelopeDisplayItem> Envelopes { get; } = [];
-    public ObservableCollection<Category> UnallocatedCategories { get; } = [];
+    public BatchObservableCollection<BudgetEnvelopeDisplayItem> Envelopes { get; } = [];
+    public BatchObservableCollection<Category> UnallocatedCategories { get; } = [];
 
     [ObservableProperty] public partial string MonthKey { get; set; } = string.Empty;
     [ObservableProperty] public partial string TotalAllocatedText { get; set; } = "0 ₫";
@@ -60,11 +61,16 @@ public sealed partial class BudgetsViewModel : ObservableObject, IDisposable
         MonthKey = _currentMonth.ToString("yyyy-MM", CultureInfo.InvariantCulture);
         _privacyMask.MaskChanged += OnMaskChanged;
         _loc.LanguageChanged += OnExternalChanged;
-        _vaultService.ActiveVaultChanged += OnExternalChanged;
+        _vaultService.ActiveVaultChanged += OnActiveVaultChanged;
     }
 
     private void OnMaskChanged(object? sender, bool isMasked) => _ = LoadAsync();
     private void OnExternalChanged(object? sender, string value) => _ = LoadAsync();
+    private void OnActiveVaultChanged(object? sender, string vaultId)
+    {
+        _hasLoadedOnce = false;
+        _ = LoadAsync();
+    }
 
     public void Dispose()
     {
@@ -73,7 +79,7 @@ public sealed partial class BudgetsViewModel : ObservableObject, IDisposable
             _disposed = true;
             _privacyMask.MaskChanged -= OnMaskChanged;
             _loc.LanguageChanged -= OnExternalChanged;
-            _vaultService.ActiveVaultChanged -= OnExternalChanged;
+            _vaultService.ActiveVaultChanged -= OnActiveVaultChanged;
         }
     }
 
@@ -89,7 +95,10 @@ public sealed partial class BudgetsViewModel : ObservableObject, IDisposable
     [RelayCommand]
     public async Task LoadAsync()
     {
-        IsLoading = true;
+        if (!_hasLoadedOnce)
+        {
+            IsLoading = true;
+        }
         HasError = false;
         try
         {
@@ -114,10 +123,10 @@ public sealed partial class BudgetsViewModel : ObservableObject, IDisposable
             PaceSummaryText = _loc.Format("Budgets.PaceSummary", "Ngày {0} / {1}", ov.DayOfMonth, ov.DaysInMonth);
 
             var perDaySuffix = _loc.GetString("Budgets.PerDaySuffix", "/ngày");
-            Envelopes.Clear();
+            var nextEnvelopes = new List<BudgetEnvelopeDisplayItem>(ov.Envelopes.Count);
             foreach (var env in ov.Envelopes)
             {
-                Envelopes.Add(new BudgetEnvelopeDisplayItem(
+                nextEnvelopes.Add(new BudgetEnvelopeDisplayItem(
                     env.EnvelopeId,
                     env.CategoryId,
                     env.CategoryName,
@@ -131,14 +140,11 @@ public sealed partial class BudgetsViewModel : ObservableObject, IDisposable
                     Math.Clamp((double)env.UsagePercent, 0, 100),
                     env.AlertLevel));
             }
-
-            UnallocatedCategories.Clear();
-            foreach (var cat in ov.UnallocatedCategories)
-            {
-                UnallocatedCategories.Add(cat);
-            }
+            Envelopes.ReplaceAll(nextEnvelopes);
+            UnallocatedCategories.ReplaceAll(ov.UnallocatedCategories);
 
             IsEmpty = Envelopes.Count == 0;
+            _hasLoadedOnce = true;
         }
         finally
         {

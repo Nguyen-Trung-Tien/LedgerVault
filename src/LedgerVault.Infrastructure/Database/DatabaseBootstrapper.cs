@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text;
 using LedgerVault.Application.Common;
 using LedgerVault.Application.Interfaces;
@@ -17,9 +18,16 @@ public sealed class DatabaseBootstrapper(
     ILogger<DatabaseBootstrapper> logger) : IDatabaseBootstrapper
 {
     private static readonly byte[] PlaintextSqliteHeader = Encoding.ASCII.GetBytes("SQLite format 3\0");
+    private readonly ConcurrentDictionary<string, StartupDiagnostics> _bootstrappedCache = new(StringComparer.OrdinalIgnoreCase);
 
     public async Task<Result<StartupDiagnostics>> BootstrapAsync(string vaultId, CancellationToken ct = default)
     {
+        var cachedDbPath = appPaths.GetVaultDatabasePath(vaultId);
+        if (_bootstrappedCache.TryGetValue(vaultId, out var cached) && File.Exists(cachedDbPath))
+        {
+            return Result<StartupDiagnostics>.Ok(cached);
+        }
+
         var settingsResult = await settingsService.LoadAsync(ct).ConfigureAwait(false);
         if (!settingsResult.IsSuccess)
         {
@@ -97,6 +105,7 @@ public sealed class DatabaseBootstrapper(
             "Bootstrap complete for vault {VaultId}: encrypted={Encrypted}, journalMode={JournalMode}, schemaVersion={SchemaVersion}, categories={Categories}.",
             vaultId, isEncrypted, journalMode, diagnostics.SchemaVersion, diagnostics.SeededCategoriesCount);
 
+        _bootstrappedCache[vaultId] = diagnostics;
         return Result<StartupDiagnostics>.Ok(diagnostics);
     }
 

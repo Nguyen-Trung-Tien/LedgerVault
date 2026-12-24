@@ -17,14 +17,17 @@ public sealed partial class ForecastPage : Page, IPageShortcutTarget
 
     public ForecastPage()
     {
+        NavigationCacheMode = Microsoft.UI.Xaml.Navigation.NavigationCacheMode.Enabled;
         ViewModel = App.Services.GetRequiredService<ForecastViewModel>();
         _loc = App.Services.GetRequiredService<LocalizationService>();
         InitializeComponent();
         BufferBox.SetMinorValue(ViewModel.SafetyBufferMinor);
         ApplyLocalizedText();
-        _loc.LanguageChanged += OnLanguageChanged;
         Loaded += async (_, _) =>
         {
+            _loc.LanguageChanged -= OnLanguageChanged;
+            _loc.LanguageChanged += OnLanguageChanged;
+            ApplyLocalizedText();
             _loaded = true;
             await ViewModel.SimulateAsync();
         };

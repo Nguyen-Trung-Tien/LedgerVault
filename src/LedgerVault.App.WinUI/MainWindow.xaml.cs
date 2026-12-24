@@ -269,7 +269,21 @@ public sealed partial class MainWindow : Window
 
     private void OnLockStateChanged(object? sender, AppLockState state)
     {
-        DispatcherQueue.TryEnqueue(() => UpdateLockChrome(state.IsLocked));
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (state.IsLocked)
+            {
+                ClearPageCache();
+            }
+            UpdateLockChrome(state.IsLocked);
+        });
+    }
+
+    private void ClearPageCache()
+    {
+        var cacheSize = ContentFrame.CacheSize;
+        ContentFrame.CacheSize = 0;
+        ContentFrame.CacheSize = cacheSize > 0 ? cacheSize : 14;
     }
 
     private void UpdateLockChrome(bool isLocked)
@@ -307,6 +321,8 @@ public sealed partial class MainWindow : Window
 
     private void OnActiveVaultChanged(object? sender, string vaultId)
     {
+        _receiptVaultService.ClearMemoryCache();
+        DispatcherQueue.TryEnqueue(ClearPageCache);
         _ = RefreshActiveVaultBadgeAsync();
         DispatcherQueue.TryEnqueue(() =>
         {
@@ -829,21 +845,13 @@ public sealed partial class MainWindow : Window
             UpdateLockChrome(isLocked: false);
         }
 
-        var navTransition = new Microsoft.UI.Xaml.Media.Animation.SuppressNavigationTransitionInfo();
         var motion = App.Services.GetService<MotionPreferences>();
-        var shouldFade = !suppressTransition && !(motion?.IsReducedMotion ?? false);
-        if (shouldFade)
-        {
-            ContentFrame.OpacityTransition ??= new ScalarTransition
-            {
-                Duration = motion?.TabIndicatorDuration ?? TimeSpan.FromMilliseconds(120)
-            };
-            ContentFrame.Opacity = 0.0;
-        }
-        else
-        {
-            ContentFrame.Opacity = 1.0;
-        }
+        Microsoft.UI.Xaml.Media.Animation.NavigationTransitionInfo navTransition =
+            (suppressTransition || (motion?.IsReducedMotion ?? false))
+                ? new Microsoft.UI.Xaml.Media.Animation.SuppressNavigationTransitionInfo()
+                : new Microsoft.UI.Xaml.Media.Animation.EntranceNavigationTransitionInfo();
+        ContentFrame.Opacity = 1.0;
+
         switch (tag)
         {
             case "dashboard":
@@ -854,6 +862,10 @@ public sealed partial class MainWindow : Window
                 break;
             case "accounts":
                 ContentFrame.Navigate(typeof(AccountsPage), null, navTransition);
+                break;
+            case "accounts:create":
+                SyncNavSelection("accounts");
+                ContentFrame.Navigate(typeof(AccountsPage), "create", navTransition);
                 break;
             case "budgets":
                 ContentFrame.Navigate(typeof(BudgetsPage), null, navTransition);
@@ -899,11 +911,6 @@ public sealed partial class MainWindow : Window
                 var glyph = string.IsNullOrEmpty(info.Glyph) ? "\uE8F1" : info.Glyph;
                 ContentFrame.Navigate(typeof(PlaceholderPage), new PlaceholderNavArgs(title, glyph), navTransition);
                 break;
-        }
-
-        if (shouldFade)
-        {
-            DispatcherQueue.TryEnqueue(() => ContentFrame.Opacity = 1.0);
         }
     }
 

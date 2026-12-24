@@ -1,7 +1,7 @@
-using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using LedgerVault.App.WinUI.Controls.Charts;
+using LedgerVault.App.WinUI.Controls.Shared;
 using LedgerVault.App.WinUI.Services;
 using LedgerVault.Application.Interfaces;
 
@@ -25,9 +25,10 @@ public sealed partial class AssetsViewModel : ObservableObject, IDisposable
     private readonly IVaultService _vaultService;
     private readonly LocalizationService _loc;
     private readonly PrivacyMaskService _privacyMask;
+    private bool _hasLoadedOnce;
     private bool _disposed;
 
-    public ObservableCollection<AssetHoldingDisplayItem> Holdings { get; } = [];
+    public BatchObservableCollection<AssetHoldingDisplayItem> Holdings { get; } = [];
 
     [ObservableProperty] public partial string TotalPortfolioText { get; set; } = "0 ₫";
     [ObservableProperty] public partial string TotalPnlText { get; set; } = "0 ₫";
@@ -51,11 +52,16 @@ public sealed partial class AssetsViewModel : ObservableObject, IDisposable
         _privacyMask = privacyMask;
         _privacyMask.MaskChanged += OnMaskChanged;
         _loc.LanguageChanged += OnExternalChanged;
-        _vaultService.ActiveVaultChanged += OnExternalChanged;
+        _vaultService.ActiveVaultChanged += OnActiveVaultChanged;
     }
 
     private void OnMaskChanged(object? sender, bool isMasked) => _ = LoadAsync();
     private void OnExternalChanged(object? sender, string value) => _ = LoadAsync();
+    private void OnActiveVaultChanged(object? sender, string vaultId)
+    {
+        _hasLoadedOnce = false;
+        _ = LoadAsync();
+    }
 
     public void Dispose()
     {
@@ -64,7 +70,7 @@ public sealed partial class AssetsViewModel : ObservableObject, IDisposable
             _disposed = true;
             _privacyMask.MaskChanged -= OnMaskChanged;
             _loc.LanguageChanged -= OnExternalChanged;
-            _vaultService.ActiveVaultChanged -= OnExternalChanged;
+            _vaultService.ActiveVaultChanged -= OnActiveVaultChanged;
         }
     }
 
@@ -73,7 +79,10 @@ public sealed partial class AssetsViewModel : ObservableObject, IDisposable
     [RelayCommand]
     public async Task LoadAsync()
     {
-        IsLoading = true;
+        if (!_hasLoadedOnce)
+        {
+            IsLoading = true;
+        }
         HasError = false;
         try
         {
@@ -99,10 +108,10 @@ public sealed partial class AssetsViewModel : ObservableObject, IDisposable
                 .Select(a => new AllocationSegment(LocalizeSubType(a.CategoryLabel), a.SharePercent, Fmt(a.TotalMinor), a.BrushKey))
                 .ToList();
 
-            Holdings.Clear();
+            var nextHoldings = new List<AssetHoldingDisplayItem>(p.Holdings.Count);
             foreach (var h in p.Holdings)
             {
-                Holdings.Add(new AssetHoldingDisplayItem(
+                nextHoldings.Add(new AssetHoldingDisplayItem(
                     h.AccountId,
                     h.AccountName,
                     LocalizeSubType(h.SubType.ToString()),
@@ -114,8 +123,10 @@ public sealed partial class AssetsViewModel : ObservableObject, IDisposable
                     _loc.GetString("Assets.UpdateValuationBtn", "Cập nhật giá"),
                     h.UnrealizedPnlMinor < 0));
             }
+            Holdings.ReplaceAll(nextHoldings);
 
             IsEmpty = Holdings.Count == 0;
+            _hasLoadedOnce = true;
         }
         finally
         {
