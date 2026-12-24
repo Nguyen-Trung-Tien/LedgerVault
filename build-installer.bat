@@ -266,8 +266,7 @@ call :step_start "4/6" "Verifying application icon and multi-DPI wizard assets"
 if not exist "%ASSETS_DIR%" mkdir "%ASSETS_DIR%"
 
 if exist "%APP_ICON%" (
-    copy /Y "%APP_ICON%" "%ASSETS_DIR%\setup-icon.ico" >nul
-    call :log_ok "Synced LedgerVault.ico -> installer\assets\setup-icon.ico"
+    call :log_ok "Verified application icon: src\LedgerVault.App.WinUI\Assets\LedgerVault.ico"
 ) else (
     call :log_fail "Application icon not found: %APP_ICON%"
     goto :on_error
@@ -512,27 +511,34 @@ echo.
 goto :eof
 
 :log_item
-echo        %C_DIM%-%C_RESET% %~1 : %C_BOLD%%~2%C_RESET%
+set "LOG_KEY=%~1"
+set "LOG_VAL=%~2"
+echo        %C_DIM%-%C_RESET% !LOG_KEY! : %C_BOLD%!LOG_VAL!%C_RESET%
 goto :eof
 
 :log_ok
-echo        %C_GREEN%[OK]%C_RESET% %~1
+set "LOG_MSG=%~1"
+echo        %C_GREEN%[OK]%C_RESET% !LOG_MSG!
 goto :eof
 
 :log_info
-echo        %C_BLUE%[INFO]%C_RESET% %~1
+set "LOG_MSG=%~1"
+echo        %C_BLUE%[INFO]%C_RESET% !LOG_MSG!
 goto :eof
 
 :log_warn
-echo        %C_YELLOW%[WARN]%C_RESET% %~1
+set "LOG_MSG=%~1"
+echo        %C_YELLOW%[WARN]%C_RESET% !LOG_MSG!
 goto :eof
 
 :log_skip
-echo        %C_DIM%[SKIP]%C_RESET% %~1
+set "LOG_MSG=%~1"
+echo        %C_DIM%[SKIP]%C_RESET% !LOG_MSG!
 goto :eof
 
 :log_fail
-echo        %C_RED%[FAIL]%C_RESET% %~1
+set "LOG_MSG=%~1"
+echo        %C_RED%[FAIL]%C_RESET% !LOG_MSG!
 goto :eof
 
 :show_log_tail

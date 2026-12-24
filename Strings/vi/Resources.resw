@@ -803,4 +803,34 @@
   <data name="Accounts.AddedContinueNotice" xml:space="preserve">
     <value>Đã thêm "{0}" — tiếp tục thêm ví tiếp theo.</value>
   </data>
+  <data name="Common.ShowPin" xml:space="preserve">
+    <value>Hiện PIN</value>
+  </data>
+  <data name="Common.HidePin" xml:space="preserve">
+    <value>Ẩn PIN</value>
+  </data>
+  <data name="Common.CapsLockOn" xml:space="preserve">
+    <value>CAPS</value>
+  </data>
+  <data name="Common.CapsLockTooltip" xml:space="preserve">
+    <value>Phím Caps Lock đang bật</value>
+  </data>
+  <data name="Password.Strength.Weak" xml:space="preserve">
+    <value>Yếu</value>
+  </data>
+  <data name="Password.Strength.Fair" xml:space="preserve">
+    <value>Trung bình</value>
+  </data>
+  <data name="Password.Strength.Good" xml:space="preserve">
+    <value>Khá</value>
+  </data>
+  <data name="Password.Strength.Strong" xml:space="preserve">
+    <value>Mạnh</value>
+  </data>
+  <data name="Password.MatchOk" xml:space="preserve">
+    <value>Khớp</value>
+  </data>
+  <data name="Password.MatchMismatch" xml:space="preserve">
+    <value>Chưa khớp</value>
+  </data>
 </root>

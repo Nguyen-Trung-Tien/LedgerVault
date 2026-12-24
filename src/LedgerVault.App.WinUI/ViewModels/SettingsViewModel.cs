@@ -339,7 +339,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     public async Task<bool> SetOrChangePinAsync(string newPin, string? currentPin)
     {
         HasError = false;
-        var res = await _appLockService.SetPinAsync(ActiveVaultId, newPin, currentPin);
+        var vaultId = string.IsNullOrWhiteSpace(_vaultService.ActiveVaultId) ? ActiveVaultId : _vaultService.ActiveVaultId;
+        ActiveVaultId = vaultId;
+        var res = await _appLockService.SetPinAsync(vaultId, newPin, currentPin);
         if (!res.IsSuccess)
         {
             ErrorMessage = res.Error is { } e ? _loc.GetErrorMessage(e.I18nKey, e.Code) : _loc.GetString("Lock.InvalidPin", "Mã PIN không hợp lệ.");
@@ -357,7 +359,9 @@ public sealed partial class SettingsViewModel : ObservableObject
     public async Task<bool> RemovePinAsync(string currentPin)
     {
         HasError = false;
-        var res = await _appLockService.RemovePinAsync(ActiveVaultId, currentPin);
+        var vaultId = string.IsNullOrWhiteSpace(_vaultService.ActiveVaultId) ? ActiveVaultId : _vaultService.ActiveVaultId;
+        ActiveVaultId = vaultId;
+        var res = await _appLockService.RemovePinAsync(vaultId, currentPin);
         if (!res.IsSuccess)
         {
             ErrorMessage = res.Error is { } e ? _loc.GetErrorMessage(e.I18nKey, e.Code) : _loc.GetString("Lock.InvalidPin", "Mã PIN hiện tại không đúng.");

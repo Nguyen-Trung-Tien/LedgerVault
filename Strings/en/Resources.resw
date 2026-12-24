@@ -803,4 +803,34 @@
   <data name="Accounts.AddedContinueNotice" xml:space="preserve">
     <value>Added "{0}" — continue adding the next wallet.</value>
   </data>
+  <data name="Common.ShowPin" xml:space="preserve">
+    <value>Show PIN</value>
+  </data>
+  <data name="Common.HidePin" xml:space="preserve">
+    <value>Hide PIN</value>
+  </data>
+  <data name="Common.CapsLockOn" xml:space="preserve">
+    <value>CAPS</value>
+  </data>
+  <data name="Common.CapsLockTooltip" xml:space="preserve">
+    <value>Caps Lock is on</value>
+  </data>
+  <data name="Password.Strength.Weak" xml:space="preserve">
+    <value>Weak</value>
+  </data>
+  <data name="Password.Strength.Fair" xml:space="preserve">
+    <value>Fair</value>
+  </data>
+  <data name="Password.Strength.Good" xml:space="preserve">
+    <value>Good</value>
+  </data>
+  <data name="Password.Strength.Strong" xml:space="preserve">
+    <value>Strong</value>
+  </data>
+  <data name="Password.MatchOk" xml:space="preserve">
+    <value>Matched</value>
+  </data>
+  <data name="Password.MatchMismatch" xml:space="preserve">
+    <value>Does not match</value>
+  </data>
 </root>

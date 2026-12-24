@@ -117,7 +117,7 @@ public sealed class AppLockService(
                 CryptographicOperations.ZeroMemory(jsonBytes);
             }
 
-            ClearLockout(vaultId);
+            await ClearLockoutAsync(vaultId, ct).ConfigureAwait(false);
             await TryAuditAsync(vaultId, AuditEventCodes.PinChanged, ct).ConfigureAwait(false);
             NotifyStateChanged(vaultId, hasPin: true);
             return Result<Unit>.Ok(Unit.Value);
@@ -167,7 +167,7 @@ public sealed class AppLockService(
             return deleteRes;
         }
 
-        ClearLockout(vaultId);
+        await ClearLockoutAsync(vaultId, ct).ConfigureAwait(false);
         SetVaultLocked(vaultId, false);
         await TryAuditAsync(vaultId, AuditEventCodes.PinRemoved, ct).ConfigureAwait(false);
         NotifyStateChanged(vaultId, hasPin: false);

@@ -1,4 +1,5 @@
 using LedgerVault.App.WinUI.Controls.Shared;
+using LedgerVault.App.WinUI.Controls.UI;
 using LedgerVault.App.WinUI.Services;
 using LedgerVault.App.WinUI.ViewModels;
 using LedgerVault.Application.Interfaces;
@@ -66,7 +67,7 @@ public sealed partial class AppLockPage : Page
             ? _loc.GetString("Lock.UnlockButton", "Mở khóa")
             : _loc.GetString("Lock.OpenVaultButton", "Vào két");
         PinBox.IsEnabled = hasPin && !ViewModel.IsLockedOut;
-        UnlockButton.IsEnabled = !hasPin || (!ViewModel.IsLockedOut && (PinBox.Password?.Length ?? 0) == 6);
+        UnlockButton.IsEnabled = !hasPin || (!ViewModel.IsLockedOut && (PinBox.Pin?.Length ?? 0) == 6);
         RecoveryUnlockButton.IsEnabled = hasPin && !string.IsNullOrWhiteSpace(RecoveryKeyBox.Text);
         DeleteVaultButton.IsEnabled = ViewModel.Vaults.Count > 1 && ViewModel.SelectedVault is not null;
     }
@@ -98,7 +99,7 @@ public sealed partial class AppLockPage : Page
         UpdateActionButtonsState();
         if (ViewModel.HasPinConfigured && !ViewModel.IsLockedOut)
         {
-            PinBox.Focus(FocusState.Programmatic);
+            PinBox.FocusInput();
         }
     }
 
@@ -123,9 +124,7 @@ public sealed partial class AppLockPage : Page
         SubtitleText.Text = _loc.GetString("Lock.Subtitle", "Local-first AES-256 encrypted workspace.");
         VaultLabel.Text = _loc.GetString("Lock.ActiveVault", "ACTIVE VAULT");
         PinLabel.Text = _loc.GetString("Lock.PinLabel", "6-DIGIT PIN");
-        var showTip = _loc.GetString("Common.ShowPassword", "Hiện mật khẩu");
-        ToolTipService.SetToolTip(PinRevealButton, showTip);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(PinRevealButton, showTip);
+        UpdatePinRevealButtonUi();
         ForgotPinButton.Content = _loc.GetString("Lock.ForgotPin", "Quên mã PIN?");
         UpdateActionButtonsState();
         HelloLabel.Text = _loc.GetString("Lock.WindowsHello", "Windows Hello");
@@ -135,29 +134,32 @@ public sealed partial class AppLockPage : Page
         RecoveryUnlockButton.Text = _loc.GetString("Lock.RecoverySubmit", "Verify & Unlock");
     }
 
-    private void OnPinChanged(object sender, RoutedEventArgs e)
+    private void UpdatePinRevealButtonUi()
     {
-        ViewModel.PinInput = PinBox.Password;
+        var reveal = PinBox.IsRevealed;
+        PinRevealIcon.Glyph = reveal ? "\uED1A" : "\uE7B3";
+        var label = _loc.GetString(reveal ? "Common.HidePin" : "Common.ShowPin", reveal ? "Ẩn PIN" : "Hiện PIN");
+        PinRevealLabel.Text = label;
+        ToolTipService.SetToolTip(PinRevealButton, label);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(PinRevealButton, label);
+    }
+
+    private void OnPinChanged(object? sender, string pin)
+    {
+        ViewModel.PinInput = pin;
         UpdateActionButtonsState();
     }
 
     private void OnTogglePinRevealClick(object sender, RoutedEventArgs e)
     {
-        var reveal = PinBox.PasswordRevealMode != PasswordRevealMode.Visible;
-        PinBox.PasswordRevealMode = reveal ? PasswordRevealMode.Visible : PasswordRevealMode.Hidden;
-        PinRevealIcon.Glyph = reveal ? "\uED1A" : "\uE7B3";
-        var tip = _loc.GetString(reveal ? "Common.HidePassword" : "Common.ShowPassword", reveal ? "Ẩn mật khẩu" : "Hiện mật khẩu");
-        ToolTipService.SetToolTip(PinRevealButton, tip);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(PinRevealButton, tip);
+        PinBox.IsRevealed = !PinBox.IsRevealed;
+        UpdatePinRevealButtonUi();
+        PinBox.FocusInput();
     }
 
-    private async void OnPinKeyDown(object sender, KeyRoutedEventArgs e)
+    private async void OnPinEnterPressed(object? sender, EventArgs e)
     {
-        if (e.Key == VirtualKey.Enter)
-        {
-            e.Handled = true;
-            await SubmitPinUnlockAsync();
-        }
+        await SubmitPinUnlockAsync();
     }
 
     private async void OnUnlockPinClick(object sender, RoutedEventArgs e)
@@ -172,13 +174,14 @@ public sealed partial class AppLockPage : Page
             return;
         }
 
-        var pin = PinBox.Password;
+        var pin = PinBox.Pin;
         ViewModel.PinInput = pin;
         var unlocked = await ViewModel.UnlockWithPinAsync(pin);
-        PinBox.Password = string.Empty;
+        PinBox.Clear();
         if (!unlocked && ViewModel.HasPinConfigured && !ViewModel.IsLockedOut)
         {
-            PinBox.Focus(FocusState.Programmatic);
+            PinBox.TriggerErrorShake();
+            PinBox.FocusInput();
         }
     }
 
@@ -213,27 +216,23 @@ public sealed partial class AppLockPage : Page
             SelectedIndex = 0,
             HorizontalAlignment = HorizontalAlignment.Stretch
         };
-        var pinBox = new PasswordBox
+        var pinBox = new PinCodeInput
         {
-            Style = (Style)Microsoft.UI.Xaml.Application.Current.Resources["LedgerPasswordBoxStyle"],
             Header = _loc.GetString("Vault.InitialPinHeader", "Mã PIN 6 số (bắt buộc)"),
-            MaxLength = 6,
-            PasswordRevealMode = PasswordRevealMode.Peek
+            IsCompact = true
         };
-        var confirmPinBox = new PasswordBox
+        var confirmPinBox = new PinCodeInput
         {
-            Style = (Style)Microsoft.UI.Xaml.Application.Current.Resources["LedgerPasswordBoxStyle"],
             Header = _loc.GetString("Lock.ConfirmPin", "Nhập lại mã PIN mới"),
-            MaxLength = 6,
-            PasswordRevealMode = PasswordRevealMode.Peek
+            IsCompact = true
         };
 
         var panel = new StackPanel { Spacing = 10, MinWidth = 360 };
         panel.Children.Add(nameBox);
         panel.Children.Add(currencyCombo);
         panel.Children.Add(templateCombo);
-        panel.Children.Add(PasswordInputHelper.WrapWithRevealToggle(pinBox));
-        panel.Children.Add(PasswordInputHelper.WrapWithRevealToggle(confirmPinBox));
+        panel.Children.Add(pinBox);
+        panel.Children.Add(confirmPinBox);
 
         var dialog = new ContentDialog
         {
@@ -250,14 +249,15 @@ public sealed partial class AppLockPage : Page
         void UpdateCreateEnabled()
         {
             var validName = !string.IsNullOrWhiteSpace(nameBox.Text);
-            var pin = pinBox.Password;
-            var confirm = confirmPinBox.Password;
+            var pin = pinBox.Pin;
+            var confirm = confirmPinBox.Pin;
             var validPin = pin.Length == 6 && pin.All(char.IsDigit) && string.Equals(pin, confirm, StringComparison.Ordinal);
+            confirmPinBox.SetErrorState(confirm.Length == 6 && !string.Equals(pin, confirm, StringComparison.Ordinal));
             dialog.IsPrimaryButtonEnabled = validName && validPin;
         }
         nameBox.TextChanged += (_, _) => UpdateCreateEnabled();
-        pinBox.PasswordChanged += (_, _) => UpdateCreateEnabled();
-        confirmPinBox.PasswordChanged += (_, _) => UpdateCreateEnabled();
+        pinBox.PinChanged += (_, _) => UpdateCreateEnabled();
+        confirmPinBox.PinChanged += (_, _) => UpdateCreateEnabled();
 
         if (await dialog.ShowAsync() != ContentDialogResult.Primary)
         {
@@ -268,7 +268,7 @@ public sealed partial class AppLockPage : Page
         var res = await ViewModel.CreateVaultAsync(
             nameBox.Text.Trim(),
             currency,
-            string.IsNullOrWhiteSpace(pinBox.Password) ? null : pinBox.Password);
+            string.IsNullOrWhiteSpace(pinBox.Pin) ? null : pinBox.Pin);
 
         if (res.IsSuccess && res.Value is not null)
         {
@@ -310,19 +310,15 @@ public sealed partial class AppLockPage : Page
             PlaceholderText = "XXXXXXX-XXXXXXX-...",
             FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("Cascadia Mono, Consolas")
         };
-        var newPinBox = new PasswordBox
+        var newPinBox = new PinCodeInput
         {
-            Style = (Style)Microsoft.UI.Xaml.Application.Current.Resources["LedgerPasswordBoxStyle"],
             Header = _loc.GetString("Lock.NewPin", "Mã PIN mới (6 chữ số)"),
-            MaxLength = 6,
-            PasswordRevealMode = PasswordRevealMode.Peek
+            IsCompact = true
         };
-        var confirmPinBox = new PasswordBox
+        var confirmPinBox = new PinCodeInput
         {
-            Style = (Style)Microsoft.UI.Xaml.Application.Current.Resources["LedgerPasswordBoxStyle"],
             Header = _loc.GetString("Lock.ConfirmPin", "Nhập lại mã PIN mới"),
-            MaxLength = 6,
-            PasswordRevealMode = PasswordRevealMode.Peek
+            IsCompact = true
         };
         var errText = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
         if (ThemeService.ResolveBrush("Brush.Status.Expense", ActualTheme) is Microsoft.UI.Xaml.Media.Brush errBrush)
@@ -332,8 +328,8 @@ public sealed partial class AppLockPage : Page
 
         var panel = new StackPanel { Spacing = 10, MinWidth = 380 };
         panel.Children.Add(rKeyBox);
-        panel.Children.Add(PasswordInputHelper.WrapWithRevealToggle(newPinBox));
-        panel.Children.Add(PasswordInputHelper.WrapWithRevealToggle(confirmPinBox));
+        panel.Children.Add(newPinBox);
+        panel.Children.Add(confirmPinBox);
         panel.Children.Add(errText);
 
         var dlg = new ContentDialog
@@ -350,14 +346,16 @@ public sealed partial class AppLockPage : Page
 
         void Validate()
         {
+            var mismatch = confirmPinBox.Pin.Length == 6 && !string.Equals(newPinBox.Pin, confirmPinBox.Pin, StringComparison.Ordinal);
+            confirmPinBox.SetErrorState(mismatch);
             dlg.IsPrimaryButtonEnabled =
                 !string.IsNullOrWhiteSpace(rKeyBox.Text)
-                && newPinBox.Password.Length == 6 && newPinBox.Password.All(char.IsDigit)
-                && string.Equals(newPinBox.Password, confirmPinBox.Password, StringComparison.Ordinal);
+                && newPinBox.Pin.Length == 6 && newPinBox.Pin.All(char.IsDigit)
+                && string.Equals(newPinBox.Pin, confirmPinBox.Pin, StringComparison.Ordinal);
         }
         rKeyBox.TextChanged += (_, _) => Validate();
-        newPinBox.PasswordChanged += (_, _) => Validate();
-        confirmPinBox.PasswordChanged += (_, _) => Validate();
+        newPinBox.PinChanged += (_, _) => Validate();
+        confirmPinBox.PinChanged += (_, _) => Validate();
 
         dlg.PrimaryButtonClick += async (_, args) =>
         {
@@ -383,7 +381,7 @@ public sealed partial class AppLockPage : Page
                     return;
                 }
 
-                await _appLockService.SetPinAsync(ViewModel.SelectedVault.Id, newPinBox.Password, currentPin: null);
+                await _appLockService.SetPinAsync(ViewModel.SelectedVault.Id, newPinBox.Pin, currentPin: null);
             }
             finally
             {
@@ -457,24 +455,21 @@ public sealed partial class AppLockPage : Page
         }
 
         var hasPin = ViewModel.HasPinConfigured;
-        var currentPinBox = new PasswordBox
+        var currentPinBox = new PinCodeInput
         {
-            Style = (Style)Microsoft.UI.Xaml.Application.Current.Resources["LedgerPasswordBoxStyle"],
             Header = _loc.GetString("Lock.CurrentPin", "Mã PIN hiện tại"),
-            MaxLength = 6,
+            IsCompact = true,
             Visibility = hasPin ? Visibility.Visible : Visibility.Collapsed
         };
-        var newPinBox = new PasswordBox
+        var newPinBox = new PinCodeInput
         {
-            Style = (Style)Microsoft.UI.Xaml.Application.Current.Resources["LedgerPasswordBoxStyle"],
             Header = _loc.GetString("Lock.NewPin", "Mã PIN mới (6 chữ số)"),
-            MaxLength = 6
+            IsCompact = true
         };
-        var confirmPinBox = new PasswordBox
+        var confirmPinBox = new PinCodeInput
         {
-            Style = (Style)Microsoft.UI.Xaml.Application.Current.Resources["LedgerPasswordBoxStyle"],
             Header = _loc.GetString("Lock.ConfirmPin", "Nhập lại mã PIN mới"),
-            MaxLength = 6
+            IsCompact = true
         };
         var validationText = new TextBlock
         {
@@ -488,9 +483,9 @@ public sealed partial class AppLockPage : Page
         }
 
         var panel = new StackPanel { Spacing = 12, MinWidth = 340 };
-        panel.Children.Add(PasswordInputHelper.WrapWithRevealToggle(currentPinBox));
-        panel.Children.Add(PasswordInputHelper.WrapWithRevealToggle(newPinBox));
-        panel.Children.Add(PasswordInputHelper.WrapWithRevealToggle(confirmPinBox));
+        panel.Children.Add(currentPinBox);
+        panel.Children.Add(newPinBox);
+        panel.Children.Add(confirmPinBox);
         panel.Children.Add(validationText);
 
         var dialog = new ContentDialog
@@ -507,23 +502,25 @@ public sealed partial class AppLockPage : Page
 
         void UpdateSetPinEnabled()
         {
-            var currentOk = !hasPin || currentPinBox.Password.Length == 6;
-            var newOk = newPinBox.Password.Length == 6 && newPinBox.Password.All(char.IsDigit);
-            var matchOk = string.Equals(newPinBox.Password, confirmPinBox.Password, StringComparison.Ordinal);
+            var currentOk = !hasPin || currentPinBox.Pin.Length == 6;
+            var newOk = newPinBox.Pin.Length == 6 && newPinBox.Pin.All(char.IsDigit);
+            var matchOk = string.Equals(newPinBox.Pin, confirmPinBox.Pin, StringComparison.Ordinal);
+            confirmPinBox.SetErrorState(confirmPinBox.Pin.Length == 6 && !matchOk);
             dialog.IsPrimaryButtonEnabled = currentOk && newOk && matchOk;
         }
-        currentPinBox.PasswordChanged += (_, _) => UpdateSetPinEnabled();
-        newPinBox.PasswordChanged += (_, _) => UpdateSetPinEnabled();
-        confirmPinBox.PasswordChanged += (_, _) => UpdateSetPinEnabled();
+        currentPinBox.PinChanged += (_, _) => UpdateSetPinEnabled();
+        newPinBox.PinChanged += (_, _) => UpdateSetPinEnabled();
+        confirmPinBox.PinChanged += (_, _) => UpdateSetPinEnabled();
 
         dialog.PrimaryButtonClick += (_, args) =>
         {
-            var newPin = newPinBox.Password;
-            var confirmPin = confirmPinBox.Password;
-            if (hasPin && string.IsNullOrWhiteSpace(currentPinBox.Password))
+            var newPin = newPinBox.Pin;
+            var confirmPin = confirmPinBox.Pin;
+            if (hasPin && string.IsNullOrWhiteSpace(currentPinBox.Pin))
             {
                 validationText.Text = _loc.GetString("Lock.CurrentPinRequired", "Vui lòng nhập mã PIN hiện tại.");
                 validationText.Visibility = Visibility.Visible;
+                currentPinBox.TriggerErrorShake();
                 args.Cancel = true;
                 return;
             }
@@ -531,6 +528,7 @@ public sealed partial class AppLockPage : Page
             {
                 validationText.Text = _loc.GetString("Lock.PinMustBe6Digits", "Mã PIN phải gồm đúng 6 chữ số (0-9).");
                 validationText.Visibility = Visibility.Visible;
+                newPinBox.TriggerErrorShake();
                 args.Cancel = true;
                 return;
             }
@@ -538,15 +536,18 @@ public sealed partial class AppLockPage : Page
             {
                 validationText.Text = _loc.GetString("Lock.PinMismatch", "Mã PIN xác nhận không khớp.");
                 validationText.Visibility = Visibility.Visible;
+                confirmPinBox.TriggerErrorShake();
                 args.Cancel = true;
                 return;
             }
             validationText.Visibility = Visibility.Collapsed;
         };
 
+        dialog.Opened += (_, _) => (hasPin ? currentPinBox : newPinBox).FocusInput();
+
         if (await dialog.ShowAsync() == ContentDialogResult.Primary)
         {
-            await ViewModel.SetOrChangePinAsync(newPinBox.Password, hasPin ? currentPinBox.Password : null);
+            await ViewModel.SetOrChangePinAsync(newPinBox.Pin, hasPin ? currentPinBox.Pin : null);
         }
     }
 
@@ -561,12 +562,10 @@ public sealed partial class AppLockPage : Page
         var hasPin = ViewModel.HasPinConfigured;
 
         var verifyBox = hasPin
-            ? (Control)new PasswordBox
+            ? (UIElement)new PinCodeInput
             {
-                Style = (Style)Microsoft.UI.Xaml.Application.Current.Resources["LedgerPasswordBoxStyle"],
                 Header = _loc.GetString("Lock.DeleteVaultPinPrompt", "Nhập mã PIN hiện tại của két để xác nhận xóa vĩnh viễn:"),
-                MaxLength = 6,
-                PasswordRevealMode = PasswordRevealMode.Peek
+                IsCompact = true
             }
             : new TextBox { Header = string.Format(_loc.GetString("Lock.DeleteVaultNamePrompt", "Gõ đúng tên két \"{0}\" để xác nhận xóa vĩnh viễn:"), vault.Name), PlaceholderText = vault.Name };
 
@@ -582,7 +581,7 @@ public sealed partial class AppLockPage : Page
             Text = _loc.GetString("Vault.DeleteMessage", "Xóa vĩnh viễn két này và toàn bộ dữ liệu mã hóa cục bộ? Thao tác không thể hoàn tác."),
             TextWrapping = TextWrapping.Wrap
         });
-        panel.Children.Add(verifyBox is PasswordBox vpw ? PasswordInputHelper.WrapWithRevealToggle(vpw) : verifyBox);
+        panel.Children.Add(verifyBox);
         panel.Children.Add(errText);
 
         var dlg = new ContentDialog
@@ -597,9 +596,9 @@ public sealed partial class AppLockPage : Page
         };
         DialogService.ApplyObsidianDialogStyle(dlg);
 
-        if (verifyBox is PasswordBox pw)
+        if (verifyBox is PinCodeInput pinInput)
         {
-            pw.PasswordChanged += (_, _) => dlg.IsPrimaryButtonEnabled = pw.Password.Length == 6;
+            pinInput.PinChanged += (_, pin) => dlg.IsPrimaryButtonEnabled = pin.Length == 6;
         }
         else if (verifyBox is TextBox tb)
         {
@@ -608,16 +607,17 @@ public sealed partial class AppLockPage : Page
 
         dlg.PrimaryButtonClick += async (_, args) =>
         {
-            if (verifyBox is PasswordBox p)
+            if (verifyBox is PinCodeInput p)
             {
                 var deferral = args.GetDeferral();
                 try
                 {
-                    var verify = await _appLockService.VerifyPinOnlyAsync(vault.Id, p.Password);
+                    var verify = await _appLockService.VerifyPinOnlyAsync(vault.Id, p.Pin);
                     if (!verify.IsSuccess)
                     {
                         errText.Text = _loc.GetString("Error.Crypto.InvalidPin", "Mã PIN không đúng.");
                         errText.Visibility = Visibility.Visible;
+                        p.TriggerErrorShake();
                         args.Cancel = true;
                     }
                 }

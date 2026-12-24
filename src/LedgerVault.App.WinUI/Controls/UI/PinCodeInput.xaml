@@ -1,0 +1,147 @@
+<UserControl
+    x:Class="LedgerVault.App.WinUI.Controls.UI.PinCodeInput"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <StackPanel Spacing="6">
+        <!-- Optional Header + Inline Ghost Reveal Toggle -->
+        <Grid x:Name="HeaderRow" Visibility="Visible">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="HeaderText"
+                       Grid.Column="0"
+                       Style="{StaticResource MicroLabelTextStyle}"
+                       VerticalAlignment="Center"
+                       Visibility="Collapsed" />
+            <Button x:Name="RevealButton"
+                    Grid.Column="1"
+                    Style="{StaticResource VaultGhostIconButtonStyle}"
+                    Height="24"
+                    MinHeight="24"
+                    Padding="6,0"
+                    IsTabStop="False"
+                    Click="OnToggleRevealClick">
+                <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                    <FontIcon x:Name="RevealIcon" Glyph="&#xE7B3;" FontSize="12" />
+                    <TextBlock x:Name="RevealLabel" FontSize="11" VerticalAlignment="Center" />
+                </StackPanel>
+            </Button>
+        </Grid>
+
+        <!-- 6-Slot Vault Keypad Container with Hidden Real Input Overlay -->
+        <Grid x:Name="SlotsRoot"
+              Background="Transparent"
+              PointerPressed="OnSlotsPointerPressed"
+              PointerEntered="OnSlotsPointerEntered"
+              PointerExited="OnSlotsPointerExited">
+            <Grid.RenderTransform>
+                <TranslateTransform x:Name="ShakeTransform" X="0" />
+            </Grid.RenderTransform>
+
+            <!-- 6 Symmetrical Vault Cells -->
+            <Grid x:Name="CellsGrid" ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <!-- Cell 0 -->
+                <Border x:Name="Cell0" Grid.Column="0" Height="48" CornerRadius="{StaticResource Radius.SM}" BorderThickness="1"
+                        Background="{ThemeResource Brush.Surface.L1}" BorderBrush="{ThemeResource Brush.Border.Hairline}"
+                        BackgroundSizing="InnerBorderEdge" UseLayoutRounding="True">
+                    <Grid>
+                        <Ellipse x:Name="Dot0" Width="10" Height="10" Fill="{ThemeResource Brush.Accent.Signature}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
+                        <TextBlock x:Name="Digit0" FontFamily="{StaticResource Font.Mono}" FontSize="20" FontWeight="SemiBold" Foreground="{ThemeResource Brush.Text.Primary}" HorizontalAlignment="Center" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" Typography.NumeralStyle="Lining" Visibility="Collapsed" />
+                        <Border x:Name="Caret0" Width="2" Height="20" CornerRadius="1" Background="{ThemeResource Brush.Accent.Signature}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
+                        <Border x:Name="Tick0" Width="16" Height="2" CornerRadius="1" Background="{ThemeResource Brush.Accent.Signature}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,5" Visibility="Collapsed" />
+                    </Grid>
+                </Border>
+
+                <!-- Cell 1 -->
+                <Border x:Name="Cell1" Grid.Column="1" Height="48" CornerRadius="{StaticResource Radius.SM}" BorderThickness="1"
+                        Background="{ThemeResource Brush.Surface.L1}" BorderBrush="{ThemeResource Brush.Border.Hairline}"
+                        BackgroundSizing="InnerBorderEdge" UseLayoutRounding="True">
+                    <Grid>
+                        <Ellipse x:Name="Dot1" Width="10" Height="10" Fill="{ThemeResource Brush.Accent.Signature}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
+                        <TextBlock x:Name="Digit1" FontFamily="{StaticResource Font.Mono}" FontSize="20" FontWeight="SemiBold" Foreground="{ThemeResource Brush.Text.Primary}" HorizontalAlignment="Center" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" Typography.NumeralStyle="Lining" Visibility="Collapsed" />
+                        <Border x:Name="Caret1" Width="2" Height="20" CornerRadius="1" Background="{ThemeResource Brush.Accent.Signature}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
+                        <Border x:Name="Tick1" Width="16" Height="2" CornerRadius="1" Background="{ThemeResource Brush.Accent.Signature}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,5" Visibility="Collapsed" />
+                    </Grid>
+                </Border>
+
+                <!-- Cell 2 -->
+                <Border x:Name="Cell2" Grid.Column="2" Height="48" CornerRadius="{StaticResource Radius.SM}" BorderThickness="1"
+                        Background="{ThemeResource Brush.Surface.L1}" BorderBrush="{ThemeResource Brush.Border.Hairline}"
+                        BackgroundSizing="InnerBorderEdge" UseLayoutRounding="True">
+                    <Grid>
+                        <Ellipse x:Name="Dot2" Width="10" Height="10" Fill="{ThemeResource Brush.Accent.Signature}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
+                        <TextBlock x:Name="Digit2" FontFamily="{StaticResource Font.Mono}" FontSize="20" FontWeight="SemiBold" Foreground="{ThemeResource Brush.Text.Primary}" HorizontalAlignment="Center" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" Typography.NumeralStyle="Lining" Visibility="Collapsed" />
+                        <Border x:Name="Caret2" Width="2" Height="20" CornerRadius="1" Background="{ThemeResource Brush.Accent.Signature}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
+                        <Border x:Name="Tick2" Width="16" Height="2" CornerRadius="1" Background="{ThemeResource Brush.Accent.Signature}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,5" Visibility="Collapsed" />
+                    </Grid>
+                </Border>
+
+                <!-- Cell 3 -->
+                <Border x:Name="Cell3" Grid.Column="3" Height="48" CornerRadius="{StaticResource Radius.SM}" BorderThickness="1"
+                        Background="{ThemeResource Brush.Surface.L1}" BorderBrush="{ThemeResource Brush.Border.Hairline}"
+                        BackgroundSizing="InnerBorderEdge" UseLayoutRounding="True">
+                    <Grid>
+                        <Ellipse x:Name="Dot3" Width="10" Height="10" Fill="{ThemeResource Brush.Accent.Signature}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
+                        <TextBlock x:Name="Digit3" FontFamily="{StaticResource Font.Mono}" FontSize="20" FontWeight="SemiBold" Foreground="{ThemeResource Brush.Text.Primary}" HorizontalAlignment="Center" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" Typography.NumeralStyle="Lining" Visibility="Collapsed" />
+                        <Border x:Name="Caret3" Width="2" Height="20" CornerRadius="1" Background="{ThemeResource Brush.Accent.Signature}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
+                        <Border x:Name="Tick3" Width="16" Height="2" CornerRadius="1" Background="{ThemeResource Brush.Accent.Signature}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,5" Visibility="Collapsed" />
+                    </Grid>
+                </Border>
+
+                <!-- Cell 4 -->
+                <Border x:Name="Cell4" Grid.Column="4" Height="48" CornerRadius="{StaticResource Radius.SM}" BorderThickness="1"
+                        Background="{ThemeResource Brush.Surface.L1}" BorderBrush="{ThemeResource Brush.Border.Hairline}"
+                        BackgroundSizing="InnerBorderEdge" UseLayoutRounding="True">
+                    <Grid>
+                        <Ellipse x:Name="Dot4" Width="10" Height="10" Fill="{ThemeResource Brush.Accent.Signature}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
+                        <TextBlock x:Name="Digit4" FontFamily="{StaticResource Font.Mono}" FontSize="20" FontWeight="SemiBold" Foreground="{ThemeResource Brush.Text.Primary}" HorizontalAlignment="Center" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" Typography.NumeralStyle="Lining" Visibility="Collapsed" />
+                        <Border x:Name="Caret4" Width="2" Height="20" CornerRadius="1" Background="{ThemeResource Brush.Accent.Signature}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
+                        <Border x:Name="Tick4" Width="16" Height="2" CornerRadius="1" Background="{ThemeResource Brush.Accent.Signature}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,5" Visibility="Collapsed" />
+                    </Grid>
+                </Border>
+
+                <!-- Cell 5 -->
+                <Border x:Name="Cell5" Grid.Column="5" Height="48" CornerRadius="{StaticResource Radius.SM}" BorderThickness="1"
+                        Background="{ThemeResource Brush.Surface.L1}" BorderBrush="{ThemeResource Brush.Border.Hairline}"
+                        BackgroundSizing="InnerBorderEdge" UseLayoutRounding="True">
+                    <Grid>
+                        <Ellipse x:Name="Dot5" Width="10" Height="10" Fill="{ThemeResource Brush.Accent.Signature}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
+                        <TextBlock x:Name="Digit5" FontFamily="{StaticResource Font.Mono}" FontSize="20" FontWeight="SemiBold" Foreground="{ThemeResource Brush.Text.Primary}" HorizontalAlignment="Center" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" Typography.NumeralStyle="Lining" Visibility="Collapsed" />
+                        <Border x:Name="Caret5" Width="2" Height="20" CornerRadius="1" Background="{ThemeResource Brush.Accent.Signature}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
+                        <Border x:Name="Tick5" Width="16" Height="2" CornerRadius="1" Background="{ThemeResource Brush.Accent.Signature}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,5" Visibility="Collapsed" />
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <!-- Invisible native TextBox capturing keyboard, paste, backspace, and screen readers -->
+            <TextBox x:Name="HiddenInput"
+                     Opacity="0.01"
+                     MaxLength="6"
+                     InputScope="Number"
+                     IsSpellCheckEnabled="False"
+                     IsTextPredictionEnabled="False"
+                     Background="Transparent"
+                     BorderThickness="0"
+                     Foreground="Transparent"
+                     UseSystemFocusVisuals="False"
+                     HorizontalAlignment="Stretch"
+                     VerticalAlignment="Stretch"
+                     BeforeTextChanging="OnHiddenBeforeTextChanging"
+                     TextChanged="OnHiddenTextChanged"
+                     GotFocus="OnHiddenGotFocus"
+                     LostFocus="OnHiddenLostFocus"
+                     KeyDown="OnHiddenKeyDown" />
+        </Grid>
+    </StackPanel>
+</UserControl>
