@@ -113,6 +113,13 @@ public sealed class LedgerTransactionAndLockingTests : IDisposable
         Assert.Equal(EntryType.Reversal, reversed.Value!.EntryType);
         Assert.Equal(posted.Value.Id, reversed.Value.ReversedEntryId);
 
+        // Regression C1: After reversing a +1,005,000 entry, both account balances must net to EXACTLY 0 (not double-subtracted!)
+        var accountSvc = new AccountService(factory, ledger, NullLogger<AccountService>.Instance);
+        var postReverseAccounts = await accountSvc.ListAccountsAsync(vaultId);
+        Assert.True(postReverseAccounts.IsSuccess);
+        Assert.Equal(0L, postReverseAccounts.Value!.Single(a => a.Account.Id == "acc-cash").CurrentBalanceMinor);
+        Assert.Equal(0L, postReverseAccounts.Value!.Single(a => a.Account.Id == "acc-bank").CurrentBalanceMinor);
+
         var doubleReverse = await ledger.ReverseEntryAsync(vaultId, posted.Value.Id, "2026-12-23", expectedVersion: 4);
         Assert.False(doubleReverse.IsSuccess);
         Assert.Equal(ErrorCodes.LedgerAlreadyReversed, doubleReverse.Error?.Code);

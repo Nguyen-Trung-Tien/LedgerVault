@@ -99,6 +99,11 @@ public interface IFileSystemGuard
         FileAccessOptions? options = null,
         CancellationToken ct = default);
 
+    Task<Result<string>> ValidateExternalFileAsync(
+        string candidatePath,
+        FileAccessOptions? options = null,
+        CancellationToken ct = default);
+
     Result<Unit> EnsureDirectoryWritable(string directoryPath, long requiredFreeBytes = 0);
 }
 
@@ -149,7 +154,8 @@ public interface ILedgerService
         string vaultId,
         string? searchQuery = null,
         int limit = 200,
-        CancellationToken ct = default);
+        CancellationToken ct = default,
+        int offset = 0);
 
     Task<Result<JournalEntry>> PostJournalEntryAsync(
         PostJournalEntryRequest request,
@@ -160,6 +166,12 @@ public interface ILedgerService
         CancellationToken ct = default);
 
     Task<Result<JournalEntry>> ReconcileEntryAsync(
+        string vaultId,
+        string entryId,
+        int expectedVersion,
+        CancellationToken ct = default);
+
+    Task<Result<JournalEntry>> UnreconcileEntryAsync(
         string vaultId,
         string entryId,
         int expectedVersion,

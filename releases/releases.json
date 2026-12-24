@@ -1,5 +1,77 @@
 [
   {
+    "version": "1.2.0",
+    "date": "2026-12-24",
+    "tag": {
+      "vi": "Tối ưu & Độ ổn định",
+      "en": "Polish & Reliability"
+    },
+    "title": {
+      "vi": "Chuẩn hóa Kế toán kép, Bảo mật đa máy & Tự cập nhật khép kín",
+      "en": "Double-Entry Hardening, Portable Backup v2 & Self-Cleaning Auto-Update"
+    },
+    "summary": {
+      "vi": "Bản v1.2.0 tổng rà soát 360° toàn bộ quy trình nghiệp vụ, vá triệt để các lỗi kế toán kép, sao lưu đa máy, vòng lặp giao diện và hoàn thiện quy trình tự cập nhật — tự cài — tự mở lại — tự xóa file Setup.",
+      "en": "LedgerVault v1.2.0 delivers a full 360° reliability audit: fixing double-entry reversal accuracy, portable cross-machine backups, UI workflow loops, and completing the end-to-end silent auto-update and installer cleanup cycle."
+    },
+    "sections": [
+      {
+        "heading": {
+          "vi": "Kế toán kép & Đa tiền tệ chính xác hơn",
+          "en": "Accurate Double-Entry & Multi-Currency"
+        },
+        "items": {
+          "vi": [
+            "Khắc phục lỗi trừ kép số dư khi đảo bút toán (Reverse): bút toán gốc + bút toán đảo nay luôn triệt tiêu về đúng 0 trên Tài khoản, Tổng quan và Ngân sách.",
+            "Nhập sao kê CSV/Excel giữ nguyên dấu Thu/Chi (+ / -), định tuyến đúng Nợ/Có và lưu vết đầy đủ vào bảng import_batches.",
+            "Tổng hợp Net Worth, Tài sản, Nợ và Quỹ dự phòng (ưu tiên danh mục Thiết yếu) quy đổi chuẩn theo base_amount_minor."
+          ],
+          "en": [
+            "Fixed double-subtraction on reversed entries: original + reversal now net to exact 0 across Accounts, Financial Health, and Budgets.",
+            "CSV/Excel statement import preserves inflow/outflow signs (+ / -), routes Debit/Credit accurately, and records import_batches.",
+            "Net Worth, Assets, Debts, and Essential Runway now aggregate accurately in vault base currency via base_amount_minor."
+          ]
+        }
+      },
+      {
+        "heading": {
+          "vi": "Tự cập nhật khép kín & Bảo mật đa máy",
+          "en": "Self-Cleaning Auto-Update & Portable Security"
+        },
+        "items": {
+          "vi": [
+            "Tự động kiểm tra bản mới ngầm khi mở app, hiện nút Cập nhật trên thanh tiêu đề; cài im lặng tự thoát app cũ, tự khởi động lại bản mới và tự xóa sạch file LedgerVault-Setup-*.exe sau khi cài xong.",
+            "Bản sao lưu .lvbackup v2 khôi phục độc lập trên máy mới hoặc sau khi cài lại Windows; Recovery Key nâng lên 256-bit (tương thích ngược khóa cũ) và tự nạp lại DPAPI khi mở khóa.",
+            "Áp dụng SafePathValidator/FileSystemGuard cho mọi file ngoài, ZeroMemory mọi bộ đệm VMK và tự xóa cache hóa đơn khi khóa ứng dụng."
+          ],
+          "en": [
+            "Silent background update check with TitleBar badge; graceful exit before silent install, automatic relaunch of the new version, and automatic deletion of downloaded LedgerVault-Setup-*.exe files on startup.",
+            ".lvbackup v2 restores cleanly on new machines or after Windows reinstall; new Recovery Keys upgraded to 256-bit (backward-compatible) with automatic DPAPI re-wrap on unlock.",
+            "Enforced SafePathValidator/FileSystemGuard on all external file I/O, ZeroMemory in finally blocks for VMK buffers, and automatic Receipt LRU cache clearing on app lock."
+          ]
+        }
+      },
+      {
+        "heading": {
+          "vi": "Nâng cấp Quy trình UI & Kiểm thử",
+          "en": "UI Workflows & Verification"
+        },
+        "items": {
+          "vi": [
+            "Bổ sung Sửa bút toán & Mở khóa đối soát (Unreconcile) trên Sổ giao dịch, quản lý nhiều kịch bản trên Dự báo dòng tiền và Danh mục cha/con.",
+            "Sửa vòng lặp nạp lại trên Dự báo, nút Copy chi tiết lỗi, double-click Command Palette (Ctrl+K), thêm phím tắt Ctrl+, / Ctrl+S, nút Ẩn số tiền trên TitleBar và bảo vệ thay đổi chưa lưu khi đóng cửa sổ.",
+            "Đồng bộ 585 khóa ngôn ngữ vi/en và mở rộng lên 68/68 bài kiểm thử tự động đạt 100%."
+          ],
+          "en": [
+            "Added Edit Entry and Unlock Reconciliation (Unreconcile) in Transactions, multi-scenario CRUD in Forecast, and Parent/Child hierarchy in Categories.",
+            "Fixed Forecast ToggleSwitch reload loop, ErrorState Copy Details, Command Palette double-click, added Ctrl+, / Ctrl+S shortcuts, TitleBar Privacy Mask button, and window-close dirty guard.",
+            "Synchronized 585 vi/en localization keys and expanded automated test coverage to 68/68 passing tests."
+          ]
+        }
+      }
+    ]
+  },
+  {
     "version": "1.1.0",
     "date": "2026-12-23",
     "tag": {

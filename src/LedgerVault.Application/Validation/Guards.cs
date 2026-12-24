@@ -32,7 +32,8 @@ public sealed record UpdateJournalEntryRequest(
     int ExpectedVersion,
     string EntryDate,
     string Description,
-    string? Notes = null);
+    string? Notes = null,
+    IReadOnlyList<JournalLineInput>? Lines = null);
 
 /// <summary>
 /// Typed input guards returning structured AppError codes (zero hard-coded UI text).

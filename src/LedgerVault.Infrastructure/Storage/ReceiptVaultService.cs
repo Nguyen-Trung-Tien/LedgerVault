@@ -74,16 +74,24 @@ public sealed class ReceiptVaultService(
         string sourceFilePath,
         CancellationToken ct = default)
     {
-        if (string.IsNullOrWhiteSpace(sourceFilePath) || !File.Exists(sourceFilePath))
+        if (string.IsNullOrWhiteSpace(sourceFilePath))
+        {
+            return Result<Receipt>.Fail(ErrorCodes.IoFileNotFound, ErrorI18nKeys.IoFileNotFound);
+        }
+
+        var externalCheck = pathValidator.ValidateExternalPath(sourceFilePath, AllowedReceiptExts);
+        if (!externalCheck.IsSuccess || externalCheck.Value is null)
+        {
+            return Result<Receipt>.Fail(externalCheck.Error ?? ErrorCatalog.Create(ErrorCodes.IoPathTraversal));
+        }
+
+        sourceFilePath = externalCheck.Value;
+        if (!File.Exists(sourceFilePath))
         {
             return Result<Receipt>.Fail(ErrorCodes.IoFileNotFound, ErrorI18nKeys.IoFileNotFound);
         }
 
         var ext = Path.GetExtension(sourceFilePath).ToLowerInvariant();
-        if (!AllowedReceiptExts.Contains(ext))
-        {
-            return Result<Receipt>.Fail(ErrorCodes.IoImageDecodeFailed, ErrorI18nKeys.IoImageDecodeFailed);
-        }
 
         var fileInfo = new FileInfo(sourceFilePath);
         if (fileInfo.Length > MaxReceiptSizeBytes)
@@ -133,6 +141,7 @@ public sealed class ReceiptVaultService(
         var safeCheck = pathValidator.ValidateUnderRoot(fullTarget, vaultDir);
         if (!safeCheck.IsSuccess)
         {
+            CryptographicOperations.ZeroMemory(keyRes.Value);
             return Result<Receipt>.Fail(safeCheck.Error!.Value);
         }
 
@@ -142,9 +151,14 @@ public sealed class ReceiptVaultService(
         var nonce = RandomNumberGenerator.GetBytes(12);
         var tag = new byte[16];
         var ciphertext = new byte[payloadToEncrypt.Length];
-        using (var aes = new AesGcm(keyRes.Value, 16))
+        try
         {
+            using var aes = new AesGcm(keyRes.Value, 16);
             aes.Encrypt(nonce, payloadToEncrypt, ciphertext, tag);
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(keyRes.Value);
         }
 
         var package = new byte[12 + 16 + ciphertext.Length];
@@ -162,6 +176,7 @@ public sealed class ReceiptVaultService(
             var connRes = await connectionFactory.OpenVaultConnectionAsync(vaultId, ct).ConfigureAwait(false);
             if (!connRes.IsSuccess || connRes.Value is null)
             {
+                TryDeleteOrphanFile(fullTarget);
                 return Result<Receipt>.Fail(
                     connRes.Error ?? new AppError(ErrorCodes.InternalUnexpected, ErrorI18nKeys.InternalUnexpected));
             }
@@ -183,6 +198,12 @@ public sealed class ReceiptVaultService(
             await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
 
             return Result<Receipt>.Ok(new Receipt(id, entryId, relPath, mime, originalBytes.LongLength, package.LongLength, sha256, true, nowUtc));
+        }
+        catch (Exception ex)
+        {
+            TryDeleteOrphanFile(fullTarget);
+            logger.LogError(ex, "Failed to persist receipt metadata for {ReceiptId}; cleaned up orphan file.", id);
+            return Result<Receipt>.Fail(ErrorCodes.DbConstraintViolation, ErrorI18nKeys.DbConstraintViolation);
         }
         finally
         {
@@ -248,6 +269,25 @@ public sealed class ReceiptVaultService(
         {
             logger.LogError(ex, "Failed to decrypt receipt {ReceiptId}.", receiptId);
             return Result<byte[]>.Fail(ErrorCodes.CryptoDecryptFailed, ErrorI18nKeys.CryptoDecryptFailed);
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(keyRes.Value);
+        }
+    }
+
+    private static void TryDeleteOrphanFile(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+        catch
+        {
+            // Ignore cleanup errors.
         }
     }
 

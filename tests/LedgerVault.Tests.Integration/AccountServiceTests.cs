@@ -88,17 +88,18 @@ public sealed class AccountServiceTests : IDisposable
         var allList = await accounts.ListAccountsAsync(vaultId, includeArchived: true);
         Assert.Equal(3, allList.Value!.Count);
 
-        // 8. Normal delete blocked for account with opening balance entry, force-delete removes it & keeps ledger balanced
+        // 8. Delete blocked for account with opening balance entry (PRD M1: Archive only, no Force-Delete)
         var blockedDel = await accounts.DeleteAccountAsync(vaultId, bankRes.Value.Account.Id, bankRes.Value.Account.Version);
         Assert.False(blockedDel.IsSuccess);
-        Assert.Equal("Accounts.Error.InUse", blockedDel.Error?.I18nKey);
+        Assert.Equal(ErrorCodes.LedgerAccountHasEntries, blockedDel.Error?.Code);
 
-        var forceDel = await accounts.ForceDeleteAccountWithEntriesAsync(vaultId, bankRes.Value.Account.Id, bankRes.Value.Account.Version);
-        Assert.True(forceDel.IsSuccess);
+        var archiveBank = await accounts.SetArchivedAsync(vaultId, bankRes.Value.Account.Id, isArchived: true, expectedVersion: bankRes.Value.Account.Version);
+        Assert.True(archiveBank.IsSuccess);
+        Assert.True(archiveBank.Value!.IsArchived);
 
-        var afterForceList = await accounts.ListAccountsAsync(vaultId, includeArchived: true);
-        Assert.DoesNotContain(afterForceList.Value!, a => a.Account.Id == bankRes.Value.Account.Id);
-        Assert.Equal(2_000_000L, afterForceList.Value!.Single(x => x.Account.Id == cardRes.Value.Account.Id).CurrentBalanceMinor);
+        var afterArchiveList = await accounts.ListAccountsAsync(vaultId, includeArchived: false);
+        Assert.DoesNotContain(afterArchiveList.Value!, a => a.Account.Id == bankRes.Value.Account.Id);
+        Assert.Equal(2_000_000L, afterArchiveList.Value!.Single(x => x.Account.Id == cardRes.Value.Account.Id).CurrentBalanceMinor);
     }
 
     public void Dispose()

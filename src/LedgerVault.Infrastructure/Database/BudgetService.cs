@@ -58,12 +58,14 @@ public sealed class BudgetService(
             await using (var spentCmd = conn.CreateCommand())
             {
                 spentCmd.CommandText = """
-                    SELECT jl.category_id, COALESCE(SUM(jl.base_amount_minor), 0)
+                    SELECT jl.category_id,
+                           COALESCE(SUM(CASE WHEN jl.direction = 'DEBIT' THEN jl.base_amount_minor ELSE -jl.base_amount_minor END), 0)
                     FROM journal_lines jl
                     INNER JOIN journal_entries je ON je.id = jl.entry_id
+                    INNER JOIN accounts a ON a.id = jl.account_id
                     WHERE jl.category_id IS NOT NULL
-                      AND jl.direction = 'DEBIT'
-                      AND je.status IN ('POSTED', 'RECONCILED')
+                      AND a.type = 'EXPENSE'
+                      AND je.status IN ('POSTED', 'RECONCILED', 'REVERSED')
                       AND substr(je.entry_date, 1, 7) = @mk
                     GROUP BY jl.category_id;
                     """;

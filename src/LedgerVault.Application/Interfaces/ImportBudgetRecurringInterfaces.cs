@@ -13,7 +13,8 @@ public sealed record CsvColumnMapping(
     int AmountColumnIndex = 2,
     int SkipHeaderRows = 1,
     string EncodingName = "utf-8",
-    string DecimalSeparator = ".");
+    string DecimalSeparator = ".",
+    int? RefCodeColumnIndex = null);
 
 public sealed record ImportTemplateRecord(
     string Id,
@@ -42,7 +43,9 @@ public sealed record ImportPreviewRow(
     bool IsDuplicate,
     string? MatchedCategoryId,
     string? MatchedCategoryName,
-    string? ErrorReason);
+    string? ErrorReason,
+    bool IsInflow = false,
+    string? RefCode = null);
 
 public sealed record ImportPreviewResult(
     string SourceFileName,

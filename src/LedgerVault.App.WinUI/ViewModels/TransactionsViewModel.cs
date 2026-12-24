@@ -26,7 +26,8 @@ public sealed record TransactionListItem(
     string EntryTypeLabel,
     bool CanReconcile,
     bool CanReverse,
-    bool CanVoid);
+    bool CanVoid,
+    string? Notes = null);
 
 public sealed record TransactionLineDisplay(
     string AccountName,
@@ -206,18 +207,19 @@ public sealed partial class TransactionsViewModel : ObservableObject, IDisposabl
             CurrentPage = clampedPage;
         }
         Entries.ReplaceAll(pageItems);
-        long totalVnd = 0;
+        var dominantCurrency = filtered.FirstOrDefault()?.Currency ?? "VND";
+        long totalVolume = 0;
         foreach (var item in filtered)
         {
-            if (string.Equals(item.Currency, "VND", StringComparison.OrdinalIgnoreCase) &&
+            if (string.Equals(item.Currency, dominantCurrency, StringComparison.OrdinalIgnoreCase) &&
                 item.Status is EntryStatus.Posted or EntryStatus.Reconciled)
             {
-                totalVnd += item.TotalDebitMinor;
+                totalVolume += item.TotalDebitMinor;
             }
         }
 
         TotalCountText = filtered.Count.ToString(CultureInfo.InvariantCulture);
-        TotalVolumeText = _privacyMask.Apply(LocaleFormatter.FormatMoney(totalVnd, "VND", _loc.CurrentLanguage));
+        TotalVolumeText = _privacyMask.Apply(LocaleFormatter.FormatMoney(totalVolume, dominantCurrency, _loc.CurrentLanguage));
 
         IsEmpty = _allEntries.Count == 0;
         IsFilteredEmpty = _allEntries.Count > 0 && Entries.Count == 0;
@@ -295,7 +297,8 @@ public sealed partial class TransactionsViewModel : ObservableObject, IDisposabl
                     EntryTypeLabel: GetEntryTypeLabel(entry.EntryType),
                     CanReconcile: entry.Status == EntryStatus.Posted,
                     CanReverse: entry.Status is EntryStatus.Posted or EntryStatus.Reconciled,
-                    CanVoid: entry.Status == EntryStatus.Posted));
+                    CanVoid: entry.Status == EntryStatus.Posted,
+                    Notes: entry.Notes));
             }
 
             _hasLoadedOnce = true;
@@ -388,6 +391,42 @@ public sealed partial class TransactionsViewModel : ObservableObject, IDisposabl
         return true;
     }
 
+    [ObservableProperty] public partial bool CanEditSelectedEntry { get; set; }
+    [ObservableProperty] public partial bool CanUnreconcileSelectedEntry { get; set; }
+
+    public async Task<bool> UnreconcileAsync(TransactionListItem item)
+    {
+        ClearError();
+        ClearStatusNotice();
+        var res = await _ledgerService.UnreconcileEntryAsync(ActiveVaultId, item.Id, item.Version);
+        if (!res.IsSuccess)
+        {
+            ShowError(res.Error ?? ErrorCatalog.Create(ErrorCodes.InternalUnexpected));
+            return false;
+        }
+
+        await LoadAsync();
+        ShowStatusNotice(_loc.GetString("Transactions.UnreconciledSuccess", "Đã mở khóa đối soát bút toán."));
+        return true;
+    }
+
+    public async Task<bool> UpdateEntryHeaderAsync(TransactionListItem item, string entryDate, string description, string? notes)
+    {
+        ClearError();
+        ClearStatusNotice();
+        var res = await _ledgerService.UpdateJournalEntryAsync(new Application.Validation.UpdateJournalEntryRequest(
+            ActiveVaultId, item.Id, item.Version, entryDate, description, notes));
+        if (!res.IsSuccess)
+        {
+            ShowError(res.Error ?? ErrorCatalog.Create(ErrorCodes.InternalUnexpected));
+            return false;
+        }
+
+        await LoadAsync();
+        ShowStatusNotice(_loc.GetString("Transactions.UpdatedSuccess", "Đã cập nhật bút toán."));
+        return true;
+    }
+
     public async Task<bool> VoidAsync(TransactionListItem item)
     {
         ClearError();
@@ -417,6 +456,8 @@ public sealed partial class TransactionsViewModel : ObservableObject, IDisposabl
     {
         SelectedEntry = item;
         HasSelectedEntry = item is not null;
+        CanEditSelectedEntry = item is { Status: EntryStatus.Posted };
+        CanUnreconcileSelectedEntry = item is { Status: EntryStatus.Reconciled };
         SelectedEntryLines.Clear();
         if (item is null)
         {

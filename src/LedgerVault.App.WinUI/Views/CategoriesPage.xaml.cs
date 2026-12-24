@@ -162,6 +162,29 @@ public sealed partial class CategoriesPage : Page, IPageShortcutTarget
             : 0;
         iconCombo.SelectedIndex = iconIdx >= 0 ? iconIdx : 0;
 
+        var parentCombo = new ComboBox
+        {
+            Header = _loc.GetString("Categories.ParentField", "Danh mục cha (tùy chọn)"),
+            HorizontalAlignment = HorizontalAlignment.Stretch
+        };
+
+        void PopulateParents(CategoryKind selectedKind)
+        {
+            parentCombo.Items.Clear();
+            parentCombo.Items.Add(new ComboBoxItem { Content = _loc.GetString("Categories.NoParent", "— Không có (Danh mục gốc) —"), Tag = string.Empty });
+            var selectedIdx = 0;
+            foreach (var c in ViewModel.AllCategories.Where(x => x.Kind == selectedKind && x.ParentId is null && !string.Equals(x.Id, existing?.Id, StringComparison.Ordinal)))
+            {
+                parentCombo.Items.Add(new ComboBoxItem { Content = c.Name, Tag = c.Id });
+                if (string.Equals(c.Id, existing?.Entity.ParentId, StringComparison.Ordinal))
+                {
+                    selectedIdx = parentCombo.Items.Count - 1;
+                }
+            }
+            parentCombo.SelectedIndex = selectedIdx;
+        }
+        PopulateParents(existing?.Kind ?? defaultKind);
+
         var essentialToggle = new ToggleSwitch
         {
             Header = _loc.GetString("Categories.Essential", "Chi tiêu thiết yếu"),
@@ -177,11 +200,13 @@ public sealed partial class CategoriesPage : Page, IPageShortcutTarget
             {
                 essentialToggle.IsOn = false;
             }
+            PopulateParents(isExpense ? CategoryKind.Expense : CategoryKind.Income);
         };
 
         var panel = new StackPanel { Spacing = 10, MinWidth = 320 };
         panel.Children.Add(nameBox);
         panel.Children.Add(kindCombo);
+        panel.Children.Add(parentCombo);
         panel.Children.Add(iconCombo);
         panel.Children.Add(essentialToggle);
 
@@ -209,13 +234,16 @@ public sealed partial class CategoriesPage : Page, IPageShortcutTarget
             var iconKey = (iconCombo.SelectedItem as ComboBoxItem)?.Tag as string;
             var isEssential = kind == CategoryKind.Expense && essentialToggle.IsOn;
 
+            var parentTag = (parentCombo.SelectedItem as ComboBoxItem)?.Tag as string;
+            var parentId = string.IsNullOrWhiteSpace(parentTag) ? null : parentTag;
+
             if (existing is null)
             {
-                await ViewModel.CreateAsync(nameBox.Text.Trim(), kind, isEssential, iconKey);
+                await ViewModel.CreateAsync(nameBox.Text.Trim(), kind, isEssential, iconKey, parentId);
             }
             else
             {
-                await ViewModel.UpdateAsync(existing.Id, nameBox.Text.Trim(), kind, isEssential, iconKey);
+                await ViewModel.UpdateAsync(existing.Id, nameBox.Text.Trim(), kind, isEssential, iconKey, parentId);
             }
         }
     }

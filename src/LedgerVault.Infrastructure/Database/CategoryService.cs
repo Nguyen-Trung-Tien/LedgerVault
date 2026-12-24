@@ -76,13 +76,16 @@ public sealed class CategoryService(
         CategoryKind kind,
         bool isEssential = false,
         string? iconKey = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        string? parentId = null)
     {
         var trimmed = name?.Trim() ?? string.Empty;
         if (string.IsNullOrWhiteSpace(trimmed))
         {
             return Result<Category>.Fail(ErrorCodes.ValidationRequired, ErrorI18nKeys.ValidationRequired);
         }
+
+        var normalizedParentId = string.IsNullOrWhiteSpace(parentId) ? null : parentId.Trim();
 
         await connectionFactory.WriteGate.WaitAsync(ct).ConfigureAwait(false);
         try
@@ -99,16 +102,17 @@ public sealed class CategoryService(
             await using var cmd = conn.CreateCommand();
             cmd.CommandText = """
                 INSERT INTO categories (id, parent_id, name, kind, is_essential, icon_key, color_token, sort_order)
-                VALUES (@id, NULL, @name, @kind, @ess, @icon, NULL, 100);
+                VALUES (@id, @parent, @name, @kind, @ess, @icon, NULL, 100);
                 """;
             cmd.Parameters.AddWithValue("@id", id);
+            cmd.Parameters.AddWithValue("@parent", (object?)normalizedParentId ?? DBNull.Value);
             cmd.Parameters.AddWithValue("@name", trimmed);
             cmd.Parameters.AddWithValue("@kind", kind == CategoryKind.Income ? "INCOME" : "EXPENSE");
             cmd.Parameters.AddWithValue("@ess", isEssential ? 1 : 0);
             cmd.Parameters.AddWithValue("@icon", (object?)iconKey ?? DBNull.Value);
             await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
 
-            return Result<Category>.Ok(new Category(id, null, trimmed, kind, isEssential, iconKey, null, 100));
+            return Result<Category>.Ok(new Category(id, normalizedParentId, trimmed, kind, isEssential, iconKey, null, 100));
         }
         catch (Exception ex)
         {
@@ -128,10 +132,17 @@ public sealed class CategoryService(
         CategoryKind kind,
         bool isEssential = false,
         string? iconKey = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        string? parentId = null)
     {
         var trimmed = name?.Trim() ?? string.Empty;
         if (string.IsNullOrWhiteSpace(categoryId) || string.IsNullOrWhiteSpace(trimmed))
+        {
+            return Result<Category>.Fail(ErrorCodes.ValidationRequired, ErrorI18nKeys.ValidationRequired);
+        }
+
+        var normalizedParentId = string.IsNullOrWhiteSpace(parentId) ? null : parentId.Trim();
+        if (string.Equals(normalizedParentId, categoryId, StringComparison.Ordinal))
         {
             return Result<Category>.Fail(ErrorCodes.ValidationRequired, ErrorI18nKeys.ValidationRequired);
         }
@@ -150,13 +161,15 @@ public sealed class CategoryService(
             await using var cmd = conn.CreateCommand();
             cmd.CommandText = """
                 UPDATE categories
-                SET name = @name,
+                SET parent_id = @parent,
+                    name = @name,
                     kind = @kind,
                     is_essential = @ess,
                     icon_key = @icon
                 WHERE id = @id;
                 """;
             cmd.Parameters.AddWithValue("@id", categoryId);
+            cmd.Parameters.AddWithValue("@parent", (object?)normalizedParentId ?? DBNull.Value);
             cmd.Parameters.AddWithValue("@name", trimmed);
             cmd.Parameters.AddWithValue("@kind", kind == CategoryKind.Income ? "INCOME" : "EXPENSE");
             cmd.Parameters.AddWithValue("@ess", isEssential ? 1 : 0);
@@ -168,7 +181,7 @@ public sealed class CategoryService(
                 return Result<Category>.Fail(ErrorCodes.ValidationRequired, ErrorI18nKeys.ValidationRequired);
             }
 
-            return Result<Category>.Ok(new Category(categoryId, null, trimmed, kind, isEssential, iconKey, null, 100));
+            return Result<Category>.Ok(new Category(categoryId, normalizedParentId, trimmed, kind, isEssential, iconKey, null, 100));
         }
         catch (Exception ex)
         {
@@ -205,7 +218,9 @@ public sealed class CategoryService(
             await using var checkCmd = conn.CreateCommand();
             checkCmd.CommandText = """
                 SELECT (SELECT COUNT(*) FROM journal_lines WHERE category_id = @id)
-                     + (SELECT COUNT(*) FROM budget_envelopes WHERE category_id = @id);
+                     + (SELECT COUNT(*) FROM budget_envelopes WHERE category_id = @id)
+                     + (SELECT COUNT(*) FROM auto_rules WHERE target_category_id = @id)
+                     + (SELECT COUNT(*) FROM categories WHERE parent_id = @id);
                 """;
             checkCmd.Parameters.AddWithValue("@id", categoryId);
             var usageCount = Convert.ToInt64(await checkCmd.ExecuteScalarAsync(ct).ConfigureAwait(false));

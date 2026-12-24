@@ -9,7 +9,7 @@ namespace LedgerVault.Infrastructure.Config;
 
 public sealed class SettingsStore(
     IAppPaths appPaths,
-    ILogger<SettingsStore> logger) : ISettingsService
+    ILogger<SettingsStore> logger) : ISettingsService, IDisposable
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -20,6 +20,8 @@ public sealed class SettingsStore(
     };
 
     private readonly SemaphoreSlim _gate = new(1, 1);
+
+    public void Dispose() => _gate.Dispose();
 
     public AppSettings Current { get; private set; } = AppSettings.CreateDefault();
     public bool WasRecoveredFromCorruption { get; private set; }

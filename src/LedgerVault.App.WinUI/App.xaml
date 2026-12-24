@@ -11,6 +11,7 @@
             </ResourceDictionary.MergedDictionaries>
             <conv:InverseBoolConverter x:Key="InverseBoolConverter" />
             <conv:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisibilityConverter" />
+            <conv:PnlBrushConverter x:Key="PnlBrushConverter" />
         </ResourceDictionary>
     </Application.Resources>
 </Application>

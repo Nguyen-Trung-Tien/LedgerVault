@@ -140,6 +140,96 @@ public sealed class SecretStoreAndBackupIntegrationTests : IDisposable
         Assert.False(File.Exists(backupFile));
     }
 
+    [Fact]
+    public async Task BackupV2_CrossMachineRestore_ReWrapsVmkAndOpensSqlCipherOnFreshVault()
+    {
+        var machineARoot = Path.Combine(_tempRoot, "pcA");
+        var machineBRoot = Path.Combine(_tempRoot, "pcB");
+        var pathsA = new AppPaths(machineARoot);
+        var pathsB = new AppPaths(machineBRoot);
+
+        var keyStoreA = new DpapiKeyStore(pathsA, NullLogger<DpapiKeyStore>.Instance);
+        using var settingsA = new SettingsStore(pathsA, NullLogger<SettingsStore>.Instance);
+        using var factoryA = new SqliteConnectionFactory(pathsA, keyStoreA, NullLogger<SqliteConnectionFactory>.Instance);
+        var auditA = new AuditLogService(factoryA, NullLogger<AuditLogService>.Instance);
+        var bootA = new DatabaseBootstrapper(
+            pathsA, settingsA, new CorrelationContext(), factoryA,
+            new MigrationRunner(factoryA, pathsA, NullLogger<MigrationRunner>.Instance),
+            new SeedRunner(factoryA, NullLogger<SeedRunner>.Instance),
+            auditA, NullLogger<DatabaseBootstrapper>.Instance);
+        var cryptoA = new VaultCryptoService(pathsA, auditA, NullLogger<VaultCryptoService>.Instance, VaultCryptoService.MinKdfIterations);
+        var guardA = new FileSystemGuard(new SafePathValidator(), NullLogger<FileSystemGuard>.Instance);
+        var backupSvcA = new BackupRestoreService(factoryA, cryptoA, pathsA, auditA, NullLogger<BackupRestoreService>.Instance, keyStoreA, guardA);
+
+        Assert.True((await bootA.BootstrapAsync("vault-src")).IsSuccess);
+        var backupFile = Path.Combine(machineARoot, "portable_v2.lvbackup");
+        const string pwd = "PortableMachinePass#2026";
+        Assert.True((await backupSvcA.CreateEncryptedBackupAsync("vault-src", backupFile, pwd)).IsSuccess);
+
+        // Machine B has a brand-new AppPaths and different vaultId with no existing DPAPI key
+        var keyStoreB = new DpapiKeyStore(pathsB, NullLogger<DpapiKeyStore>.Instance);
+        using var factoryB = new SqliteConnectionFactory(pathsB, keyStoreB, NullLogger<SqliteConnectionFactory>.Instance);
+        var auditB = new AuditLogService(factoryB, NullLogger<AuditLogService>.Instance);
+        var cryptoB = new VaultCryptoService(pathsB, auditB, NullLogger<VaultCryptoService>.Instance, VaultCryptoService.MinKdfIterations);
+        var guardB = new FileSystemGuard(new SafePathValidator(), NullLogger<FileSystemGuard>.Instance);
+        var backupSvcB = new BackupRestoreService(factoryB, cryptoB, pathsB, auditB, NullLogger<BackupRestoreService>.Instance, keyStoreB, guardB);
+
+        var restoreRes = await backupSvcB.RestoreEncryptedBackupAsync("vault-dst", backupFile, pwd);
+        Assert.True(restoreRes.IsSuccess);
+
+        // Verify restored SQLCipher DB opens cleanly on Machine B using the re-wrapped VMK
+        var openRes = await factoryB.OpenVaultConnectionAsync("vault-dst");
+        Assert.True(openRes.IsSuccess);
+        await using var conn = openRes.Value!;
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT COUNT(*) FROM categories;";
+        var catCount = Convert.ToInt32(await cmd.ExecuteScalarAsync());
+        Assert.True(catCount > 0);
+    }
+
+    [Fact]
+    public async Task RecoveryKeyUnlock_AfterDpapiKeyLoss_ReWrapsVmkAndRestoresDbAccess()
+    {
+        const string vaultId = "recovery-rewrap-vault";
+        var paths = new AppPaths(_tempRoot);
+        var keyStore = new DpapiKeyStore(paths, NullLogger<DpapiKeyStore>.Instance);
+        using var settings = new SettingsStore(paths, NullLogger<SettingsStore>.Instance);
+        using var factory = new SqliteConnectionFactory(paths, keyStore, NullLogger<SqliteConnectionFactory>.Instance);
+        var audit = new AuditLogService(factory, NullLogger<AuditLogService>.Instance);
+        var boot = new DatabaseBootstrapper(
+            paths, settings, new CorrelationContext(), factory,
+            new MigrationRunner(factory, paths, NullLogger<MigrationRunner>.Instance),
+            new SeedRunner(factory, NullLogger<SeedRunner>.Instance),
+            audit, NullLogger<DatabaseBootstrapper>.Instance);
+        var crypto = new VaultCryptoService(paths, audit, NullLogger<VaultCryptoService>.Instance, VaultCryptoService.MinKdfIterations);
+        var secretStore = new DpapiSecretStorePort(paths, new SafePathValidator(), NullLogger<DpapiSecretStorePort>.Instance);
+        var appLock = new AppLockService(secretStore, crypto, audit, paths, NullLogger<AppLockService>.Instance, AppLockService.MinIterations, keyStore);
+
+        Assert.True((await boot.BootstrapAsync(vaultId)).IsSuccess);
+        var vmk = await keyStore.GetOrCreateVaultKeyAsync(vaultId);
+        Assert.True(vmk.IsSuccess);
+        var env = await crypto.CreateRecoveryEnvelopeAsync(vaultId, vmk.Value!);
+        Assert.True(env.IsSuccess);
+
+        // Simulate DPAPI key loss
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        File.Delete(paths.GetVaultKeyPath(vaultId));
+        Assert.False(File.Exists(paths.GetVaultKeyPath(vaultId)));
+
+        // Unlock with Recovery Key must re-wrap original VMK into DPAPI
+        var unlockRes = await appLock.UnlockWithRecoveryKeyAsync(vaultId, env.Value!.RecoveryKeyFormatted);
+        Assert.True(unlockRes.IsSuccess);
+        Assert.True(File.Exists(paths.GetVaultKeyPath(vaultId)));
+
+        // SQLCipher DB must open cleanly with the restored VMK
+        var openRes = await factory.OpenVaultConnectionAsync(vaultId);
+        Assert.True(openRes.IsSuccess);
+        await using var conn = openRes.Value!;
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT COUNT(*) FROM categories;";
+        Assert.True(Convert.ToInt32(await cmd.ExecuteScalarAsync()) > 0);
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_tempRoot))

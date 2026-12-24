@@ -26,8 +26,30 @@ public sealed class FileSystemGuard(
             return pathResult;
         }
 
-        var normalizedPath = pathResult.Value;
+        return await ValidateNormalizedFileAsync(pathResult.Value, options, ct).ConfigureAwait(false);
+    }
 
+    public async Task<Result<string>> ValidateExternalFileAsync(
+        string candidatePath,
+        FileAccessOptions? options = null,
+        CancellationToken ct = default)
+    {
+        options ??= new FileAccessOptions();
+
+        var pathResult = safePathValidator.ValidateExternalPath(candidatePath, options.AllowedExtensions);
+        if (!pathResult.IsSuccess || pathResult.Value is null)
+        {
+            return pathResult;
+        }
+
+        return await ValidateNormalizedFileAsync(pathResult.Value, options, ct).ConfigureAwait(false);
+    }
+
+    private async Task<Result<string>> ValidateNormalizedFileAsync(
+        string normalizedPath,
+        FileAccessOptions options,
+        CancellationToken ct)
+    {
         try
         {
             var exists = File.Exists(normalizedPath);

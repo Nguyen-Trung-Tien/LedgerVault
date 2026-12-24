@@ -82,7 +82,7 @@ public sealed partial class SettingsPage : Page
         }
         else if (e.PropertyName == nameof(SettingsViewModel.HasError) && ViewModel.HasError && !string.IsNullOrWhiteSpace(ViewModel.ErrorMessage))
         {
-            _toast.ShowError(_loc.GetString("Error.Internal.Unexpected", "Lỗi"), ViewModel.ErrorMessage);
+            _toast.ShowError(_loc.GetString("Common.ErrorTitle", "Lỗi"), ViewModel.ErrorMessage);
             ViewModel.HasError = false;
         }
     }
@@ -407,7 +407,7 @@ public sealed partial class SettingsPage : Page
                 var deferral = args.GetDeferral();
                 try
                 {
-                    var verify = await lockService.VerifyPinAndUnlockAsync(vault.Id, p.Password);
+                    var verify = await lockService.VerifyPinOnlyAsync(vault.Id, p.Password);
                     if (!verify.IsSuccess)
                     {
                         errText.Text = _loc.GetString("Error.Crypto.InvalidPin", "Mã PIN không đúng.");

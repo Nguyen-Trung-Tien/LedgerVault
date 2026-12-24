@@ -28,12 +28,14 @@ public interface ICorrelationContext
 public interface ISafePathValidator
 {
     Result<string> ValidateUnderRoot(string candidatePath, string allowedRoot, IReadOnlyCollection<string>? allowedExtensions = null);
+    Result<string> ValidateExternalPath(string candidatePath, IReadOnlyCollection<string>? allowedExtensions = null);
     bool HasValidMagicBytes(ReadOnlySpan<byte> headerBytes, string extension);
 }
 
 public interface IKeyStore
 {
     Task<Result<byte[]>> GetOrCreateVaultKeyAsync(string vaultId, CancellationToken ct = default);
+    Task<Result<Unit>> SaveVaultKeyAsync(string vaultId, ReadOnlyMemory<byte> keyBytes, CancellationToken ct = default);
 }
 
 public interface ISettingsService

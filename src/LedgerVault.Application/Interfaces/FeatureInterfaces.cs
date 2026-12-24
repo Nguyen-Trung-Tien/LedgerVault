@@ -63,7 +63,8 @@ public interface ICategoryService
         CategoryKind kind,
         bool isEssential = false,
         string? iconKey = null,
-        CancellationToken ct = default);
+        CancellationToken ct = default,
+        string? parentId = null);
 
     Task<Result<Category>> UpdateCategoryAsync(
         string vaultId,
@@ -72,7 +73,8 @@ public interface ICategoryService
         CategoryKind kind,
         bool isEssential = false,
         string? iconKey = null,
-        CancellationToken ct = default);
+        CancellationToken ct = default,
+        string? parentId = null);
 
     Task<Result<Unit>> DeleteCategoryAsync(
         string vaultId,

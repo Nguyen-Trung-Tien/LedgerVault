@@ -16,9 +16,10 @@ public sealed record RecurringDisplayItem(
     string FormattedAmount,
     bool IsActive,
     string PostNowLabel,
-    string SkipLabel);
+    string SkipLabel,
+    string DueBucketCode = "Active");
 
-public sealed partial class RecurringViewModel : ObservableObject
+public sealed partial class RecurringViewModel : ObservableObject, IDisposable
 {
     private readonly IRecurringService _recurringService;
     private readonly IAccountService _accountService;
@@ -29,8 +30,10 @@ public sealed partial class RecurringViewModel : ObservableObject
     private readonly ToastNotificationService _toast;
     private string? _bootstrappedVaultId;
     private bool _hasLoadedOnce;
+    private bool _disposed;
     private List<RecurringDisplayItem> _allRules = [];
 
+    public IReadOnlyList<RecurringDisplayItem> AllRules => _allRules;
     public BatchObservableCollection<RecurringDisplayItem> Rules { get; } = [];
     public BatchObservableCollection<AccountSummary> Accounts { get; } = [];
 
@@ -64,6 +67,23 @@ public sealed partial class RecurringViewModel : ObservableObject
         _loc = loc;
         _privacyMask = privacyMask;
         _toast = toast;
+        _privacyMask.MaskChanged += OnMaskChanged;
+        _loc.LanguageChanged += OnExternalChanged;
+        _vaultService.ActiveVaultChanged += OnExternalChanged;
+    }
+
+    private void OnMaskChanged(object? sender, bool isMasked) => _ = LoadAsync();
+    private void OnExternalChanged(object? sender, string value) => _ = LoadAsync();
+
+    public void Dispose()
+    {
+        if (!_disposed)
+        {
+            _disposed = true;
+            _privacyMask.MaskChanged -= OnMaskChanged;
+            _loc.LanguageChanged -= OnExternalChanged;
+            _vaultService.ActiveVaultChanged -= OnExternalChanged;
+        }
     }
 
     private string ActiveVaultId => string.IsNullOrWhiteSpace(_vaultService.ActiveVaultId) ? "default" : _vaultService.ActiveVaultId;
@@ -144,7 +164,8 @@ public sealed partial class RecurringViewModel : ObservableObject
                     LocaleFormatter.FormatMoney(r.AmountMinor, r.Currency, lang, masked),
                     r.Rule.IsActive,
                     _loc.GetString("Recurring.PostNowBtn", "Ghi sổ"),
-                    _loc.GetString("Recurring.SkipBtn", "Bỏ qua")));
+                    _loc.GetString("Recurring.SkipBtn", "Bỏ qua"),
+                    r.DueBucket));
             }
 
             _allRules = items;

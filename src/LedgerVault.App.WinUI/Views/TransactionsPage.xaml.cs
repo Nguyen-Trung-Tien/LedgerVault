@@ -83,6 +83,8 @@ public sealed partial class TransactionsPage : Page, IPageShortcutTarget
         PageShell.Subtitle = _loc.GetString("Transactions.Subtitle", "Bút toán kép cân bằng (Thu/Chi/Chuyển khoản), đối soát khóa sổ và đảo bút toán.");
         MasterDetailSplit.DrawerTitle = _loc.GetString("Transactions.InspectorTitle", "Chi tiết bút toán");
         InspectorTitleText.Text = _loc.GetString("Transactions.InspectorTitle", "Chi tiết bút toán");
+        InspectorEditBtnText.Text = _loc.GetString("Transactions.EditBtn", "Sửa");
+        InspectorUnreconcileBtnText.Text = _loc.GetString("Transactions.UnreconcileBtn", "Mở khóa");
         InspectorEmptyHint.Text = _loc.GetString("Transactions.InspectorEmpty", "Chọn một bút toán để kiểm tra các dòng Nợ/Có cân bằng.");
         LinesHeadingText.Text = _loc.GetString("Transactions.LinesHeading", "DÒNG BÚT TOÁN KÉP");
         DoubleLineTotalRule.Label = _loc.GetString("Transactions.TotalRuleLabel", "TỔNG (NỢ = CÓ)");
@@ -198,6 +200,71 @@ public sealed partial class TransactionsPage : Page, IPageShortcutTarget
         if (ok)
         {
             await ViewModel.ReverseAsync(item);
+        }
+    }
+
+    private async void OnEditSelectedClick(object sender, RoutedEventArgs e)
+    {
+        var item = ViewModel.SelectedEntry;
+        if (item is null)
+        {
+            return;
+        }
+
+        var dateBox = new TextBox
+        {
+            Header = _loc.GetString("QuickTx.Date", "Ngày (yyyy-MM-dd)"),
+            Text = item.EntryDate
+        };
+        var descBox = new TextBox
+        {
+            Header = _loc.GetString("QuickTx.Description", "Diễn giải"),
+            Text = item.Description
+        };
+        var notesBox = new TextBox
+        {
+            Header = _loc.GetString("QuickTx.Notes", "Ghi chú"),
+            Text = item.Notes ?? string.Empty
+        };
+
+        var panel = new StackPanel { Spacing = 8, MinWidth = 340 };
+        panel.Children.Add(dateBox);
+        panel.Children.Add(descBox);
+        panel.Children.Add(notesBox);
+
+        var dlg = new ContentDialog
+        {
+            Title = _loc.GetString("Transactions.EditTitle", "Sửa bút toán"),
+            Content = panel,
+            PrimaryButtonText = _loc.GetString("Common.Save", "Lưu"),
+            CloseButtonText = _loc.GetString("Common.Cancel", "Hủy"),
+            DefaultButton = ContentDialogButton.Primary,
+            XamlRoot = XamlRoot
+        };
+        DialogService.ApplyObsidianDialogStyle(dlg);
+
+        if (await dlg.ShowAsync() == ContentDialogResult.Primary && !string.IsNullOrWhiteSpace(descBox.Text))
+        {
+            await ViewModel.UpdateEntryHeaderAsync(item, dateBox.Text.Trim(), descBox.Text.Trim(), string.IsNullOrWhiteSpace(notesBox.Text) ? null : notesBox.Text.Trim());
+        }
+    }
+
+    private async void OnUnreconcileSelectedClick(object sender, RoutedEventArgs e)
+    {
+        var item = ViewModel.SelectedEntry;
+        if (item is null)
+        {
+            return;
+        }
+
+        var ok = await _dialogService.ConfirmAsync(
+            XamlRoot,
+            _loc.GetString("Transactions.UnreconcileTitle", "Mở khóa đối soát?"),
+            _loc.GetString("Transactions.UnreconcileMessage", "Bút toán sẽ quay về trạng thái Đã ghi sổ để chỉnh sửa. Thao tác này sẽ được ghi vào Nhật ký kiểm toán."),
+            DialogVariant.Alert);
+        if (ok)
+        {
+            await ViewModel.UnreconcileAsync(item);
         }
     }
 

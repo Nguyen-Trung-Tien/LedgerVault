@@ -24,17 +24,24 @@ public sealed record ForecastMonthDisplay(
     string EndingBalanceText,
     bool IsNegative);
 
-public sealed partial class ForecastViewModel : ObservableObject
+public sealed partial class ForecastViewModel : ObservableObject, IDisposable
 {
     private readonly IForecastService _forecastService;
     private readonly IVaultService _vaultService;
     private readonly LocalizationService _loc;
     private readonly PrivacyMaskService _privacyMask;
     private readonly HashSet<string> _disabledIds = new(StringComparer.Ordinal);
+    private bool _disposed;
 
+    public bool IsSimulating { get; private set; }
+    public string BaseCurrency { get; private set; } = "VND";
+
+    public ObservableCollection<ForecastScenarioSummary> Scenarios { get; } = [];
     public ObservableCollection<ForecastItemToggle> WhatIfItems { get; } = [];
     public ObservableCollection<ForecastMonthDisplay> MonthRows { get; } = [];
 
+    [ObservableProperty] public partial ForecastScenarioSummary? SelectedScenario { get; set; }
+    [ObservableProperty] public partial bool CanDeleteSelectedScenario { get; set; }
     [ObservableProperty] public partial int HorizonMonths { get; set; } = 6;
     [ObservableProperty] public partial long SafetyBufferMinor { get; set; } = 10_000_000;
     [ObservableProperty] public partial decimal SafetyBufferDecimal { get; set; } = 10_000_000m;
@@ -57,6 +64,23 @@ public sealed partial class ForecastViewModel : ObservableObject
         _vaultService = vaultService;
         _loc = loc;
         _privacyMask = privacyMask;
+        _privacyMask.MaskChanged += OnMaskChanged;
+        _loc.LanguageChanged += OnExternalChanged;
+        _vaultService.ActiveVaultChanged += OnExternalChanged;
+    }
+
+    private void OnMaskChanged(object? sender, bool isMasked) => _ = SimulateAsync();
+    private void OnExternalChanged(object? sender, string value) => _ = SimulateAsync();
+
+    public void Dispose()
+    {
+        if (!_disposed)
+        {
+            _disposed = true;
+            _privacyMask.MaskChanged -= OnMaskChanged;
+            _loc.LanguageChanged -= OnExternalChanged;
+            _vaultService.ActiveVaultChanged -= OnExternalChanged;
+        }
     }
 
     private string ActiveVaultId => string.IsNullOrWhiteSpace(_vaultService.ActiveVaultId) ? "default" : _vaultService.ActiveVaultId;
@@ -64,21 +88,39 @@ public sealed partial class ForecastViewModel : ObservableObject
     [RelayCommand]
     public async Task SimulateAsync()
     {
+        if (IsSimulating)
+        {
+            return;
+        }
+
+        IsSimulating = true;
         IsLoading = true;
         HasError = false;
         try
         {
+            var scnRes = await _forecastService.ListScenariosAsync(ActiveVaultId);
+            if (scnRes.IsSuccess && scnRes.Value is not null)
+            {
+                var prevId = SelectedScenario?.Id;
+                Scenarios.Clear();
+                foreach (var sc in scnRes.Value) Scenarios.Add(sc);
+                SelectedScenario = Scenarios.FirstOrDefault(s => string.Equals(s.Id, prevId, StringComparison.Ordinal))
+                    ?? Scenarios.FirstOrDefault();
+                CanDeleteSelectedScenario = SelectedScenario is { IsBaseline: false };
+            }
+
             var bufMinor = Math.Max(0L, SafetyBufferMinor);
-            var res = await _forecastService.SimulateAsync(ActiveVaultId, HorizonMonths, bufMinor, _disabledIds);
+            var res = await _forecastService.SimulateAsync(ActiveVaultId, HorizonMonths, bufMinor, _disabledIds, scenarioId: SelectedScenario?.Id);
             if (!res.IsSuccess || res.Value is null)
             {
                 ErrorCode = res.Error?.Code ?? "INTERNAL_UNEXPECTED";
-                ErrorMessage = res.Error is { } e ? _loc.GetErrorMessage(e) : "Simulation failed.";
+                ErrorMessage = res.Error is { } e ? _loc.GetErrorMessage(e) : _loc.GetErrorMessage("Error.Internal.Unexpected", "Simulation failed.");
                 HasError = true;
                 return;
             }
 
             var sim = res.Value;
+            BaseCurrency = sim.BaseCurrency;
             var lang = _loc.CurrentLanguage;
             var masked = _privacyMask.IsMasked;
             var divisor = string.Equals(sim.BaseCurrency, "USD", StringComparison.OrdinalIgnoreCase) ? 100m : 1m;
@@ -125,11 +167,18 @@ public sealed partial class ForecastViewModel : ObservableObject
         finally
         {
             IsLoading = false;
+            IsSimulating = false;
         }
     }
 
     public async Task ToggleItemAsync(string itemId, bool enabled)
     {
+        var currentlyEnabled = !_disabledIds.Contains(itemId);
+        if (currentlyEnabled == enabled)
+        {
+            return;
+        }
+
         if (enabled) _disabledIds.Remove(itemId);
         else _disabledIds.Add(itemId);
         await SimulateAsync();
@@ -143,16 +192,68 @@ public sealed partial class ForecastViewModel : ObservableObject
 
     public async Task AddWhatIfItemAsync(string name, ScenarioItemKind kind, long amountMinor, string startMonth, int durationMonths)
     {
-        var res = await _forecastService.AddScenarioItemAsync(ActiveVaultId, name, kind, amountMinor, startMonth, durationMonths);
+        var res = await _forecastService.AddScenarioItemAsync(ActiveVaultId, name, kind, amountMinor, startMonth, durationMonths, scenarioId: SelectedScenario?.Id);
         if (res.IsSuccess)
         {
             await SimulateAsync();
+        }
+        else if (res.Error is { } err)
+        {
+            ErrorCode = err.Code;
+            ErrorMessage = _loc.GetErrorMessage(err);
+            HasError = true;
+        }
+    }
+
+    public async Task CreateScenarioAsync(string name)
+    {
+        var res = await _forecastService.CreateScenarioAsync(ActiveVaultId, name, HorizonMonths, SafetyBufferMinor);
+        if (res.IsSuccess && res.Value is not null)
+        {
+            SelectedScenario = res.Value;
+            await SimulateAsync();
+        }
+        else if (res.Error is { } err)
+        {
+            ErrorCode = err.Code;
+            ErrorMessage = _loc.GetErrorMessage(err);
+            HasError = true;
+        }
+    }
+
+    public async Task DeleteSelectedScenarioAsync()
+    {
+        if (SelectedScenario is null || SelectedScenario.IsBaseline)
+        {
+            return;
+        }
+
+        var res = await _forecastService.DeleteScenarioAsync(ActiveVaultId, SelectedScenario.Id);
+        if (res.IsSuccess)
+        {
+            SelectedScenario = null;
+            await SimulateAsync();
+        }
+        else if (res.Error is { } err)
+        {
+            ErrorCode = err.Code;
+            ErrorMessage = _loc.GetErrorMessage(err);
+            HasError = true;
         }
     }
 
     public async Task DeleteWhatIfItemAsync(string itemId)
     {
-        await _forecastService.DeleteScenarioItemAsync(ActiveVaultId, itemId);
-        await SimulateAsync();
+        var res = await _forecastService.DeleteScenarioItemAsync(ActiveVaultId, itemId);
+        if (res.IsSuccess)
+        {
+            await SimulateAsync();
+        }
+        else if (res.Error is { } err)
+        {
+            ErrorCode = err.Code;
+            ErrorMessage = _loc.GetErrorMessage(err);
+            HasError = true;
+        }
     }
 }

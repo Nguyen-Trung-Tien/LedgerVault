@@ -23,7 +23,8 @@ public sealed class AppUpdateService(
     ISqliteConnectionFactory connectionFactory,
     ILogger<AppUpdateService> logger,
     string latestReleaseApiUrl = AppUpdateService.DefaultReleaseApiUrl,
-    HttpClient? httpClient = null) : IAppUpdateService, IDisposable
+    HttpClient? httpClient = null,
+    ISafePathValidator? pathValidator = null) : IAppUpdateService, IDisposable
 {
     public const string DefaultRepositoryUrl = "https://github.com/Nguyen-Trung-Tien/LedgerVault";
     public const string DefaultReleasesPageUrl = DefaultRepositoryUrl + "/releases";
@@ -36,7 +37,8 @@ public sealed class AppUpdateService(
     private static HttpClient CreateHttpClient()
     {
         var client = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
-        client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("LedgerVault", "1.0.0"));
+        var version = typeof(AppUpdateService).Assembly.GetName().Version?.ToString(3) ?? "1.2.0";
+        client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("LedgerVault", version));
         client.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
         client.DefaultRequestHeaders.Add("X-GitHub-Api-Version", "2022-11-28");
         return client;
@@ -379,7 +381,21 @@ public sealed class AppUpdateService(
         Action releaseSingleInstanceMutex,
         CancellationToken ct = default)
     {
-        if (string.IsNullOrWhiteSpace(verifiedInstallerPath) || !File.Exists(verifiedInstallerPath))
+        if (string.IsNullOrWhiteSpace(verifiedInstallerPath))
+        {
+            return ErrorCatalog.Fail<Unit>(ErrorCodes.IoFileNotFound);
+        }
+
+        var updatesDir = Path.Combine(appPaths.TempDirectory, "updates");
+        var validator = pathValidator ?? new Security.SafePathValidator();
+        var pathCheck = validator.ValidateUnderRoot(verifiedInstallerPath, updatesDir, [".exe"]);
+        if (!pathCheck.IsSuccess || pathCheck.Value is null)
+        {
+            return Result<Unit>.Fail(pathCheck.Error ?? ErrorCatalog.Create(ErrorCodes.IoPathTraversal));
+        }
+
+        verifiedInstallerPath = pathCheck.Value;
+        if (!File.Exists(verifiedInstallerPath))
         {
             return ErrorCatalog.Fail<Unit>(ErrorCodes.IoFileNotFound);
         }
@@ -426,6 +442,73 @@ public sealed class AppUpdateService(
 
         logger.LogInformation("Launched silent installer update {Installer}.", Path.GetFileName(verifiedInstallerPath));
         return Result<Unit>.Ok(Unit.Value);
+    }
+
+    public async Task<int> CleanupDownloadedInstallersAsync(CancellationToken ct = default)
+    {
+        var updatesDir = Path.Combine(appPaths.TempDirectory, "updates");
+        if (!Directory.Exists(updatesDir))
+        {
+            return 0;
+        }
+
+        var validator = pathValidator ?? new Security.SafePathValidator();
+        var deletedCount = 0;
+        int[] retryDelaysMs = [0, 500, 1500, 3000];
+
+        string[] candidates;
+        try
+        {
+            candidates = Directory.GetFiles(updatesDir, "*.exe", SearchOption.TopDirectoryOnly)
+                .Concat(Directory.GetFiles(updatesDir, "*.download", SearchOption.TopDirectoryOnly))
+                .ToArray();
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Failed to enumerate downloaded update installers for cleanup.");
+            return 0;
+        }
+
+        foreach (var file in candidates)
+        {
+            ct.ThrowIfCancellationRequested();
+            var check = validator.ValidateUnderRoot(file, updatesDir);
+            if (!check.IsSuccess || check.Value is null)
+            {
+                continue;
+            }
+
+            foreach (var delayMs in retryDelaysMs)
+            {
+                if (delayMs > 0)
+                {
+                    await Task.Delay(delayMs, ct).ConfigureAwait(false);
+                }
+
+                try
+                {
+                    if (!File.Exists(check.Value))
+                    {
+                        break;
+                    }
+
+                    File.Delete(check.Value);
+                    deletedCount++;
+                    logger.LogInformation("Cleaned up downloaded update installer: {FileName}.", Path.GetFileName(check.Value));
+                    break;
+                }
+                catch (IOException)
+                {
+                    // Installer process may still be releasing its executable lock right after relaunch; retry.
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    // Retry briefly if AV scanner or installer teardown briefly holds handle.
+                }
+            }
+        }
+
+        return deletedCount;
     }
 
     public bool VerifySha256(string filePath, string expectedHexSha256)

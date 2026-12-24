@@ -390,30 +390,6 @@ public sealed partial class AccountsViewModel : ObservableObject, IDisposable
         return null;
     }
 
-    public async Task<bool> ForceDeleteAccountAsync(AccountListItem item)
-    {
-        ClearError();
-        ClearStatusNotice();
-
-        var res = await _accountService.ForceDeleteAccountWithEntriesAsync(
-            ActiveVaultId,
-            item.Id,
-            item.Version);
-
-        if (!res.IsSuccess)
-        {
-            ShowError(res.Error ?? ErrorCatalog.Create(ErrorCodes.InternalUnexpected));
-            return false;
-        }
-
-        await LoadAsync();
-        ShowStatusNotice(string.Format(
-            CultureInfo.CurrentCulture,
-            _loc.GetString("Accounts.DeletedSuccess", "Đã xóa tài khoản \"{0}\"."),
-            item.Name));
-        return true;
-    }
-
     public string GetTypeLabel(AccountType type) => type switch
     {
         AccountType.Asset => _loc.GetString("Accounts.Type.Asset", "Asset"),

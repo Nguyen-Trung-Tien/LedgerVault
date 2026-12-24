@@ -1,4 +1,4 @@
-# LedgerVault Full Quality Gate (Phase 1)
+# LedgerVault Full Quality Gate
 $ErrorActionPreference = "Stop"
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
@@ -58,7 +58,7 @@ try {
     & dotnet test "tests\LedgerVault.Tests.Architecture\LedgerVault.Tests.Architecture.csproj" -c Release --no-build
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-    Write-Host "`n[VERIFY PASSED] All Phase 1 quality gates succeeded." -ForegroundColor Green
+    Write-Host "`n[VERIFY PASSED] All quality gates succeeded." -ForegroundColor Green
 } finally {
     Pop-Location
 }

@@ -44,7 +44,7 @@
                     <layout:AsymmetricSplitView.PrimaryContent>
                         <StackPanel Spacing="12">
                             <shared:MetricKpiCard x:Name="TotalAssetsCard" Value="{x:Bind ViewModel.TotalPortfolioText, Mode=OneWay}" ValueTone="Signature" Glyph="&#xE825;" />
-                            <shared:MetricKpiCard x:Name="PnlCard" Value="{x:Bind ViewModel.TotalPnlText, Mode=OneWay}" ValueTone="Income" Glyph="&#xE9D9;" />
+                            <shared:MetricKpiCard x:Name="PnlCard" Value="{x:Bind ViewModel.TotalPnlText, Mode=OneWay}" ValueTone="{x:Bind ViewModel.TotalPnlTone, Mode=OneWay}" Glyph="&#xE9D9;" />
                         </StackPanel>
                     </layout:AsymmetricSplitView.PrimaryContent>
 
@@ -71,7 +71,7 @@
                                                     <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
                                                         <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center">
                                                             <TextBlock Text="{x:Bind ValuationText}" Style="{StaticResource TabularValueTextStyle}" FontWeight="SemiBold" HorizontalAlignment="Right" />
-                                                            <TextBlock Text="{x:Bind PnlText}" Style="{StaticResource TabularValueTextStyle}" FontSize="11" Foreground="{ThemeResource Brush.Status.Income}" HorizontalAlignment="Right" />
+                                                            <TextBlock Text="{x:Bind PnlText}" Style="{StaticResource TabularValueTextStyle}" FontSize="11" Foreground="{x:Bind IsNegativePnl, Converter={StaticResource PnlBrushConverter}}" HorizontalAlignment="Right" />
                                                         </StackPanel>
                                                         <Button Style="{StaticResource LedgerButtonStyle}" MinHeight="30" Height="30" Padding="10,0" VerticalAlignment="Center" Tag="{x:Bind}" Click="OnUpdateValuationClick">
                                                             <TextBlock Text="{x:Bind UpdateValuationLabel}" FontSize="12" />
@@ -82,7 +82,7 @@
                                                                 IsEnabled="{x:Bind HasCustomValuation}"
                                                                 Tag="{x:Bind}"
                                                                 Click="OnDeleteValuationClick"
-                                                                ToolTipService.ToolTip="Xóa định giá thủ công (về giá trị sổ sách)">
+                                                                AutomationProperties.Name="{x:Bind AccountName}">
                                                             <FontIcon Glyph="&#xE74D;" FontSize="12" />
                                                         </Button>
                                                     </StackPanel>

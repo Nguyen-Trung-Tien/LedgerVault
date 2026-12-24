@@ -52,22 +52,51 @@ public sealed class FinancialHealthService(
             long liquidAssets = 0;
             long totalLiabilities = 0;
 
-            foreach (var acc in accountsResult.Value)
+            // Compute Net Worth & Liquid Assets in vault base_currency (using base_amount_minor)
+            // and include REVERSED entries so original + reversal = 0.
+            await using (var balCmd = conn.CreateCommand())
             {
-                if (acc.Account.Type == AccountType.Asset)
+                balCmd.CommandText = """
+                    SELECT a.type, a.is_liquid,
+                           COALESCE(SUM(
+                               CASE
+                                   WHEN je.id IS NULL THEN 0
+                                   WHEN a.type = 'ASSET' THEN
+                                       CASE WHEN jl.direction = 'DEBIT' THEN jl.base_amount_minor ELSE -jl.base_amount_minor END
+                                   ELSE
+                                       CASE WHEN jl.direction = 'CREDIT' THEN jl.base_amount_minor ELSE -jl.base_amount_minor END
+                               END
+                           ), 0) AS base_bal
+                    FROM accounts a
+                    LEFT JOIN journal_lines jl ON jl.account_id = a.id
+                    LEFT JOIN journal_entries je ON je.id = jl.entry_id AND je.status IN ('POSTED', 'RECONCILED', 'REVERSED')
+                    WHERE a.is_archived = 0
+                      AND a.id NOT LIKE 'sys-opening-equity-%'
+                      AND a.type IN ('ASSET', 'LIABILITY')
+                    GROUP BY a.id, a.type, a.is_liquid;
+                    """;
+                await using var br = await balCmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                while (await br.ReadAsync(ct).ConfigureAwait(false))
                 {
-                    totalAssets += acc.CurrentBalanceMinor;
-                    if (acc.Account.IsLiquid)
+                    var aType = br.GetString(0);
+                    var isLiquid = br.GetInt32(1) != 0;
+                    var baseBal = br.GetInt64(2);
+                    if (string.Equals(aType, "ASSET", StringComparison.OrdinalIgnoreCase))
                     {
-                        liquidAssets += acc.CurrentBalanceMinor;
+                        totalAssets += baseBal;
+                        if (isLiquid)
+                        {
+                            liquidAssets += baseBal;
+                        }
                     }
-                }
-                else if (acc.Account.Type == AccountType.Liability)
-                {
-                    totalLiabilities += Math.Abs(acc.CurrentBalanceMinor);
+                    else
+                    {
+                        totalLiabilities += Math.Abs(baseBal);
+                    }
                 }
             }
 
+            _ = accountsResult;
             var netWorth = totalAssets - totalLiabilities;
 
             // Build month keys ending at current month
@@ -81,6 +110,7 @@ public sealed class FinancialHealthService(
 
             var incomeByMonth = monthKeys.ToDictionary(k => k, _ => 0L, StringComparer.Ordinal);
             var expenseByMonth = monthKeys.ToDictionary(k => k, _ => 0L, StringComparer.Ordinal);
+            var essentialExpenseByMonth = monthKeys.ToDictionary(k => k, _ => 0L, StringComparer.Ordinal);
             var activeMonths = new HashSet<string>(StringComparer.Ordinal);
 
             await using (var flowCmd = conn.CreateCommand())
@@ -89,15 +119,17 @@ public sealed class FinancialHealthService(
                     SELECT substr(je.entry_date, 1, 7) AS m,
                            a.type,
                            jl.direction,
+                           COALESCE(c.is_essential, 0) AS is_essential,
                            COALESCE(SUM(jl.base_amount_minor), 0)
                     FROM journal_lines jl
                     INNER JOIN journal_entries je ON je.id = jl.entry_id
                     INNER JOIN accounts a ON a.id = jl.account_id
-                    WHERE je.status IN ('POSTED', 'RECONCILED')
+                    LEFT JOIN categories c ON c.id = jl.category_id
+                    WHERE je.status IN ('POSTED', 'RECONCILED', 'REVERSED')
                       AND je.entry_type NOT IN ('OPENING')
                       AND a.type IN ('INCOME', 'EXPENSE')
                       AND substr(je.entry_date, 1, 7) >= @minMonth
-                    GROUP BY m, a.type, jl.direction;
+                    GROUP BY m, a.type, jl.direction, COALESCE(c.is_essential, 0);
                     """;
                 flowCmd.Parameters.AddWithValue("@minMonth", monthKeys[0]);
 
@@ -107,7 +139,8 @@ public sealed class FinancialHealthService(
                     var m = reader.GetString(0);
                     var aType = reader.GetString(1);
                     var dir = reader.GetString(2);
-                    var sum = reader.GetInt64(3);
+                    var isEssential = reader.GetInt32(3) == 1;
+                    var sum = reader.GetInt64(4);
 
                     if (!incomeByMonth.ContainsKey(m))
                     {
@@ -121,7 +154,12 @@ public sealed class FinancialHealthService(
                     }
                     else if (string.Equals(aType, "EXPENSE", StringComparison.OrdinalIgnoreCase))
                     {
-                        expenseByMonth[m] += string.Equals(dir, "DEBIT", StringComparison.OrdinalIgnoreCase) ? sum : -sum;
+                        var delta = string.Equals(dir, "DEBIT", StringComparison.OrdinalIgnoreCase) ? sum : -sum;
+                        expenseByMonth[m] += delta;
+                        if (isEssential)
+                        {
+                            essentialExpenseByMonth[m] += delta;
+                        }
                     }
                 }
             }
@@ -146,13 +184,17 @@ public sealed class FinancialHealthService(
             var monthlyIncome = Math.Max(0L, incomeByMonth[currentMonthKey]);
             var monthlyExpense = Math.Max(0L, expenseByMonth[currentMonthKey]);
 
+            var avgEssentialExpense = activeMonths.Count > 0
+                ? activeMonths.Average(mk => (decimal)Math.Max(0L, essentialExpenseByMonth[mk]))
+                : 0m;
             var avgMonthlyExpense = activeMonths.Count > 0
                 ? series.Where(s => activeMonths.Contains(s.MonthKey)).Average(s => (decimal)s.ExpenseMinor)
                 : 0m;
+            var runwayDenominator = avgEssentialExpense > 0m ? avgEssentialExpense : avgMonthlyExpense;
 
             // Safe financial formulas (zero division guarded)
-            var runwayMonths = avgMonthlyExpense > 0m
-                ? Math.Round(liquidAssets / avgMonthlyExpense, 1, MidpointRounding.AwayFromZero)
+            var runwayMonths = runwayDenominator > 0m
+                ? Math.Round(liquidAssets / runwayDenominator, 1, MidpointRounding.AwayFromZero)
                 : (liquidAssets > 0 ? 99.9m : 0m);
 
             var savingsRate = monthlyIncome > 0
@@ -224,12 +266,13 @@ public sealed class FinancialHealthService(
                 budCmd.CommandText = """
                     SELECT c.name, be.allocated_minor + be.rollover_carry_minor AS budget_total,
                            COALESCE((
-                               SELECT SUM(jl.base_amount_minor)
+                               SELECT SUM(CASE WHEN jl.direction = 'DEBIT' THEN jl.base_amount_minor ELSE -jl.base_amount_minor END)
                                FROM journal_lines jl
                                INNER JOIN journal_entries je ON je.id = jl.entry_id
+                               INNER JOIN accounts a ON a.id = jl.account_id
                                WHERE jl.category_id = be.category_id
-                                 AND jl.direction = 'DEBIT'
-                                 AND je.status IN ('POSTED', 'RECONCILED')
+                                 AND a.type = 'EXPENSE'
+                                 AND je.status IN ('POSTED', 'RECONCILED', 'REVERSED')
                                  AND substr(je.entry_date, 1, 7) = be.month_key
                            ), 0) AS spent
                     FROM budget_envelopes be
@@ -324,7 +367,7 @@ public sealed class FinancialHealthService(
                     FROM journal_lines jl
                     INNER JOIN journal_entries je ON je.id = jl.entry_id
                     WHERE jl.account_id = @accId
-                      AND je.status IN ('POSTED', 'RECONCILED')
+                      AND je.status IN ('POSTED', 'RECONCILED', 'REVERSED')
                       AND je.entry_date <= @cutoff;
                     """;
                 balCmd.Parameters.AddWithValue("@accId", accountId);

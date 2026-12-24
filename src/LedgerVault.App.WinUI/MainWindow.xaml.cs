@@ -21,6 +21,7 @@ public interface IPageShortcutTarget
     void OnRefreshShortcut() { }
     void OnEscapeShortcut() { }
     void OnQuickNewShortcut() { }
+    void OnSaveShortcut() { }
 }
 
 public sealed partial class MainWindow : Window
@@ -39,11 +40,13 @@ public sealed partial class MainWindow : Window
     private readonly ToastNotificationService _toastService;
     private readonly DirtyStateService _dirtyStateService;
     private readonly InactivityLockService _inactivityLockService;
+    private readonly IReceiptVaultService _receiptVaultService;
     private string _currentTag = "dashboard";
     private bool _suppressNavSelection;
     private bool _isWindowActive = true;
     private bool _userPreferredPaneOpen = true;
     private bool _isApplyingResponsiveChrome;
+    private bool _allowCloseAfterDirtyCheck;
     private WindowBreakpoint? _lastAppliedBreakpoint;
 
     private static readonly (string Tag, string I18nKey, string FallbackTitle, string Glyph)[] CommandItems =
@@ -83,6 +86,7 @@ public sealed partial class MainWindow : Window
         ToastHost.AttachService(_toastService);
         _dirtyStateService = App.Services.GetRequiredService<DirtyStateService>();
         _inactivityLockService = App.Services.GetRequiredService<InactivityLockService>();
+        _receiptVaultService = App.Services.GetRequiredService<IReceiptVaultService>();
 
         var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
         var windowId = Win32Interop.GetWindowIdFromWindow(hwnd);
@@ -102,16 +106,22 @@ public sealed partial class MainWindow : Window
         ApplyLocalizedLabels();
 
         _privacyMask.SetMasked(_settingsService.Current.PrivacyMaskEnabled);
+        UpdatePrivacyMaskButtonState(_privacyMask.IsMasked);
 
         _loc.LanguageChanged += OnLanguageChanged;
         _themeService.ThemeApplied += OnThemeApplied;
         RootGrid.ActualThemeChanged += OnRootActualThemeChanged;
         _vaultService.ActiveVaultChanged += OnActiveVaultChanged;
         _appLockService.LockStateChanged += OnLockStateChanged;
+        _privacyMask.MaskChanged += OnPrivacyMaskChanged;
         _inactivityLockService.LockRequested += OnInactivityLockRequested;
         Activated += OnWindowActivated;
         Closed += OnWindowClosed;
         _appWindow.Changed += OnAppWindowChanged;
+        _appWindow.Closing += OnAppWindowClosing;
+
+        // Wire Ctrl+, (Open Settings) via KeyDown since VirtualKey.OemComma isn't in XAML VirtualKey enum.
+        RootGrid.PreviewKeyDown += OnRootPreviewKeyDown;
 
         SyncTitleBarTheme(isActive: true);
         SyncNavHeaderVisibility(NavView.IsPaneOpen);
@@ -121,6 +131,58 @@ public sealed partial class MainWindow : Window
 
         _inactivityLockService.Start(DispatcherQueue);
         _ = InitializeStartupFlowAsync();
+        _ = CheckForUpdatesBackgroundAsync();
+    }
+
+    public void ForceExitForUpdate()
+    {
+        DispatcherQueue.TryEnqueue(async () =>
+        {
+            await PersistWindowBoundsAsync();
+            _allowCloseAfterDirtyCheck = true;
+            Close();
+            Microsoft.UI.Xaml.Application.Current.Exit();
+        });
+    }
+
+    private async Task CheckForUpdatesBackgroundAsync()
+    {
+        try
+        {
+            await Task.Delay(2500);
+            var updater = App.Services.GetService<IAppUpdateService>();
+            if (updater is null)
+            {
+                return;
+            }
+
+            var ver = typeof(MainWindow).Assembly.GetName().Version;
+            var currentVersion = ver is null ? "1.2.0" : $"{ver.Major}.{ver.Minor}.{ver.Build}";
+            var res = await updater.CheckForUpdatesAsync(currentVersion);
+            if (res.IsSuccess && res.Value is { IsUpdateAvailable: true } info)
+            {
+                DispatcherQueue.TryEnqueue(() =>
+                {
+                    UpdateAvailableButtonText.Text = _loc.Format("TitleBar.UpdateAvailable", "Cập nhật v{0}", info.LatestVersion);
+                    ToolTipService.SetToolTip(UpdateAvailableButton, _loc.Format("TitleBar.UpdateAvailableTooltip", "Có phiên bản mới v{0} — bấm để cài đặt tự động", info.LatestVersion));
+                    UpdateAvailableButton.Visibility = Visibility.Visible;
+                });
+            }
+        }
+        catch
+        {
+            // Local-first app: silently ignore offline/network errors on background check.
+        }
+    }
+
+    private async void OnUpdateAvailableClick(object sender, RoutedEventArgs e)
+    {
+        if (await _dirtyStateService.CanLeaveCurrentPageAsync(RootGrid.XamlRoot))
+        {
+            _currentTag = "about";
+            SyncNavSelection("about");
+            ContentFrame.Navigate(typeof(SettingsPage), "about");
+        }
     }
 
     private void OnNavViewLoaded(object sender, RoutedEventArgs e)
@@ -505,19 +567,83 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private async void OnAppWindowClosing(AppWindow sender, AppWindowClosingEventArgs args)
+    {
+        if (_allowCloseAfterDirtyCheck)
+        {
+            return;
+        }
+
+        if (_dirtyStateService.IsDirty)
+        {
+            args.Cancel = true;
+            var allowed = await _dirtyStateService.CanLeaveCurrentPageAsync(RootGrid.XamlRoot);
+            if (!allowed)
+            {
+                return;
+            }
+
+            await PersistWindowBoundsAsync();
+            _allowCloseAfterDirtyCheck = true;
+            Close();
+            return;
+        }
+
+        await PersistWindowBoundsAsync();
+    }
+
     private void OnWindowClosed(object sender, WindowEventArgs args)
     {
         Closed -= OnWindowClosed;
         _loc.LanguageChanged -= OnLanguageChanged;
         _themeService.ThemeApplied -= OnThemeApplied;
         RootGrid.ActualThemeChanged -= OnRootActualThemeChanged;
+        RootGrid.PreviewKeyDown -= OnRootPreviewKeyDown;
         _vaultService.ActiveVaultChanged -= OnActiveVaultChanged;
         _appLockService.LockStateChanged -= OnLockStateChanged;
+        _privacyMask.MaskChanged -= OnPrivacyMaskChanged;
         _inactivityLockService.LockRequested -= OnInactivityLockRequested;
         _inactivityLockService.Stop();
         Activated -= OnWindowActivated;
         _appWindow.Changed -= OnAppWindowChanged;
-        PersistWindowBounds();
+        _appWindow.Closing -= OnAppWindowClosing;
+        _receiptVaultService.ClearMemoryCache();
+    }
+
+    private async void OnRootPreviewKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (_appLockService.IsLocked)
+        {
+            return;
+        }
+
+        // Ctrl+, opens Settings (Windows OEM_COMMA virtual key = 0xBC / 188)
+        if ((int)e.Key == 188
+            && Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(Windows.System.VirtualKey.Control)
+                .HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down))
+        {
+            e.Handled = true;
+            await TryNavigateToAsync("settings");
+        }
+    }
+
+    private void OnPrivacyMaskChanged(object? sender, bool isMasked)
+    {
+        DispatcherQueue.TryEnqueue(() => UpdatePrivacyMaskButtonState(isMasked));
+    }
+
+    private void UpdatePrivacyMaskButtonState(bool isMasked)
+    {
+        PrivacyMaskTitleBarIcon.Glyph = isMasked ? "\uED1A" : "\uE7B3";
+        ToolTipService.SetToolTip(
+            PrivacyMaskTitleBarButton,
+            _loc.GetString(isMasked ? "TitleBar.PrivacyMaskOffTooltip" : "TitleBar.PrivacyMaskOnTooltip",
+                isMasked ? "Hiện số tiền (Ctrl+Shift+M)" : "Ẩn số tiền (Ctrl+Shift+M)"));
+    }
+
+    private void OnPrivacyMaskButtonClick(object sender, RoutedEventArgs e)
+    {
+        _ = _privacyMask.Toggle();
     }
 
     private void ApplyBackdropWithFallback(bool isWindowActive)
@@ -558,7 +684,7 @@ public sealed partial class MainWindow : Window
         _loc.SetLanguage(_settingsService.Current.Language);
     }
 
-    private void PersistWindowBounds()
+    private async Task PersistWindowBoundsAsync()
     {
         try
         {
@@ -580,7 +706,7 @@ public sealed partial class MainWindow : Window
                 }
             };
 
-            _ = _settingsService.SaveAsync(updated);
+            await _settingsService.SaveAsync(updated);
         }
         catch
         {
@@ -594,6 +720,7 @@ public sealed partial class MainWindow : Window
         QuickAddTitleBarText.Text = _loc.GetString("QuickTx.ShortAdd", "Thêm");
         ToolTipService.SetToolTip(QuickAddTitleBarButton, _loc.GetString("QuickTx.Title", "Thêm giao dịch mới (Ctrl+N)"));
         ToolTipService.SetToolTip(VaultBadgeButton, _loc.GetString("TitleBar.SwitchVaultTooltip", "Chuyển đổi hoặc quản lý Két"));
+        UpdatePrivacyMaskButtonState(_privacyMask.IsMasked);
 
         NavHeaderDaily.Content = _loc.GetString("Nav.Group.Daily", "Hằng ngày");
         NavHeaderPlanning.Content = _loc.GetString("Nav.Group.Planning", "Kế hoạch");
@@ -785,7 +912,9 @@ public sealed partial class MainWindow : Window
         _suppressNavSelection = true;
         try
         {
-            if (string.Equals(tag, "settings", StringComparison.Ordinal))
+            if (string.Equals(tag, "settings", StringComparison.Ordinal)
+                || string.Equals(tag, "logs", StringComparison.Ordinal)
+                || string.Equals(tag, "about", StringComparison.Ordinal))
             {
                 NavView.SelectedItem = NavView.SettingsItem;
                 return;
@@ -942,6 +1071,15 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private void OnSaveShortcut(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
+    {
+        if (ContentFrame.Content is IPageShortcutTarget target)
+        {
+            args.Handled = true;
+            target.OnSaveShortcut();
+        }
+    }
+
     private void OnRefreshShortcut(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
         if (ContentFrame.Content is IPageShortcutTarget target)
@@ -1021,10 +1159,18 @@ public sealed partial class MainWindow : Window
         };
         Controls.Shared.DialogService.ApplyObsidianDialogStyle(dialog);
 
-        listView.DoubleTapped += (_, _) => dialog.Hide();
+        var confirmedByDoubleTap = false;
+        listView.DoubleTapped += (_, _) =>
+        {
+            if (listView.SelectedItem is string)
+            {
+                confirmedByDoubleTap = true;
+                dialog.Hide();
+            }
+        };
 
         var result = await dialog.ShowAsync();
-        if (result == ContentDialogResult.Primary && listView.SelectedItem is string selectedTitle)
+        if ((result == ContentDialogResult.Primary || confirmedByDoubleTap) && listView.SelectedItem is string selectedTitle)
         {
             var match = localizedItems.FirstOrDefault(i => i.Title == selectedTitle);
             if (!string.IsNullOrEmpty(match.Tag))

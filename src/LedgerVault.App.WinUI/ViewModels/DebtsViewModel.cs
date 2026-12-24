@@ -15,13 +15,14 @@ public sealed record DebtDisplayItem(
     string DatesSummary,
     string InstallmentText);
 
-public sealed partial class DebtsViewModel : ObservableObject
+public sealed partial class DebtsViewModel : ObservableObject, IDisposable
 {
     private readonly IDebtService _debtService;
     private readonly IAccountService _accountService;
     private readonly IVaultService _vaultService;
     private readonly LocalizationService _loc;
     private readonly PrivacyMaskService _privacyMask;
+    private bool _disposed;
 
     public ObservableCollection<DebtDisplayItem> Debts { get; } = [];
     public ObservableCollection<AccountSummary> AllAccounts { get; } = [];
@@ -50,6 +51,23 @@ public sealed partial class DebtsViewModel : ObservableObject
         _vaultService = vaultService;
         _loc = loc;
         _privacyMask = privacyMask;
+        _privacyMask.MaskChanged += OnMaskChanged;
+        _loc.LanguageChanged += OnExternalChanged;
+        _vaultService.ActiveVaultChanged += OnExternalChanged;
+    }
+
+    private void OnMaskChanged(object? sender, bool isMasked) => _ = LoadAsync();
+    private void OnExternalChanged(object? sender, string value) => _ = LoadAsync();
+
+    public void Dispose()
+    {
+        if (!_disposed)
+        {
+            _disposed = true;
+            _privacyMask.MaskChanged -= OnMaskChanged;
+            _loc.LanguageChanged -= OnExternalChanged;
+            _vaultService.ActiveVaultChanged -= OnExternalChanged;
+        }
     }
 
     private string ActiveVaultId => string.IsNullOrWhiteSpace(_vaultService.ActiveVaultId) ? "default" : _vaultService.ActiveVaultId;
@@ -89,16 +107,20 @@ public sealed partial class DebtsViewModel : ObservableObject
             AvalancheSummaryText = _loc.Format("Debts.PayoffSummary", "{0} tháng · Lãi {1}", ov.Comparison.Avalanche.MonthsToPayoff, Fmt(ov.Comparison.Avalanche.TotalInterestMinor));
             InterestSavingsText = Fmt(Math.Max(0L, ov.Comparison.InterestSavedByAvalancheMinor));
 
+            var revolvingLabel = _loc.GetString("Debts.RevolvingLabel", "Dư nợ quay vòng");
+            var aprLabel = _loc.GetString("Debts.AprUnit", "%/năm");
             Debts.Clear();
             foreach (var d in ov.Debts)
             {
-                var inst = d.TotalInstallments > 0 ? $"{d.PaidInstallments}/{d.TotalInstallments} inst." : "Revolving";
+                var inst = d.TotalInstallments > 0
+                    ? _loc.Format("Debts.InstallmentProgress", "{0}/{1} kỳ", d.PaidInstallments, d.TotalInstallments)
+                    : revolvingLabel;
                 Debts.Add(new DebtDisplayItem(
                     d.AccountId,
                     d.AccountName,
                     Fmt(d.CurrentBalanceMinor, d.Currency),
                     d.CreditLimitMinor > 0 ? Fmt(d.CreditLimitMinor, d.Currency) : "—",
-                    $"{d.AnnualInterestRatePercent:0.##}% APR",
+                    $"{d.AnnualInterestRatePercent:0.##}{aprLabel}",
                     _loc.Format("Debts.DatesSummary", "Sao kê {0} · Hạn {1}", d.NextStatementDate, d.NextDueDate),
                     inst));
             }
@@ -117,6 +139,12 @@ public sealed partial class DebtsViewModel : ObservableObject
         if (res.IsSuccess)
         {
             await LoadAsync();
+        }
+        else if (res.Error is { } err)
+        {
+            ErrorCode = err.Code;
+            ErrorMessage = _loc.GetErrorMessage(err);
+            HasError = true;
         }
     }
 

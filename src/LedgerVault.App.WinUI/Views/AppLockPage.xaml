@@ -24,7 +24,7 @@
                                      Fill="{ThemeResource Brush.Glow.EmeraldHalo}" />
                             <Border Width="58"
                                     Height="58"
-                                    CornerRadius="14"
+                                    CornerRadius="{StaticResource Radius.LG}"
                                     HorizontalAlignment="Center"
                                     VerticalAlignment="Center"
                                     Background="{ThemeResource Brush.Surface.L3}"

@@ -16,19 +16,22 @@ public sealed record AssetHoldingDisplayItem(
     string PnlText,
     string LastValuationDate,
     bool HasCustomValuation,
-    string UpdateValuationLabel);
+    string UpdateValuationLabel,
+    bool IsNegativePnl = false);
 
-public sealed partial class AssetsViewModel : ObservableObject
+public sealed partial class AssetsViewModel : ObservableObject, IDisposable
 {
     private readonly IAssetService _assetService;
     private readonly IVaultService _vaultService;
     private readonly LocalizationService _loc;
     private readonly PrivacyMaskService _privacyMask;
+    private bool _disposed;
 
     public ObservableCollection<AssetHoldingDisplayItem> Holdings { get; } = [];
 
     [ObservableProperty] public partial string TotalPortfolioText { get; set; } = "0 ₫";
     [ObservableProperty] public partial string TotalPnlText { get; set; } = "0 ₫";
+    [ObservableProperty] public partial string TotalPnlTone { get; set; } = "Income";
     [ObservableProperty] public partial IReadOnlyList<AllocationSegment> AllocationSegments { get; set; } = [];
     [ObservableProperty] public partial bool IsLoading { get; set; }
     [ObservableProperty] public partial bool IsEmpty { get; set; }
@@ -46,6 +49,23 @@ public sealed partial class AssetsViewModel : ObservableObject
         _vaultService = vaultService;
         _loc = loc;
         _privacyMask = privacyMask;
+        _privacyMask.MaskChanged += OnMaskChanged;
+        _loc.LanguageChanged += OnExternalChanged;
+        _vaultService.ActiveVaultChanged += OnExternalChanged;
+    }
+
+    private void OnMaskChanged(object? sender, bool isMasked) => _ = LoadAsync();
+    private void OnExternalChanged(object? sender, string value) => _ = LoadAsync();
+
+    public void Dispose()
+    {
+        if (!_disposed)
+        {
+            _disposed = true;
+            _privacyMask.MaskChanged -= OnMaskChanged;
+            _loc.LanguageChanged -= OnExternalChanged;
+            _vaultService.ActiveVaultChanged -= OnExternalChanged;
+        }
     }
 
     private string ActiveVaultId => string.IsNullOrWhiteSpace(_vaultService.ActiveVaultId) ? "default" : _vaultService.ActiveVaultId;
@@ -73,9 +93,10 @@ public sealed partial class AssetsViewModel : ObservableObject
 
             TotalPortfolioText = Fmt(p.TotalPortfolioMinor);
             TotalPnlText = (p.TotalUnrealizedPnlMinor >= 0 ? "+" : "") + Fmt(p.TotalUnrealizedPnlMinor);
+            TotalPnlTone = p.TotalUnrealizedPnlMinor < 0 ? "Expense" : "Income";
 
             AllocationSegments = p.Allocations
-                .Select(a => new AllocationSegment(a.CategoryLabel, a.SharePercent, Fmt(a.TotalMinor), a.BrushKey))
+                .Select(a => new AllocationSegment(LocalizeSubType(a.CategoryLabel), a.SharePercent, Fmt(a.TotalMinor), a.BrushKey))
                 .ToList();
 
             Holdings.Clear();
@@ -84,13 +105,14 @@ public sealed partial class AssetsViewModel : ObservableObject
                 Holdings.Add(new AssetHoldingDisplayItem(
                     h.AccountId,
                     h.AccountName,
-                    h.SubType.ToString(),
+                    LocalizeSubType(h.SubType.ToString()),
                     Fmt(h.BookValueMinor, h.Currency),
                     Fmt(h.LatestValuationMinor, h.Currency),
                     (h.UnrealizedPnlMinor >= 0 ? "+" : "") + Fmt(h.UnrealizedPnlMinor, h.Currency),
                     h.LastValuationDate,
                     h.LastValuationDate != "—",
-                    _loc.GetString("Assets.UpdateValuationBtn", "Cập nhật giá")));
+                    _loc.GetString("Assets.UpdateValuationBtn", "Cập nhật giá"),
+                    h.UnrealizedPnlMinor < 0));
             }
 
             IsEmpty = Holdings.Count == 0;
@@ -109,7 +131,25 @@ public sealed partial class AssetsViewModel : ObservableObject
         {
             await LoadAsync();
         }
+        else if (res.Error is { } err)
+        {
+            ErrorCode = err.Code;
+            ErrorMessage = _loc.GetErrorMessage(err);
+            HasError = true;
+        }
     }
+
+    private string LocalizeSubType(string subType) => subType switch
+    {
+        "Cash" => _loc.GetString("Accounts.SubType.Cash", "Tiền mặt"),
+        "Bank" => _loc.GetString("Accounts.SubType.Bank", "Ngân hàng"),
+        "CreditCard" => _loc.GetString("Accounts.SubType.CreditCard", "Thẻ tín dụng"),
+        "Savings" => _loc.GetString("Accounts.SubType.Savings", "Tiết kiệm"),
+        "Investment" => _loc.GetString("Accounts.SubType.Investment", "Đầu tư"),
+        "Gold" => _loc.GetString("Accounts.SubType.Gold", "Vàng"),
+        "Loan" => _loc.GetString("Accounts.SubType.Loan", "Khoản vay"),
+        _ => subType
+    };
 
     public async Task DeleteValuationsAsync(string accountId)
     {

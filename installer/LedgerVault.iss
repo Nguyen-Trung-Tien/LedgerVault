@@ -4,7 +4,7 @@
 ;         never touches %LocalAppData%\LedgerVault\vaults\ on uninstall or upgrade.
 
 #ifndef MyAppVersion
-  #define MyAppVersion "1.1.0"
+  #define MyAppVersion "1.2.0"
 #endif
 
 #ifndef PublishDir
@@ -86,6 +86,7 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilen
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "Launch {#MyAppName} now"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#MyAppExeName}"; Parameters: "--post-update"; Flags: nowait runasoriginaluser skipifnotsilent
 
 [Code]
 procedure InitializeWizard();

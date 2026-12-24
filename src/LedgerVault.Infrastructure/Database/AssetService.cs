@@ -80,14 +80,15 @@ public sealed class AssetService(
                     UnitPriceMinor: hasVal ? val.UnitPrice : marketVal));
             }
 
-            var totalPortfolio = holdings.Sum(h => Math.Max(0L, h.LatestValuationMinor));
-            var totalPnl = holdings.Sum(h => h.UnrealizedPnlMinor);
+            var fxRates = await LoadLatestFxRatesAsync(conn, ct).ConfigureAwait(false);
+            var totalPortfolio = holdings.Sum(h => ConvertToBaseMinor(Math.Max(0L, h.LatestValuationMinor), h.Currency, baseCurrency, fxRates));
+            var totalPnl = holdings.Sum(h => ConvertToBaseMinor(h.UnrealizedPnlMinor, h.Currency, baseCurrency, fxRates));
 
             var allocations = holdings
                 .GroupBy(h => h.SubType)
                 .Select(g =>
                 {
-                    var sum = g.Sum(x => Math.Max(0L, x.LatestValuationMinor));
+                    var sum = g.Sum(x => ConvertToBaseMinor(Math.Max(0L, x.LatestValuationMinor), x.Currency, baseCurrency, fxRates));
                     var pct = totalPortfolio > 0 ? Math.Round(sum * 100m / totalPortfolio, 1, MidpointRounding.AwayFromZero) : 0m;
                     var brush = g.Key switch
                     {
@@ -128,6 +129,11 @@ public sealed class AssetService(
         if (string.IsNullOrWhiteSpace(accountId) || quantity <= 0m || unitPriceMinor < 0)
         {
             return Result<AssetValuation>.Fail(ErrorCodes.ValidationInvalidAmount, ErrorI18nKeys.ValidationInvalidAmount);
+        }
+
+        if (Application.Validation.Guards.IsoDate(valuationDate, "valuationDate") is { } dateErr)
+        {
+            return Result<AssetValuation>.Fail(dateErr);
         }
 
         var totalMinor = (long)Math.Round(quantity * unitPriceMinor, MidpointRounding.AwayFromZero);
@@ -207,5 +213,40 @@ public sealed class AssetService(
 
         var interest = principalMinor * (annualRatePercent / 100m) * termDays / 365m;
         return (long)Math.Round(interest, MidpointRounding.AwayFromZero);
+    }
+
+    private static async Task<Dictionary<string, decimal>> LoadLatestFxRatesAsync(Microsoft.Data.Sqlite.SqliteConnection conn, CancellationToken ct)
+    {
+        var rates = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT currency, exchange_rate_snapshot FROM journal_lines WHERE exchange_rate_snapshot != '1' ORDER BY rowid DESC;";
+        await using var r = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        while (await r.ReadAsync(ct).ConfigureAwait(false))
+        {
+            var cur = r.GetString(0);
+            if (!rates.ContainsKey(cur)
+                && decimal.TryParse(r.GetString(1), NumberStyles.Number, CultureInfo.InvariantCulture, out var parsed)
+                && parsed > 0m)
+            {
+                rates[cur] = parsed;
+            }
+        }
+        return rates;
+    }
+
+    private static long ConvertToBaseMinor(long amountMinor, string currency, string baseCurrency, IReadOnlyDictionary<string, decimal> fxRates)
+    {
+        if (string.Equals(currency, baseCurrency, StringComparison.OrdinalIgnoreCase)) return amountMinor;
+        if (!fxRates.TryGetValue(currency, out var rate) || rate <= 0m)
+        {
+            rate = string.Equals(currency, "USD", StringComparison.OrdinalIgnoreCase) && string.Equals(baseCurrency, "VND", StringComparison.OrdinalIgnoreCase)
+                ? 25000m
+                : string.Equals(currency, "VND", StringComparison.OrdinalIgnoreCase) && string.Equals(baseCurrency, "USD", StringComparison.OrdinalIgnoreCase)
+                    ? 0.00004m
+                    : 1m;
+        }
+        var srcScale = string.Equals(currency, "USD", StringComparison.OrdinalIgnoreCase) ? 100m : 1m;
+        var dstScale = string.Equals(baseCurrency, "USD", StringComparison.OrdinalIgnoreCase) ? 100m : 1m;
+        return (long)Math.Round((amountMinor / srcScale) * rate * dstScale, MidpointRounding.AwayFromZero);
     }
 }

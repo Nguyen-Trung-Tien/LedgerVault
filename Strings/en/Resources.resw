@@ -641,4 +641,139 @@
   <data name="Settings.SwitchVaultBtn" xml:space="preserve">
     <value>Switch vault</value>
   </data>
+  <data name="Forecast.Dialog.EventName" xml:space="preserve">
+    <value>Scenario Event Name</value>
+  </data>
+  <data name="Forecast.Dialog.EventNamePlaceholder" xml:space="preserve">
+    <value>Buy Laptop / Year-end Bonus</value>
+  </data>
+  <data name="Forecast.Dialog.EventType" xml:space="preserve">
+    <value>Event Type</value>
+  </data>
+  <data name="Forecast.Dialog.Installment" xml:space="preserve">
+    <value>Installment</value>
+  </data>
+  <data name="Forecast.Dialog.MonthlyAmount" xml:space="preserve">
+    <value>Monthly Amount</value>
+  </data>
+  <data name="Forecast.Dialog.DurationMonths" xml:space="preserve">
+    <value>Duration (months)</value>
+  </data>
+  <data name="TitleBar.PrivacyMaskOnTooltip" xml:space="preserve">
+    <value>Hide amounts (Ctrl+Shift+M)</value>
+  </data>
+  <data name="TitleBar.PrivacyMaskOffTooltip" xml:space="preserve">
+    <value>Show amounts (Ctrl+Shift+M)</value>
+  </data>
+  <data name="Budgets.PerDaySuffix" xml:space="preserve">
+    <value>/d</value>
+  </data>
+  <data name="Debts.RevolvingLabel" xml:space="preserve">
+    <value>Revolving</value>
+  </data>
+  <data name="Debts.AprUnit" xml:space="preserve">
+    <value>% APR</value>
+  </data>
+  <data name="Debts.InstallmentProgress" xml:space="preserve">
+    <value>{0}/{1} inst.</value>
+  </data>
+  <data name="Dashboard.Encryption.Unencrypted" xml:space="preserve">
+    <value>Unencrypted</value>
+  </data>
+  <data name="Assets.Dialog.Quantity" xml:space="preserve">
+    <value>Quantity (units)</value>
+  </data>
+  <data name="Assets.Dialog.UnitPrice" xml:space="preserve">
+    <value>Market Unit Price</value>
+  </data>
+  <data name="Assets.Dialog.UpdateTitle" xml:space="preserve">
+    <value>Update Market Price — {0}</value>
+  </data>
+  <data name="Receipts.PreviewMeta" xml:space="preserve">
+    <value>Entry: {0} · {1} · {2:N0} B · SHA256: {3}…</value>
+  </data>
+  <data name="Receipts.Dialog.LinkedEntry" xml:space="preserve">
+    <value>Linked Transaction</value>
+  </data>
+  <data name="Receipts.Dialog.FileLabel" xml:space="preserve">
+    <value>Receipt File (.png, .jpg, .webp, .pdf)</value>
+  </data>
+  <data name="Receipts.Dialog.FilePlaceholder" xml:space="preserve">
+    <value>Click Choose file...</value>
+  </data>
+  <data name="Receipts.DeleteTitle" xml:space="preserve">
+    <value>Delete encrypted receipt?</value>
+  </data>
+  <data name="Receipts.DeleteMessage" xml:space="preserve">
+    <value>Permanently delete this encrypted receipt file? This action cannot be undone.</value>
+  </data>
+  <data name="Import.Error.SelectAccounts" xml:space="preserve">
+    <value>Please select both Target Account and Offset Account.</value>
+  </data>
+  <data name="Import.Error.SameAccounts" xml:space="preserve">
+    <value>Target Account and Offset Account must be different.</value>
+  </data>
+  <data name="Import.Error.InvalidDate" xml:space="preserve">
+    <value>Invalid date</value>
+  </data>
+  <data name="Import.Error.InvalidAmount" xml:space="preserve">
+    <value>Invalid amount</value>
+  </data>
+  <data name="Import.RuleDialog.Name" xml:space="preserve">
+    <value>Rule Name</value>
+  </data>
+  <data name="Import.RuleDialog.Pattern" xml:space="preserve">
+    <value>Pattern</value>
+  </data>
+  <data name="Import.RuleDialog.Operator" xml:space="preserve">
+    <value>Operator</value>
+  </data>
+  <data name="Import.RuleDialog.TargetCategory" xml:space="preserve">
+    <value>Target Category</value>
+  </data>
+  <data name="TitleBar.UpdateAvailable" xml:space="preserve">
+    <value>Update v{0}</value>
+  </data>
+  <data name="TitleBar.UpdateAvailableTooltip" xml:space="preserve">
+    <value>New version v{0} available — click to install automatically</value>
+  </data>
+  <data name="Transactions.EditBtn" xml:space="preserve">
+    <value>Edit</value>
+  </data>
+  <data name="Transactions.EditTitle" xml:space="preserve">
+    <value>Edit Entry</value>
+  </data>
+  <data name="Transactions.UpdatedSuccess" xml:space="preserve">
+    <value>Entry updated.</value>
+  </data>
+  <data name="Transactions.UnreconcileBtn" xml:space="preserve">
+    <value>Unlock</value>
+  </data>
+  <data name="Transactions.UnreconcileTitle" xml:space="preserve">
+    <value>Unlock reconciled entry?</value>
+  </data>
+  <data name="Transactions.UnreconcileMessage" xml:space="preserve">
+    <value>This entry will return to Posted status for editing. This action will be recorded in the Audit Log.</value>
+  </data>
+  <data name="Transactions.UnreconciledSuccess" xml:space="preserve">
+    <value>Entry reconciliation unlocked.</value>
+  </data>
+  <data name="Forecast.ScenarioNameField" xml:space="preserve">
+    <value>Scenario Name</value>
+  </data>
+  <data name="Forecast.ScenarioNamePlaceholder" xml:space="preserve">
+    <value>e.g. Buy Home 2027 / Career Switch</value>
+  </data>
+  <data name="Forecast.NewScenarioTitle" xml:space="preserve">
+    <value>Create Forecast Scenario</value>
+  </data>
+  <data name="Categories.ParentField" xml:space="preserve">
+    <value>Parent Category (optional)</value>
+  </data>
+  <data name="Categories.NoParent" xml:space="preserve">
+    <value>— None (Root Category) —</value>
+  </data>
+  <data name="QuickTx.Description" xml:space="preserve">
+    <value>Description</value>
+  </data>
 </root>

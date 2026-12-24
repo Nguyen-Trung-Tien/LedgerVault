@@ -19,9 +19,13 @@ public sealed class StatementImportService(
     ILedgerService ledgerService,
     IAuditLogService auditLogService,
     IBackgroundTaskRunner taskRunner,
-    ILogger<StatementImportService> logger) : IStatementImportService
+    ILogger<StatementImportService> logger,
+    IFileSystemGuard? fileSystemGuard = null) : IStatementImportService
 {
     private static readonly TimeSpan RegexHardTimeout = TimeSpan.FromMilliseconds(100);
+    private static readonly string[] AllowedImportExtensions = [".csv", ".xlsx"];
+    private const long MaxImportFileBytes = 25L * 1024L * 1024L;
+    private const string DefaultSystemTemplateId = "tpl_default_csv";
 
     static StatementImportService()
     {
@@ -35,9 +39,50 @@ public sealed class StatementImportService(
         string currency = "VND",
         CancellationToken ct = default)
     {
-        if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
+        if (string.IsNullOrWhiteSpace(filePath))
         {
             return Result<ImportPreviewResult>.Fail(ErrorCodes.IoFileNotFound, ErrorI18nKeys.IoFileNotFound);
+        }
+
+        if (fileSystemGuard is not null)
+        {
+            var guardRes = await fileSystemGuard.ValidateExternalFileAsync(
+                filePath,
+                new FileAccessOptions(
+                    AllowedExtensions: AllowedImportExtensions,
+                    MaxSizeBytes: MaxImportFileBytes,
+                    RequireExists: true),
+                ct).ConfigureAwait(false);
+            if (!guardRes.IsSuccess || guardRes.Value is null)
+            {
+                return Result<ImportPreviewResult>.Fail(
+                    guardRes.Error ?? ErrorCatalog.Create(ErrorCodes.IoPathTraversal));
+            }
+
+            filePath = guardRes.Value;
+        }
+        else
+        {
+            if (filePath.Contains('\0', StringComparison.Ordinal) || filePath.IndexOf(':', 2) >= 0)
+            {
+                return Result<ImportPreviewResult>.Fail(ErrorCodes.IoPathTraversal, ErrorI18nKeys.IoPathTraversal);
+            }
+
+            var extCheck = Path.GetExtension(filePath);
+            if (!AllowedImportExtensions.Any(a => string.Equals(a, extCheck, StringComparison.OrdinalIgnoreCase)))
+            {
+                return Result<ImportPreviewResult>.Fail(ErrorCodes.IoPathTraversal, ErrorI18nKeys.IoPathTraversal);
+            }
+
+            if (!File.Exists(filePath))
+            {
+                return Result<ImportPreviewResult>.Fail(ErrorCodes.IoFileNotFound, ErrorI18nKeys.IoFileNotFound);
+            }
+
+            if (new FileInfo(filePath).Length > MaxImportFileBytes)
+            {
+                return Result<ImportPreviewResult>.Fail(ErrorCodes.IoFileTooLarge, ErrorI18nKeys.IoFileTooLarge);
+            }
         }
 
         List<IReadOnlyList<string>> rawTable;
@@ -144,26 +189,33 @@ public sealed class StatementImportService(
             var rawDate = cols[mapping.DateColumnIndex].Trim();
             var desc = cols[mapping.DescriptionColumnIndex].Trim();
             var rawAmt = cols[mapping.AmountColumnIndex].Trim();
+            var refCode = mapping.RefCodeColumnIndex.HasValue
+                && mapping.RefCodeColumnIndex.Value >= 0
+                && mapping.RefCodeColumnIndex.Value < cols.Count
+                ? cols[mapping.RefCodeColumnIndex.Value].Trim()
+                : null;
 
             if (!TryParseFlexibleDate(rawDate, out var parsedDate))
             {
                 errCount++;
-                rows.Add(new ImportPreviewRow(i + 1, rawDate, desc, 0, currency, string.Empty, false, null, null, "Invalid date"));
+                rows.Add(new ImportPreviewRow(i + 1, rawDate, desc, 0, currency, string.Empty, false, null, null, "Import.Error.InvalidDate"));
                 continue;
             }
 
             if (!TryParseLocalizedAmount(rawAmt, mapping.DecimalSeparator, out var decAmt) || decAmt == 0m)
             {
                 errCount++;
-                rows.Add(new ImportPreviewRow(i + 1, parsedDate, desc, 0, currency, string.Empty, false, null, null, "Invalid amount"));
+                rows.Add(new ImportPreviewRow(i + 1, parsedDate, desc, 0, currency, string.Empty, false, null, null, "Import.Error.InvalidAmount"));
                 continue;
             }
 
+            var isInflow = decAmt > 0m;
             var amountMinor = string.Equals(currency, "USD", StringComparison.OrdinalIgnoreCase)
                 ? (long)Math.Round(Math.Abs(decAmt) * 100m, MidpointRounding.AwayFromZero)
                 : (long)Math.Round(Math.Abs(decAmt), MidpointRounding.AwayFromZero);
 
-            var hashInput = $"{parsedDate}|{desc.ToUpperInvariant()}|{amountMinor}|{currency.ToUpperInvariant()}";
+            var signTag = isInflow ? "+" : "-";
+            var hashInput = $"{parsedDate}|{desc.ToUpperInvariant()}|{signTag}{amountMinor}|{currency.ToUpperInvariant()}";
             var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(hashInput)));
             var isDup = existingHashes.Contains(hash) || !seenInBatch.Add(hash);
 
@@ -171,7 +223,7 @@ public sealed class StatementImportService(
             string? matchedCatName = null;
             foreach (var rule in activeRules)
             {
-                var matchResult = EvaluateRule(rule, desc, amountMinor);
+                var matchResult = EvaluateRule(rule, desc, amountMinor, refCode);
                 if (!matchResult.IsSuccess)
                 {
                     return Result<ImportPreviewResult>.Fail(matchResult.Error!.Value);
@@ -204,7 +256,9 @@ public sealed class StatementImportService(
                 IsDuplicate: isDup,
                 MatchedCategoryId: matchedCatId,
                 MatchedCategoryName: matchedCatName,
-                ErrorReason: null));
+                ErrorReason: null,
+                IsInflow: isInflow,
+                RefCode: refCode));
         }
 
         return Result<ImportPreviewResult>.Ok(new ImportPreviewResult(
@@ -227,15 +281,125 @@ public sealed class StatementImportService(
     {
         return taskRunner.RunAsync($"import_{vaultId}", async (p, token) =>
         {
+            if (string.Equals(targetAccountId, offsetAccountId, StringComparison.Ordinal))
+            {
+                return Result<ImportCommitResult>.Fail(ErrorCodes.ValidationRequired, ErrorI18nKeys.ValidationRequired);
+            }
+
             var batchId = $"imp_{Guid.NewGuid():N}";
             var toImport = preview.Rows.Where(r => !r.IsDuplicate && r.ErrorReason is null).ToList();
             var imported = 0;
             var failed = preview.ErrorRows;
 
+            // Resolve vault base_currency, target account type, and create import_batches record before posting.
+            var baseCurrency = "VND";
+            var targetIsLiability = false;
+            var fxRates = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
+
+            await connectionFactory.WriteGate.WaitAsync(token).ConfigureAwait(false);
+            try
+            {
+                var connRes = await connectionFactory.OpenVaultConnectionAsync(vaultId, token).ConfigureAwait(false);
+                if (!connRes.IsSuccess || connRes.Value is null)
+                {
+                    return Result<ImportCommitResult>.Fail(
+                        connRes.Error ?? ErrorCatalog.Create(ErrorCodes.InternalUnexpected));
+                }
+
+                await using var conn = connRes.Value;
+                await using (var metaCmd = conn.CreateCommand())
+                {
+                    metaCmd.CommandText = "SELECT base_currency FROM vault_metadata LIMIT 1;";
+                    if (await metaCmd.ExecuteScalarAsync(token).ConfigureAwait(false) is string bc)
+                    {
+                        baseCurrency = bc.ToUpperInvariant();
+                    }
+                }
+
+                await using (var accCmd = conn.CreateCommand())
+                {
+                    accCmd.CommandText = "SELECT type FROM accounts WHERE id = @id LIMIT 1;";
+                    accCmd.Parameters.AddWithValue("@id", targetAccountId);
+                    if (await accCmd.ExecuteScalarAsync(token).ConfigureAwait(false) is string t)
+                    {
+                        targetIsLiability = string.Equals(t, "LIABILITY", StringComparison.OrdinalIgnoreCase);
+                    }
+                }
+
+                await using (var fxCmd = conn.CreateCommand())
+                {
+                    fxCmd.CommandText = """
+                        SELECT currency, exchange_rate_snapshot
+                        FROM journal_lines
+                        WHERE exchange_rate_snapshot != '1'
+                        ORDER BY rowid DESC;
+                        """;
+                    await using var fr = await fxCmd.ExecuteReaderAsync(token).ConfigureAwait(false);
+                    while (await fr.ReadAsync(token).ConfigureAwait(false))
+                    {
+                        var cur = fr.GetString(0);
+                        if (!fxRates.ContainsKey(cur)
+                            && decimal.TryParse(fr.GetString(1), NumberStyles.Number, CultureInfo.InvariantCulture, out var parsed)
+                            && parsed > 0m)
+                        {
+                            fxRates[cur] = parsed;
+                        }
+                    }
+                }
+
+                // Ensure system fallback template exists so import_batches FK is always satisfied.
+                await using (var tplCmd = conn.CreateCommand())
+                {
+                    tplCmd.CommandText = """
+                        INSERT OR IGNORE INTO import_templates (
+                            id, name, delimiter, encoding, date_format, decimal_separator, column_map_json, skip_header_rows
+                        ) VALUES (
+                            @id, 'System Default CSV', ',', 'utf-8', 'yyyy-MM-dd', '.', '{}', 1
+                        );
+                        """;
+                    tplCmd.Parameters.AddWithValue("@id", DefaultSystemTemplateId);
+                    await tplCmd.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+                }
+
+                await using (var batchCmd = conn.CreateCommand())
+                {
+                    batchCmd.CommandText = """
+                        INSERT INTO import_batches (
+                            id, template_id, source_file_name, source_file_sha256,
+                            total_rows, imported_rows, skipped_duplicates, error_rows, imported_at
+                        ) VALUES (
+                            @id, @tpl, @fname, @sha,
+                            @total, 0, @dups, @errs, @at
+                        );
+                        """;
+                    batchCmd.Parameters.AddWithValue("@id", batchId);
+                    batchCmd.Parameters.AddWithValue("@tpl", DefaultSystemTemplateId);
+                    batchCmd.Parameters.AddWithValue("@fname", preview.SourceFileName);
+                    batchCmd.Parameters.AddWithValue("@sha", preview.SourceFileSha256);
+                    batchCmd.Parameters.AddWithValue("@total", preview.TotalRows);
+                    batchCmd.Parameters.AddWithValue("@dups", preview.DuplicateRows);
+                    batchCmd.Parameters.AddWithValue("@errs", preview.ErrorRows);
+                    batchCmd.Parameters.AddWithValue("@at", DateTimeOffset.UtcNow.ToString("O"));
+                    await batchCmd.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+                }
+            }
+            finally
+            {
+                connectionFactory.WriteGate.Release();
+            }
+
             for (var i = 0; i < toImport.Count; i++)
             {
                 token.ThrowIfCancellationRequested();
                 var row = toImport[i];
+                var (baseMinor, fxText) = ComputeBaseAmount(row.AmountMinor, row.Currency, baseCurrency, fxRates);
+
+                // Route Debit/Credit based on transaction sign and target account normal side:
+                // - Asset target: Inflow (+) => Debit Target, Credit Offset; Outflow (-) => Debit Offset, Credit Target
+                // - Liability target: Inflow (+) reduces debt => Debit Target, Credit Offset; Outflow (-) increases debt => Debit Offset, Credit Target
+                var debitTarget = targetIsLiability ? !row.IsInflow : row.IsInflow;
+                var targetDir = debitTarget ? LineDirection.Debit : LineDirection.Credit;
+                var offsetDir = debitTarget ? LineDirection.Credit : LineDirection.Debit;
 
                 var req = new PostJournalEntryRequest(
                     VaultId: vaultId,
@@ -244,9 +408,10 @@ public sealed class StatementImportService(
                     EntryType: EntryType.Standard,
                     Lines:
                     [
-                        new JournalLineInput(offsetAccountId, row.MatchedCategoryId, LineDirection.Debit, row.AmountMinor, row.Currency, row.AmountMinor, "1", "Statement Import"),
-                        new JournalLineInput(targetAccountId, row.MatchedCategoryId, LineDirection.Credit, row.AmountMinor, row.Currency, row.AmountMinor, "1", "Statement Import")
+                        new JournalLineInput(targetAccountId, row.MatchedCategoryId, targetDir, row.AmountMinor, row.Currency, baseMinor, fxText, "Statement Import"),
+                        new JournalLineInput(offsetAccountId, row.MatchedCategoryId, offsetDir, row.AmountMinor, row.Currency, baseMinor, fxText, "Statement Import")
                     ],
+                    ImportBatchId: batchId,
                     ImportHash: row.ImportHash,
                     Notes: $"Batch {batchId}");
 
@@ -262,6 +427,31 @@ public sealed class StatementImportService(
 
                 var pct = toImport.Count == 0 ? 100 : (int)((i + 1) * 100L / toImport.Count);
                 p.Report(new TaskProgress($"import_{vaultId}", "Import.Stage.Posting", i + 1, toImport.Count, pct));
+            }
+
+            // Update final counts on import_batches.
+            await connectionFactory.WriteGate.WaitAsync(token).ConfigureAwait(false);
+            try
+            {
+                var connRes = await connectionFactory.OpenVaultConnectionAsync(vaultId, token).ConfigureAwait(false);
+                if (connRes.IsSuccess && connRes.Value is not null)
+                {
+                    await using var conn = connRes.Value;
+                    await using var updCmd = conn.CreateCommand();
+                    updCmd.CommandText = """
+                        UPDATE import_batches
+                        SET imported_rows = @imp, error_rows = @err
+                        WHERE id = @id;
+                        """;
+                    updCmd.Parameters.AddWithValue("@imp", imported);
+                    updCmd.Parameters.AddWithValue("@err", failed);
+                    updCmd.Parameters.AddWithValue("@id", batchId);
+                    await updCmd.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+                }
+            }
+            finally
+            {
+                connectionFactory.WriteGate.Release();
             }
 
             await auditLogService.AppendAsync(vaultId, AuditEventCodes.ImportCompleted, "import_batch", batchId, null, token).ConfigureAwait(false);
@@ -563,11 +753,14 @@ public sealed class StatementImportService(
             out amount);
     }
 
-    public static Result<bool> EvaluateRule(AutoRule rule, string description, long amountMinor)
+    public static Result<bool> EvaluateRule(AutoRule rule, string description, long amountMinor, string? refCode = null)
     {
-        var subject = rule.MatchField == MatchField.Amount
-            ? amountMinor.ToString(CultureInfo.InvariantCulture)
-            : description;
+        var subject = rule.MatchField switch
+        {
+            MatchField.Amount => amountMinor.ToString(CultureInfo.InvariantCulture),
+            MatchField.RefCode => refCode ?? description,
+            _ => description
+        };
 
         switch (rule.MatchOperator)
         {
@@ -601,6 +794,32 @@ public sealed class StatementImportService(
             default:
                 return Result<bool>.Ok(false);
         }
+    }
+
+    private static (long BaseMinor, string FxRateText) ComputeBaseAmount(
+        long amountMinor,
+        string currency,
+        string baseCurrency,
+        IReadOnlyDictionary<string, decimal> fxRates)
+    {
+        if (string.Equals(currency, baseCurrency, StringComparison.OrdinalIgnoreCase))
+        {
+            return (amountMinor, "1");
+        }
+
+        if (!fxRates.TryGetValue(currency, out var rate) || rate <= 0m)
+        {
+            rate = string.Equals(currency, "USD", StringComparison.OrdinalIgnoreCase) && string.Equals(baseCurrency, "VND", StringComparison.OrdinalIgnoreCase)
+                ? 25000m
+                : string.Equals(currency, "VND", StringComparison.OrdinalIgnoreCase) && string.Equals(baseCurrency, "USD", StringComparison.OrdinalIgnoreCase)
+                    ? 0.00004m
+                    : 1m;
+        }
+
+        var srcScale = string.Equals(currency, "USD", StringComparison.OrdinalIgnoreCase) ? 100m : 1m;
+        var dstScale = string.Equals(baseCurrency, "USD", StringComparison.OrdinalIgnoreCase) ? 100m : 1m;
+        var baseMinor = (long)Math.Round((amountMinor / srcScale) * rate * dstScale, MidpointRounding.AwayFromZero);
+        return (baseMinor, rate.ToString("0.######", CultureInfo.InvariantCulture));
     }
 
     private static Encoding ResolveEncoding(byte[] bytes, string? encodingName)

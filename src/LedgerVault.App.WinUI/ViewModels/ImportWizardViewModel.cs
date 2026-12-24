@@ -8,6 +8,13 @@ using LedgerVault.Domain.Entities;
 
 namespace LedgerVault.App.WinUI.ViewModels;
 
+public sealed record ImportPreviewRowDisplay(
+    string EntryDate,
+    string Description,
+    string? MatchedCategoryName,
+    string FormattedAmount,
+    string? ErrorReason);
+
 public sealed partial class ImportWizardViewModel : ObservableObject
 {
     private readonly IStatementImportService _importService;
@@ -17,9 +24,9 @@ public sealed partial class ImportWizardViewModel : ObservableObject
     private readonly IBackgroundTaskRunner _taskRunner;
     private readonly LocalizationService _loc;
     private ImportPreviewResult? _lastPreview;
-    private readonly List<ImportPreviewRow> _allPreviewRows = [];
+    private readonly List<ImportPreviewRowDisplay> _allPreviewRows = [];
 
-    public ObservableCollection<ImportPreviewRow> PreviewRows { get; } = [];
+    public ObservableCollection<ImportPreviewRowDisplay> PreviewRows { get; } = [];
     public ObservableCollection<AutoRule> AutoRules { get; } = [];
     public ObservableCollection<ImportTemplateRecord> Templates { get; } = [];
     public ObservableCollection<AccountSummary> Accounts { get; } = [];
@@ -120,8 +127,23 @@ public sealed partial class ImportWizardViewModel : ObservableObject
             }
 
             _lastPreview = res.Value;
+            var lang = _loc.CurrentLanguage;
             _allPreviewRows.Clear();
-            _allPreviewRows.AddRange(res.Value.Rows);
+            foreach (var row in res.Value.Rows)
+            {
+                var amtText = row.ErrorReason is not null
+                    ? "—"
+                    : (row.IsInflow ? "+" : "-") + LocaleFormatter.FormatMoney(row.AmountMinor, row.Currency, lang);
+                var localizedErr = string.IsNullOrWhiteSpace(row.ErrorReason)
+                    ? null
+                    : _loc.GetString(row.ErrorReason, row.ErrorReason);
+                _allPreviewRows.Add(new ImportPreviewRowDisplay(
+                    row.EntryDate,
+                    row.Description,
+                    row.MatchedCategoryName,
+                    amtText,
+                    localizedErr));
+            }
             TotalPreviewCount = _allPreviewRows.Count;
             PreviewCurrentPage = 1;
             RefreshPreviewPage();

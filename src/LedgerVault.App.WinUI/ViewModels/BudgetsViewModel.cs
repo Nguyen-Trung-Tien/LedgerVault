@@ -22,13 +22,14 @@ public sealed record BudgetEnvelopeDisplayItem(
     double UsagePercent,
     string AlertLevel);
 
-public sealed partial class BudgetsViewModel : ObservableObject
+public sealed partial class BudgetsViewModel : ObservableObject, IDisposable
 {
     private readonly IBudgetService _budgetService;
     private readonly IVaultService _vaultService;
     private readonly LocalizationService _loc;
     private readonly PrivacyMaskService _privacyMask;
     private DateOnly _currentMonth = new(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1);
+    private bool _disposed;
 
     public ObservableCollection<BudgetEnvelopeDisplayItem> Envelopes { get; } = [];
     public ObservableCollection<Category> UnallocatedCategories { get; } = [];
@@ -57,6 +58,23 @@ public sealed partial class BudgetsViewModel : ObservableObject
         _loc = loc;
         _privacyMask = privacyMask;
         MonthKey = _currentMonth.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+        _privacyMask.MaskChanged += OnMaskChanged;
+        _loc.LanguageChanged += OnExternalChanged;
+        _vaultService.ActiveVaultChanged += OnExternalChanged;
+    }
+
+    private void OnMaskChanged(object? sender, bool isMasked) => _ = LoadAsync();
+    private void OnExternalChanged(object? sender, string value) => _ = LoadAsync();
+
+    public void Dispose()
+    {
+        if (!_disposed)
+        {
+            _disposed = true;
+            _privacyMask.MaskChanged -= OnMaskChanged;
+            _loc.LanguageChanged -= OnExternalChanged;
+            _vaultService.ActiveVaultChanged -= OnExternalChanged;
+        }
     }
 
     private string ActiveVaultId => string.IsNullOrWhiteSpace(_vaultService.ActiveVaultId) ? "default" : _vaultService.ActiveVaultId;
@@ -95,6 +113,7 @@ public sealed partial class BudgetsViewModel : ObservableObject
             TotalRemainingText = Fmt(ov.TotalRemainingMinor);
             PaceSummaryText = _loc.Format("Budgets.PaceSummary", "Ngày {0} / {1}", ov.DayOfMonth, ov.DaysInMonth);
 
+            var perDaySuffix = _loc.GetString("Budgets.PerDaySuffix", "/ngày");
             Envelopes.Clear();
             foreach (var env in ov.Envelopes)
             {
@@ -107,7 +126,7 @@ public sealed partial class BudgetsViewModel : ObservableObject
                     Fmt(env.EffectiveBudgetMinor),
                     Fmt(env.SpentMinor),
                     Fmt(env.RemainingMinor),
-                    Fmt(env.DailyBurnRateMinor) + "/d",
+                    Fmt(env.DailyBurnRateMinor) + perDaySuffix,
                     Fmt(env.ProjectedMonthEndMinor),
                     Math.Clamp((double)env.UsagePercent, 0, 100),
                     env.AlertLevel));
@@ -150,6 +169,12 @@ public sealed partial class BudgetsViewModel : ObservableObject
             StatusMessage = _loc.Format("Budgets.RolloverSuccess", "Đã chuyển {0} phong bì sang tháng {1}.", res.Value, $"{_currentMonth.AddMonths(1):yyyy-MM}");
             HasStatusMessage = true;
         }
+        else if (res.Error is { } err)
+        {
+            ErrorCode = err.Code;
+            ErrorMessage = _loc.GetErrorMessage(err);
+            HasError = true;
+        }
     }
 
     public async Task SaveEnvelopeAsync(string categoryId, long allocatedMinor, bool rolloverEnabled)
@@ -160,6 +185,12 @@ public sealed partial class BudgetsViewModel : ObservableObject
             StatusMessage = _loc.GetString("Budgets.Saved", "Budget envelope saved.");
             HasStatusMessage = true;
             await LoadAsync();
+        }
+        else if (res.Error is { } err)
+        {
+            ErrorCode = err.Code;
+            ErrorMessage = _loc.GetErrorMessage(err);
+            HasError = true;
         }
     }
 

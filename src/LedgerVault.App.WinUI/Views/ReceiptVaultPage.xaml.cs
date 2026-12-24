@@ -11,21 +11,25 @@ using Windows.Storage.Streams;
 
 namespace LedgerVault.App.WinUI.Views;
 
-public sealed partial class ReceiptVaultPage : Page
+public sealed partial class ReceiptVaultPage : Page, IPageShortcutTarget
 {
     public ReceiptVaultViewModel ViewModel { get; }
     private readonly LocalizationService _loc;
+    private readonly DialogService _dialogService;
 
     public ReceiptVaultPage()
     {
         ViewModel = App.Services.GetRequiredService<ReceiptVaultViewModel>();
         _loc = App.Services.GetRequiredService<LocalizationService>();
+        _dialogService = App.Services.GetRequiredService<DialogService>();
         InitializeComponent();
         ApplyLocalizedText();
         Loaded += async (_, _) => await ViewModel.LoadAsync();
         Unloaded += OnUnloaded;
         _loc.LanguageChanged += OnLanguageChanged;
     }
+
+    public void OnRefreshShortcut() => _ = ViewModel.LoadAsync();
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
@@ -64,11 +68,11 @@ public sealed partial class ReceiptVaultPage : Page
         var bytes = await ViewModel.SelectAndDecryptAsync(rcpt);
         if (bytes is null)
         {
-            PreviewMetaText.Text = "Decryption failed.";
+            PreviewMetaText.Text = _loc.GetString("Error.Crypto.DecryptFailed", "Giải mã thất bại.");
             return;
         }
 
-        PreviewMetaText.Text = $"Entry: {rcpt.EntryId} · {rcpt.OriginalMime} · {rcpt.OriginalSizeBytes:N0} B · SHA256: {rcpt.Sha256[..12]}…";
+        PreviewMetaText.Text = _loc.Format("Receipts.PreviewMeta", "Bút toán: {0} · {1} · {2:N0} B · SHA256: {3}…", rcpt.EntryId, rcpt.OriginalMime, rcpt.OriginalSizeBytes, rcpt.Sha256[..12]);
 
         if (rcpt.OriginalMime.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
         {
@@ -88,11 +92,9 @@ public sealed partial class ReceiptVaultPage : Page
 
     private async void OnAttachReceiptClick(object sender, RoutedEventArgs e)
     {
-        var isEn = string.Equals(_loc.CurrentLanguage, "en", StringComparison.OrdinalIgnoreCase);
-
         var entryCombo = new ComboBox
         {
-            Header = isEn ? "Linked Transaction" : "Giao dịch liên kết",
+            Header = _loc.GetString("Receipts.Dialog.LinkedEntry", "Giao dịch liên kết"),
             ItemsSource = ViewModel.RecentEntries,
             DisplayMemberPath = "Entry.Description",
             HorizontalAlignment = HorizontalAlignment.Stretch
@@ -101,13 +103,13 @@ public sealed partial class ReceiptVaultPage : Page
 
         var pathBox = new TextBox
         {
-            Header = isEn ? "Receipt File (.png, .jpg, .webp, .pdf)" : "File ảnh / PDF hóa đơn (.png, .jpg, .webp, .pdf)",
-            PlaceholderText = isEn ? "Click Choose file..." : "Bấm Chọn file..."
+            Header = _loc.GetString("Receipts.Dialog.FileLabel", "File ảnh / PDF hóa đơn (.png, .jpg, .webp, .pdf)"),
+            PlaceholderText = _loc.GetString("Receipts.Dialog.FilePlaceholder", "Bấm Chọn file...")
         };
 
         var browseBtn = new Button
         {
-            Content = _loc.GetString("Import.BrowseFile", isEn ? "Choose file" : "Chọn file"),
+            Content = _loc.GetString("Import.BrowseFile", "Chọn file"),
             HorizontalAlignment = HorizontalAlignment.Left
         };
         browseBtn.Click += async (_, _) =>
@@ -131,10 +133,10 @@ public sealed partial class ReceiptVaultPage : Page
 
         var dlg = new ContentDialog
         {
-            Title = _loc.GetString("Receipts.Attach", isEn ? "Attach Encrypted Receipt" : "Đính kèm hóa đơn mã hóa"),
+            Title = _loc.GetString("Receipts.Attach", "Đính kèm hóa đơn mã hóa"),
             Content = panel,
-            PrimaryButtonText = _loc.GetString("Common.Save", isEn ? "Save" : "Mã hóa & Lưu"),
-            CloseButtonText = _loc.GetString("Common.Cancel", isEn ? "Cancel" : "Hủy"),
+            PrimaryButtonText = _loc.GetString("Common.Save", "Lưu"),
+            CloseButtonText = _loc.GetString("Common.Cancel", "Hủy"),
             DefaultButton = ContentDialogButton.Primary,
             IsPrimaryButtonEnabled = false,
             XamlRoot = XamlRoot
@@ -158,7 +160,25 @@ public sealed partial class ReceiptVaultPage : Page
 
     private async void OnDeleteSelectedClick(object sender, RoutedEventArgs e)
     {
+        if (ViewModel.SelectedReceipt is null)
+        {
+            return;
+        }
+
+        var confirmed = await _dialogService.ConfirmAsync(
+            XamlRoot,
+            _loc.GetString("Receipts.DeleteTitle", "Xóa hóa đơn mã hóa?"),
+            _loc.GetString("Receipts.DeleteMessage", "Xác nhận xóa vĩnh viễn tệp hóa đơn mã hóa này? Thao tác không thể hoàn tác."),
+            DialogVariant.Danger,
+            _loc.GetString("Common.Delete", "Xóa"));
+
+        if (!confirmed)
+        {
+            return;
+        }
+
         PreviewImage.Source = null;
+        PreviewMetaText.Text = string.Empty;
         await ViewModel.DeleteSelectedAsync();
     }
 }

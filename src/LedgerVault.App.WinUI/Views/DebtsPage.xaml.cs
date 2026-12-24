@@ -8,12 +8,14 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace LedgerVault.App.WinUI.Views;
 
-public sealed partial class DebtsPage : Page
+public sealed partial class DebtsPage : Page, IPageShortcutTarget
 {
     public DebtsViewModel ViewModel { get; }
     private readonly LocalizationService _loc;
     private readonly IVaultService _vaultService;
     private readonly DialogService _dialogService;
+
+    public void OnRefreshShortcut() => _ = ViewModel.LoadAsync();
 
     public DebtsPage()
     {

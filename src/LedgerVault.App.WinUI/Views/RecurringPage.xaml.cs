@@ -60,17 +60,19 @@ public sealed partial class RecurringPage : Page, IPageShortcutTarget
     {
         if (args.InRecycleQueue) return;
         var dateStr = args.Item.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        var matching = ViewModel.Rules.Where(r => string.Equals(r.NextDueDate, dateStr, StringComparison.Ordinal)).ToList();
+        var matching = ViewModel.AllRules.Where(r => string.Equals(r.NextDueDate, dateStr, StringComparison.Ordinal)).ToList();
         if (matching.Count == 0)
         {
             args.Item.SetDensityColors([]);
             return;
         }
 
+        var overdueColor = ThemeService.ResolveColor("Brush.Status.Expense", ActualTheme) ?? Microsoft.UI.Colors.Crimson;
+        var accentColor = ThemeService.ResolveColor("Brush.Accent.Signature", ActualTheme) ?? Microsoft.UI.Colors.Goldenrod;
         var colors = matching.Take(5).Select(r =>
-            r.DueBucket == "Overdue"
-                ? Windows.UI.Color.FromArgb(255, 190, 18, 60)
-                : Windows.UI.Color.FromArgb(255, 212, 165, 90));
+            string.Equals(r.DueBucketCode, "Overdue", StringComparison.OrdinalIgnoreCase)
+                ? overdueColor
+                : accentColor);
         args.Item.SetDensityColors(colors);
     }
 
@@ -83,7 +85,7 @@ public sealed partial class RecurringPage : Page, IPageShortcutTarget
     private void UpdateSelectedDaySummary(DateOnly day)
     {
         var dateStr = day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        var matching = ViewModel.Rules.Where(r => string.Equals(r.NextDueDate, dateStr, StringComparison.Ordinal)).ToList();
+        var matching = ViewModel.AllRules.Where(r => string.Equals(r.NextDueDate, dateStr, StringComparison.Ordinal)).ToList();
         if (matching.Count == 0)
         {
             SelectedDaySummaryText.Text = $"{dateStr}: {_loc.GetString("Recurring.CalendarEmptyDay", "Không có khoản đến hạn.")}";

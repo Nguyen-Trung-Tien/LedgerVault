@@ -8,12 +8,13 @@ using LedgerVault.Domain.Entities;
 
 namespace LedgerVault.App.WinUI.ViewModels;
 
-public sealed partial class ReceiptVaultViewModel : ObservableObject
+public sealed partial class ReceiptVaultViewModel : ObservableObject, IDisposable
 {
     private readonly IReceiptVaultService _receiptService;
     private readonly ILedgerService _ledgerService;
     private readonly IVaultService _vaultService;
     private readonly LocalizationService _loc;
+    private bool _disposed;
 
     private readonly List<Receipt> _allReceipts = [];
 
@@ -45,6 +46,20 @@ public sealed partial class ReceiptVaultViewModel : ObservableObject
         _ledgerService = ledgerService;
         _vaultService = vaultService;
         _loc = loc;
+        _loc.LanguageChanged += OnExternalChanged;
+        _vaultService.ActiveVaultChanged += OnExternalChanged;
+    }
+
+    private void OnExternalChanged(object? sender, string value) => _ = LoadAsync();
+
+    public void Dispose()
+    {
+        if (!_disposed)
+        {
+            _disposed = true;
+            _loc.LanguageChanged -= OnExternalChanged;
+            _vaultService.ActiveVaultChanged -= OnExternalChanged;
+        }
     }
 
     private string ActiveVaultId => string.IsNullOrWhiteSpace(_vaultService.ActiveVaultId) ? "default" : _vaultService.ActiveVaultId;
@@ -121,7 +136,15 @@ public sealed partial class ReceiptVaultViewModel : ObservableObject
     public async Task DeleteSelectedAsync()
     {
         if (SelectedReceipt is null) return;
-        await _receiptService.DeleteReceiptAsync(ActiveVaultId, SelectedReceipt.Id);
+        var res = await _receiptService.DeleteReceiptAsync(ActiveVaultId, SelectedReceipt.Id);
+        if (!res.IsSuccess)
+        {
+            ErrorCode = res.Error?.Code ?? "INTERNAL_UNEXPECTED";
+            ErrorMessage = res.Error is { } err ? _loc.GetErrorMessage(err) : _loc.GetErrorMessage("Error.Internal.Unexpected", "Delete failed.");
+            HasError = true;
+            return;
+        }
+
         SelectedReceipt = null;
         HasSelectedReceipt = false;
         await LoadAsync();

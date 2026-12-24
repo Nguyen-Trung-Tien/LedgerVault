@@ -11,13 +11,15 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace LedgerVault.App.WinUI.Views;
 
-public sealed partial class BudgetsPage : Page
+public sealed partial class BudgetsPage : Page, IPageShortcutTarget
 {
     public BudgetsViewModel ViewModel { get; }
     private readonly LocalizationService _loc;
     private readonly DialogService _dialogService;
     private readonly ICategoryService _categoryService;
     private readonly IVaultService _vaultService;
+
+    public void OnRefreshShortcut() => _ = ViewModel.LoadAsync();
 
     public BudgetsPage()
     {

@@ -9,7 +9,7 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace LedgerVault.App.WinUI.Views;
 
-public sealed partial class ForecastPage : Page
+public sealed partial class ForecastPage : Page, IPageShortcutTarget
 {
     public ForecastViewModel ViewModel { get; }
     private readonly LocalizationService _loc;
@@ -22,12 +22,19 @@ public sealed partial class ForecastPage : Page
         InitializeComponent();
         BufferBox.SetMinorValue(ViewModel.SafetyBufferMinor);
         ApplyLocalizedText();
+        _loc.LanguageChanged += OnLanguageChanged;
         Loaded += async (_, _) =>
         {
             _loaded = true;
             await ViewModel.SimulateAsync();
         };
+        Unloaded += (_, _) => _loc.LanguageChanged -= OnLanguageChanged;
     }
+
+    private void OnLanguageChanged(object? sender, string lang) =>
+        DispatcherQueue.TryEnqueue(ApplyLocalizedText);
+
+    public void OnRefreshShortcut() => _ = ViewModel.SimulateAsync();
 
     private void ApplyLocalizedText()
     {
@@ -59,6 +66,53 @@ public sealed partial class ForecastPage : Page
     }
     private async void OnResetWhatIfClick(object sender, RoutedEventArgs e) => await ViewModel.ResetWhatIfAsync();
 
+    private async void OnScenarioChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_loaded || ViewModel.IsSimulating)
+        {
+            return;
+        }
+
+        if (ScenarioCombo.SelectedItem is Application.Interfaces.ForecastScenarioSummary selected)
+        {
+            ViewModel.SelectedScenario = selected;
+            ViewModel.CanDeleteSelectedScenario = !selected.IsBaseline;
+            await ViewModel.SimulateAsync();
+        }
+    }
+
+    private async void OnCreateScenarioClick(object sender, RoutedEventArgs e)
+    {
+        var nameBox = new TextBox
+        {
+            Header = _loc.GetString("Forecast.ScenarioNameField", "Tên kịch bản"),
+            PlaceholderText = _loc.GetString("Forecast.ScenarioNamePlaceholder", "VD: Mua nhà 2027 / Đổi việc")
+        };
+
+        var dlg = new ContentDialog
+        {
+            Title = _loc.GetString("Forecast.NewScenarioTitle", "Tạo kịch bản dự báo mới"),
+            Content = nameBox,
+            PrimaryButtonText = _loc.GetString("Common.Add", "Thêm"),
+            CloseButtonText = _loc.GetString("Common.Cancel", "Hủy"),
+            DefaultButton = ContentDialogButton.Primary,
+            IsPrimaryButtonEnabled = false,
+            XamlRoot = XamlRoot
+        };
+        DialogService.ApplyObsidianDialogStyle(dlg);
+        nameBox.TextChanged += (_, _) => dlg.IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(nameBox.Text);
+
+        if (await dlg.ShowAsync() == ContentDialogResult.Primary && !string.IsNullOrWhiteSpace(nameBox.Text))
+        {
+            await ViewModel.CreateScenarioAsync(nameBox.Text.Trim());
+        }
+    }
+
+    private async void OnDeleteScenarioClick(object sender, RoutedEventArgs e)
+    {
+        await ViewModel.DeleteSelectedScenarioAsync();
+    }
+
     private async void OnHorizonChanged(object sender, SelectionChangedEventArgs e)
     {
         if (!_loaded) return;
@@ -71,6 +125,11 @@ public sealed partial class ForecastPage : Page
 
     private async void OnWhatIfToggled(object sender, RoutedEventArgs e)
     {
+        if (!_loaded || ViewModel.IsSimulating)
+        {
+            return;
+        }
+
         if (sender is ToggleSwitch { Tag: string id } sw)
         {
             await ViewModel.ToggleItemAsync(id, sw.IsOn);
@@ -87,33 +146,31 @@ public sealed partial class ForecastPage : Page
 
     private async void OnAddWhatIfClick(object sender, RoutedEventArgs e)
     {
-        var isEn = string.Equals(_loc.CurrentLanguage, "en", StringComparison.OrdinalIgnoreCase);
-
         var nameBox = new TextBox
         {
-            Header = isEn ? "Scenario Event Name" : "Tên sự kiện giả định",
-            PlaceholderText = isEn ? "Buy Laptop / Year-end Bonus" : "Ví dụ: Mua laptop / Thưởng Tết"
+            Header = _loc.GetString("Forecast.Dialog.EventName", "Tên sự kiện giả định"),
+            PlaceholderText = _loc.GetString("Forecast.Dialog.EventNamePlaceholder", "Ví dụ: Mua laptop / Thưởng Tết")
         };
         var kindCombo = new ComboBox
         {
-            Header = isEn ? "Event Type" : "Loại sự kiện",
+            Header = _loc.GetString("Forecast.Dialog.EventType", "Loại sự kiện"),
             HorizontalAlignment = HorizontalAlignment.Stretch
         };
-        kindCombo.Items.Add(new ComboBoxItem { Content = isEn ? "Expense" : "Chi tiêu", Tag = ScenarioItemKind.Expense });
-        kindCombo.Items.Add(new ComboBoxItem { Content = isEn ? "Income" : "Thu nhập", Tag = ScenarioItemKind.Income });
-        kindCombo.Items.Add(new ComboBoxItem { Content = isEn ? "Installment" : "Trả góp", Tag = ScenarioItemKind.Installment });
+        kindCombo.Items.Add(new ComboBoxItem { Content = _loc.GetString("QuickTx.Expense", "Chi tiêu"), Tag = ScenarioItemKind.Expense });
+        kindCombo.Items.Add(new ComboBoxItem { Content = _loc.GetString("QuickTx.Income", "Thu nhập"), Tag = ScenarioItemKind.Income });
+        kindCombo.Items.Add(new ComboBoxItem { Content = _loc.GetString("Forecast.Dialog.Installment", "Trả góp"), Tag = ScenarioItemKind.Installment });
         kindCombo.SelectedIndex = 0;
 
         var amtInput = new Controls.UI.CurrencyInput
         {
-            Header = isEn ? "Monthly Amount" : "Số tiền mỗi tháng",
-            CurrencyCode = "VND"
+            Header = _loc.GetString("Forecast.Dialog.MonthlyAmount", "Số tiền mỗi tháng"),
+            CurrencyCode = ViewModel.BaseCurrency
         };
         amtInput.SetMinorValue(5_000_000);
 
         var durBox = new NumberBox
         {
-            Header = isEn ? "Duration (months)" : "Số tháng áp dụng",
+            Header = _loc.GetString("Forecast.Dialog.DurationMonths", "Số tháng áp dụng"),
             Minimum = 1,
             Maximum = 12,
             Value = 1
@@ -127,10 +184,10 @@ public sealed partial class ForecastPage : Page
 
         var dlg = new ContentDialog
         {
-            Title = _loc.GetString("Forecast.AddWhatIf", isEn ? "Add What-If Event" : "Thêm kịch bản giả định"),
+            Title = _loc.GetString("Forecast.AddWhatIf", "Thêm kịch bản giả định"),
             Content = panel,
-            PrimaryButtonText = _loc.GetString("Common.Add", isEn ? "Add" : "Thêm"),
-            CloseButtonText = _loc.GetString("Common.Cancel", isEn ? "Cancel" : "Hủy"),
+            PrimaryButtonText = _loc.GetString("Common.Add", "Thêm"),
+            CloseButtonText = _loc.GetString("Common.Cancel", "Hủy"),
             DefaultButton = ContentDialogButton.Primary,
             IsPrimaryButtonEnabled = false,
             XamlRoot = XamlRoot

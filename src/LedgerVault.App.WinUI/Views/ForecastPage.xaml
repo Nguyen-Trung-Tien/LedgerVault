@@ -12,6 +12,19 @@
     <layout:AdaptivePageShell x:Name="PageShell" FillViewport="True">
         <layout:AdaptivePageShell.HeaderActions>
             <layout:ResponsiveWrapPanel HorizontalSpacing="8" VerticalSpacing="8">
+                <ComboBox x:Name="ScenarioCombo"
+                          Style="{StaticResource LedgerComboBoxStyle}"
+                          Width="170"
+                          ItemsSource="{x:Bind ViewModel.Scenarios}"
+                          SelectedItem="{x:Bind ViewModel.SelectedScenario, Mode=TwoWay}"
+                          DisplayMemberPath="Name"
+                          SelectionChanged="OnScenarioChanged" />
+                <Button Style="{StaticResource LedgerButtonStyle}" MinWidth="32" Padding="8,0" Click="OnCreateScenarioClick" AutomationProperties.Name="New Scenario">
+                    <FontIcon Glyph="&#xE710;" FontSize="12" />
+                </Button>
+                <Button Style="{StaticResource LedgerDangerButtonStyle}" MinWidth="32" Padding="8,0" IsEnabled="{x:Bind ViewModel.CanDeleteSelectedScenario, Mode=OneWay}" Click="OnDeleteScenarioClick" AutomationProperties.Name="Delete Scenario">
+                    <FontIcon Glyph="&#xE74D;" FontSize="12" />
+                </Button>
                 <ComboBox x:Name="HorizonCombo" Style="{StaticResource LedgerComboBoxStyle}" Width="120" SelectionChanged="OnHorizonChanged">
                     <ComboBoxItem x:Name="Horizon3Item" Tag="3" />
                     <ComboBoxItem x:Name="Horizon6Item" Tag="6" IsSelected="True" />
@@ -96,8 +109,8 @@
                                                         <Run Text="{x:Bind AmountText}" /><Run Text=" · " /><Run Text="{x:Bind ScheduleText}" />
                                                     </TextBlock>
                                                 </StackPanel>
-                                                <ToggleSwitch Grid.Column="1" MinWidth="0" OnContent="" OffContent="" IsOn="{x:Bind IsEnabled}" Tag="{x:Bind Id}" Toggled="OnWhatIfToggled" />
-                                                <Button Grid.Column="2" Style="{StaticResource LedgerDangerButtonStyle}" MinHeight="28" Height="28" MinWidth="30" Padding="0" Tag="{x:Bind Id}" Click="OnDeleteWhatIfClick" ToolTipService.ToolTip="Xóa kịch bản">
+                                                <ToggleSwitch Grid.Column="1" MinWidth="0" OnContent="" OffContent="" IsOn="{x:Bind IsEnabled}" Tag="{x:Bind Id}" Toggled="OnWhatIfToggled" AutomationProperties.Name="{x:Bind Name}" />
+                                                <Button Grid.Column="2" Style="{StaticResource LedgerDangerButtonStyle}" MinHeight="28" Height="28" MinWidth="30" Padding="0" Tag="{x:Bind Id}" Click="OnDeleteWhatIfClick" AutomationProperties.Name="{x:Bind Name}">
                                                     <FontIcon Glyph="&#xE74D;" FontSize="11.5" />
                                                 </Button>
                                             </Grid>

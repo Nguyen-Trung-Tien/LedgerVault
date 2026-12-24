@@ -9,11 +9,13 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace LedgerVault.App.WinUI.Views;
 
-public sealed partial class ImportWizardPage : Page
+public sealed partial class ImportWizardPage : Page, IPageShortcutTarget
 {
     public ImportWizardViewModel ViewModel { get; }
     private readonly LocalizationService _loc;
     private readonly IVaultService _vaultService;
+
+    public void OnRefreshShortcut() => _ = ViewModel.LoadMetadataAsync();
 
     public ImportWizardPage()
     {
@@ -168,17 +170,42 @@ public sealed partial class ImportWizardPage : Page
 
     private async void OnCommitImportClick(object sender, RoutedEventArgs e)
     {
-        if (TargetAccountCombo.SelectedItem is AccountSummary target && OffsetAccountCombo.SelectedItem is AccountSummary offset)
+        if (TargetAccountCombo.SelectedItem is not AccountSummary target || OffsetAccountCombo.SelectedItem is not AccountSummary offset)
         {
-            await ViewModel.CommitAsync(target.Account.Id, offset.Account.Id);
+            ViewModel.ErrorCode = "VALIDATION_REQUIRED";
+            ViewModel.ErrorMessage = _loc.GetString("Import.Error.SelectAccounts", "Vui lòng chọn đầy đủ Tài khoản đích và Tài khoản đối ứng.");
+            ViewModel.HasError = true;
+            return;
         }
+
+        if (string.Equals(target.Account.Id, offset.Account.Id, StringComparison.Ordinal))
+        {
+            ViewModel.ErrorCode = "VALIDATION_REQUIRED";
+            ViewModel.ErrorMessage = _loc.GetString("Import.Error.SameAccounts", "Tài khoản đích và Tài khoản đối ứng không được trùng nhau.");
+            ViewModel.HasError = true;
+            return;
+        }
+
+        await ViewModel.CommitAsync(target.Account.Id, offset.Account.Id);
     }
 
     private async void OnAddAutoRuleClick(object sender, RoutedEventArgs e)
     {
-        var nameBox = new TextBox { Header = "Rule Name", PlaceholderText = "Grab / Coffee" };
-        var patternBox = new TextBox { Header = "Pattern", PlaceholderText = "GRAB|HIGHLANDS" };
-        var opCombo = new ComboBox { Header = "Operator", HorizontalAlignment = HorizontalAlignment.Stretch };
+        var nameBox = new TextBox
+        {
+            Header = _loc.GetString("Import.RuleDialog.Name", "Tên quy tắc"),
+            PlaceholderText = "Grab / Coffee"
+        };
+        var patternBox = new TextBox
+        {
+            Header = _loc.GetString("Import.RuleDialog.Pattern", "Mẫu khớp"),
+            PlaceholderText = "GRAB|HIGHLANDS"
+        };
+        var opCombo = new ComboBox
+        {
+            Header = _loc.GetString("Import.RuleDialog.Operator", "Toán tử"),
+            HorizontalAlignment = HorizontalAlignment.Stretch
+        };
         opCombo.Items.Add(MatchOperator.Contains);
         opCombo.Items.Add(MatchOperator.Equals);
         opCombo.Items.Add(MatchOperator.Regex);
@@ -186,7 +213,7 @@ public sealed partial class ImportWizardPage : Page
 
         var catCombo = new ComboBox
         {
-            Header = "Target Category",
+            Header = _loc.GetString("Import.RuleDialog.TargetCategory", "Danh mục đích"),
             ItemsSource = ViewModel.Categories,
             DisplayMemberPath = "Name",
             HorizontalAlignment = HorizontalAlignment.Stretch
@@ -206,17 +233,28 @@ public sealed partial class ImportWizardPage : Page
             PrimaryButtonText = _loc.GetString("Common.Save", "Save"),
             CloseButtonText = _loc.GetString("Common.Cancel", "Cancel"),
             DefaultButton = ContentDialogButton.Primary,
+            IsPrimaryButtonEnabled = false,
             XamlRoot = XamlRoot
         };
         DialogService.ApplyObsidianDialogStyle(dlg);
+
+        void ValidateRule()
+        {
+            dlg.IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(nameBox.Text)
+                && !string.IsNullOrWhiteSpace(patternBox.Text)
+                && catCombo.SelectedItem is LedgerVault.Domain.Entities.Category;
+        }
+        nameBox.TextChanged += (_, _) => ValidateRule();
+        patternBox.TextChanged += (_, _) => ValidateRule();
+        catCombo.SelectionChanged += (_, _) => ValidateRule();
 
         if (await dlg.ShowAsync() == ContentDialogResult.Primary
             && catCombo.SelectedItem is LedgerVault.Domain.Entities.Category cat)
         {
             var vaultId = string.IsNullOrWhiteSpace(_vaultService.ActiveVaultId) ? "default" : _vaultService.ActiveVaultId;
             await ViewModel.SaveRuleAsync(new SaveAutoRuleRequest(
-                vaultId, null, nameBox.Text, 10, MatchField.Description,
-                (MatchOperator)opCombo.SelectedItem, patternBox.Text, cat.Id, true));
+                vaultId, null, nameBox.Text.Trim(), 10, MatchField.Description,
+                (MatchOperator)opCombo.SelectedItem, patternBox.Text.Trim(), cat.Id, true));
         }
     }
 

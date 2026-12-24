@@ -61,4 +61,48 @@ public sealed class DpapiKeyStore(
             return Result<byte[]>.Fail(ErrorCodes.OsPermDenied, ErrorI18nKeys.OsPermDenied);
         }
     }
+
+    public async Task<Result<Unit>> SaveVaultKeyAsync(string vaultId, ReadOnlyMemory<byte> keyBytes, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(vaultId) || keyBytes.Length != KeyLengthBytes)
+        {
+            return Result<Unit>.Fail(ErrorCodes.CryptoKeyUnavailable, ErrorI18nKeys.CryptoKeyUnavailable);
+        }
+
+        var copy = keyBytes.ToArray();
+        try
+        {
+            var vaultDir = appPaths.GetVaultDirectory(vaultId);
+            Directory.CreateDirectory(vaultDir);
+
+            var keyPath = appPaths.GetVaultKeyPath(vaultId);
+            var entropy = Encoding.UTF8.GetBytes($"LedgerVault.VMK.v1::{vaultId}");
+            var encrypted = ProtectedData.Protect(copy, entropy, DataProtectionScope.CurrentUser);
+
+            var tmpPath = keyPath + ".tmp";
+            await File.WriteAllBytesAsync(tmpPath, encrypted, ct).ConfigureAwait(false);
+            File.Move(tmpPath, keyPath, overwrite: true);
+
+            logger.LogInformation("Protected and saved 256-bit vault key for vault {VaultId}.", vaultId);
+            return Result<Unit>.Ok(Unit.Value);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (CryptographicException ex)
+        {
+            logger.LogError(ex, "DPAPI cryptographic failure while saving key for vault {VaultId}.", vaultId);
+            return Result<Unit>.Fail(ErrorCodes.CryptoKeyUnavailable, ErrorI18nKeys.CryptoKeyUnavailable);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            logger.LogError(ex, "Access denied while saving vault key for vault {VaultId}.", vaultId);
+            return Result<Unit>.Fail(ErrorCodes.OsPermDenied, ErrorI18nKeys.OsPermDenied);
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(copy);
+        }
+    }
 }

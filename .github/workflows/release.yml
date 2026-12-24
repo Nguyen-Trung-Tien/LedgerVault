@@ -102,9 +102,19 @@ jobs:
       - name: Build Inno Setup installer
         shell: pwsh
         run: |
-          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
-          if (-not (Test-Path $iscc)) {
+          $isccCandidates = @(
+            "C:\Program Files (x86)\Inno Setup 7\ISCC.exe",
+            "C:\Program Files\Inno Setup 7\ISCC.exe",
+            "C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
+            "C:\Program Files\Inno Setup 6\ISCC.exe"
+          )
+          $iscc = $isccCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) {
             choco install innosetup --yes --no-progress
+            $iscc = $isccCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          }
+          if (-not $iscc) {
+            throw "ISCC.exe not found after Inno Setup installation."
           }
           $version = "${{ steps.version.outputs.tag }}".TrimStart('v', 'V')
           $publishDir = (Resolve-Path "artifacts\publish\win-x64").Path
@@ -114,6 +124,29 @@ jobs:
             "installer\LedgerVault.iss"
           if ($LASTEXITCODE -ne 0) {
             throw "ISCC failed with exit code $LASTEXITCODE."
+          }
+
+      - name: Optional Authenticode sign installer
+        shell: pwsh
+        env:
+          SIGNING_CERT_BASE64: ${{ secrets.SIGNING_CERT_BASE64 }}
+          SIGNING_CERT_PASSWORD: ${{ secrets.SIGNING_CERT_PASSWORD }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:SIGNING_CERT_BASE64) -or [string]::IsNullOrWhiteSpace($env:SIGNING_CERT_PASSWORD)) {
+            exit 0
+          }
+          $installerExe = Get-ChildItem "artifacts\installer" -Filter "LedgerVault-Setup-*.exe" | Select-Object -First 1
+          if (-not $installerExe) { throw "Installer exe not found for signing." }
+          $pfxPath = Join-Path $env:RUNNER_TEMP "ledgervault-sign-setup.pfx"
+          try {
+            [System.IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:SIGNING_CERT_BASE64))
+            $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Recurse -Filter "signtool.exe" |
+              Where-Object { $_.FullName -match '\\x64\\signtool\.exe$' } |
+              Sort-Object FullName -Descending | Select-Object -First 1
+            & $signtool.FullName sign /fd SHA256 /f $pfxPath /p $env:SIGNING_CERT_PASSWORD /tr http://timestamp.digicert.com /td SHA256 $installerExe.FullName
+            if ($LASTEXITCODE -ne 0) { throw "Installer signing failed with exit code $LASTEXITCODE." }
+          } finally {
+            if (Test-Path $pfxPath) { Remove-Item $pfxPath -Force }
           }
 
       - name: Package release archive and SHA256 checksums

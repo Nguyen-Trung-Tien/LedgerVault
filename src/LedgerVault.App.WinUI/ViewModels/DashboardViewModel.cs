@@ -122,7 +122,9 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 
             var d = bootResult.Value;
             Diagnostics = d;
-            EncryptionBadgeText = d.IsSqlCipherEncrypted ? "AES-256 SQLCipher" : "Unencrypted";
+            EncryptionBadgeText = d.IsSqlCipherEncrypted
+                ? "AES-256 SQLCipher"
+                : _loc.GetString("Dashboard.Encryption.Unencrypted", "Chưa mã hóa");
             SettingsRecovered = d.SettingsRecoveredFromCorruption;
             CurrentLanguage = _loc.CurrentLanguage;
 
@@ -151,8 +153,10 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
             RunwayText = masked ? "•••" : $"{h.RunwayMonths:0.0} {monthsUnit}";
             RunwayProgress = Math.Clamp((double)(h.RunwayMonths / 12m * 100m), 0, 100);
 
-            SavingsRateText = masked ? "•••" : $"{h.SavingsRatePercent:0.0}%";
-            SavingsRateProgress = Math.Clamp((double)h.SavingsRatePercent, 0, 100);
+            SavingsRateText = masked
+                ? "•••"
+                : (h.MonthlyIncomeMinor == 0 ? "N/A" : $"{h.SavingsRatePercent:0.0}%");
+            SavingsRateProgress = h.MonthlyIncomeMinor == 0 ? 0 : Math.Clamp((double)h.SavingsRatePercent, 0, 100);
 
             DtiText = masked ? "•••" : $"{h.DebtToIncomePercent:0.0}%";
             DtiProgress = Math.Clamp((double)h.DebtToIncomePercent, 0, 100);

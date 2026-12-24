@@ -1,12 +1,12 @@
 ---
 name: desktop-qa-memory-audit
-description: Run a structured Desktop QA, Memory/Handle leak, Multi-DPI, Window bounds, Security, and Performance audit before finishing a phase or shipping an MSIX release.
+description: Run a structured Desktop QA, Memory/Handle leak, Multi-DPI, Window bounds, Security, Auto-Update, and Performance audit before finishing a phase or shipping an Inno Setup release.
 ---
 
 # Skill: Desktop QA & Memory Audit
 
 ## Khi nào sử dụng
-Trước khi chốt mỗi Phase (đặc biệt Phase 2, Phase 3, Phase 5) hoặc trước khi phát hành gói MSIX.
+Trước khi chốt mỗi Phase (đặc biệt Phase 2, Phase 3, Phase 5) hoặc trước khi phát hành gói Inno Setup (`win-x64`).
 
 ## Checklist kiểm định bắt buộc
 1. **Verify Gate & Security:**
@@ -23,7 +23,8 @@ Trước khi chốt mỗi Phase (đặc biệt Phase 2, Phase 3, Phase 5) hoặc
    - Kiểm tra dấu tiếng Việt sắc nét ở DPI `100%`, `125%`, `150%`, `175%`, `200%`.
    - Kiểm tra không double scroll và không tràn ngang ở `MinWidth = 1024px`.
    - Test lưu tọa độ cửa sổ ngoài màn hình → khởi động lại → tự động clamp về `DisplayArea.Primary`.
-5. **Single-Instance & Lock Screen:**
+5. **Single-Instance, Lock Screen & Auto-Update:**
    - Mở app lần 2 focus cửa sổ cũ, không sinh tiến trình thứ 2.
-   - Test nhập sai PIN 5 lần (backoff đúng, không crash).
+   - Test nhập sai PIN 5 lần (backoff đúng và bền vững sau khi khởi động lại app).
    - Test `UISettings.AnimationsEnabled = false` và tắt transparency (solid fallback chuẩn Obsidian Vault).
+   - Xác minh `installer/LedgerVault.iss` có dòng `[Run]` với cờ `nowait runasoriginaluser skipifnotsilent` cho `/VERYSILENT`, app gọi `ForceExitForUpdate()` khi chạy installer, và `App.OnLaunched` gọi `IAppUpdateService.CleanupDownloadedInstallersAsync()` để tự xóa file `LedgerVault-Setup-*.exe` sau khi cài xong.

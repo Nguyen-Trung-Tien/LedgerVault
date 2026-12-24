@@ -7,11 +7,13 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace LedgerVault.App.WinUI.Views;
 
-public sealed partial class AssetsPage : Page
+public sealed partial class AssetsPage : Page, IPageShortcutTarget
 {
     public AssetsViewModel ViewModel { get; }
     private readonly LocalizationService _loc;
     private readonly DialogService _dialogService;
+
+    public void OnRefreshShortcut() => _ = ViewModel.LoadAsync();
 
     public AssetsPage()
     {
@@ -51,17 +53,15 @@ public sealed partial class AssetsPage : Page
     private async void OnUpdateValuationClick(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { Tag: AssetHoldingDisplayItem holding }) return;
-        var isEn = string.Equals(_loc.CurrentLanguage, "en", StringComparison.OrdinalIgnoreCase);
-
         var qtyBox = new NumberBox
         {
-            Header = isEn ? "Quantity (units)" : "Số lượng nắm giữ",
+            Header = _loc.GetString("Assets.Dialog.Quantity", "Số lượng nắm giữ"),
             Minimum = 0.0001,
             Value = 1
         };
         var priceInput = new Controls.UI.CurrencyInput
         {
-            Header = isEn ? "Market Unit Price" : "Đơn giá thị trường hiện tại",
+            Header = _loc.GetString("Assets.Dialog.UnitPrice", "Đơn giá thị trường hiện tại"),
             CurrencyCode = "VND"
         };
         priceInput.SetMinorValue(1_000_000);
@@ -72,10 +72,10 @@ public sealed partial class AssetsPage : Page
 
         var dlg = new ContentDialog
         {
-            Title = isEn ? $"Update Market Price — {holding.AccountName}" : $"Cập nhật giá thị trường — {holding.AccountName}",
+            Title = _loc.Format("Assets.Dialog.UpdateTitle", "Cập nhật giá thị trường — {0}", holding.AccountName),
             Content = panel,
-            PrimaryButtonText = _loc.GetString("Common.Save", isEn ? "Save" : "Lưu"),
-            CloseButtonText = _loc.GetString("Common.Cancel", isEn ? "Cancel" : "Hủy"),
+            PrimaryButtonText = _loc.GetString("Common.Save", "Lưu"),
+            CloseButtonText = _loc.GetString("Common.Cancel", "Hủy"),
             DefaultButton = ContentDialogButton.Primary,
             XamlRoot = XamlRoot
         };

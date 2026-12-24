@@ -91,11 +91,28 @@ public sealed class DebtService(
                     PaidInstallments: hasProf ? prof.PaidInst : 0));
             }
 
+            var fxRates = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
+            await using (var fxCmd = conn.CreateCommand())
+            {
+                fxCmd.CommandText = "SELECT currency, exchange_rate_snapshot FROM journal_lines WHERE exchange_rate_snapshot != '1' ORDER BY rowid DESC;";
+                await using var fr = await fxCmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                while (await fr.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    var cur = fr.GetString(0);
+                    if (!fxRates.ContainsKey(cur)
+                        && decimal.TryParse(fr.GetString(1), NumberStyles.Number, CultureInfo.InvariantCulture, out var parsed)
+                        && parsed > 0m)
+                    {
+                        fxRates[cur] = parsed;
+                    }
+                }
+            }
+
             var comparison = SimulatePayoffComparison(debts, Math.Max(0L, extraMonthlyPaymentMinor));
             return Result<DebtDashboardOverview>.Ok(new DebtDashboardOverview(
                 BaseCurrency: baseCurrency,
-                TotalDebtMinor: debts.Sum(d => d.CurrentBalanceMinor),
-                TotalMinimumPaymentMinor: debts.Sum(d => d.MinimumPaymentMinor),
+                TotalDebtMinor: debts.Sum(d => ConvertToBaseMinor(d.CurrentBalanceMinor, d.Currency, baseCurrency, fxRates)),
+                TotalMinimumPaymentMinor: debts.Sum(d => ConvertToBaseMinor(d.MinimumPaymentMinor, d.Currency, baseCurrency, fxRates)),
                 Debts: debts,
                 Comparison: comparison));
         }
@@ -284,5 +301,21 @@ public sealed class DebtService(
         }
 
         return candidate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    }
+
+    private static long ConvertToBaseMinor(long amountMinor, string currency, string baseCurrency, IReadOnlyDictionary<string, decimal> fxRates)
+    {
+        if (string.Equals(currency, baseCurrency, StringComparison.OrdinalIgnoreCase)) return amountMinor;
+        if (!fxRates.TryGetValue(currency, out var rate) || rate <= 0m)
+        {
+            rate = string.Equals(currency, "USD", StringComparison.OrdinalIgnoreCase) && string.Equals(baseCurrency, "VND", StringComparison.OrdinalIgnoreCase)
+                ? 25000m
+                : string.Equals(currency, "VND", StringComparison.OrdinalIgnoreCase) && string.Equals(baseCurrency, "USD", StringComparison.OrdinalIgnoreCase)
+                    ? 0.00004m
+                    : 1m;
+        }
+        var srcScale = string.Equals(currency, "USD", StringComparison.OrdinalIgnoreCase) ? 100m : 1m;
+        var dstScale = string.Equals(baseCurrency, "USD", StringComparison.OrdinalIgnoreCase) ? 100m : 1m;
+        return (long)Math.Round((amountMinor / srcScale) * rate * dstScale, MidpointRounding.AwayFromZero);
     }
 }

@@ -641,4 +641,139 @@
   <data name="Settings.SwitchVaultBtn" xml:space="preserve">
     <value>Chuyển két</value>
   </data>
+  <data name="Forecast.Dialog.EventName" xml:space="preserve">
+    <value>Tên sự kiện giả định</value>
+  </data>
+  <data name="Forecast.Dialog.EventNamePlaceholder" xml:space="preserve">
+    <value>Ví dụ: Mua laptop / Thưởng Tết</value>
+  </data>
+  <data name="Forecast.Dialog.EventType" xml:space="preserve">
+    <value>Loại sự kiện</value>
+  </data>
+  <data name="Forecast.Dialog.Installment" xml:space="preserve">
+    <value>Trả góp</value>
+  </data>
+  <data name="Forecast.Dialog.MonthlyAmount" xml:space="preserve">
+    <value>Số tiền mỗi tháng</value>
+  </data>
+  <data name="Forecast.Dialog.DurationMonths" xml:space="preserve">
+    <value>Số tháng áp dụng</value>
+  </data>
+  <data name="TitleBar.PrivacyMaskOnTooltip" xml:space="preserve">
+    <value>Ẩn số tiền (Ctrl+Shift+M)</value>
+  </data>
+  <data name="TitleBar.PrivacyMaskOffTooltip" xml:space="preserve">
+    <value>Hiện số tiền (Ctrl+Shift+M)</value>
+  </data>
+  <data name="Budgets.PerDaySuffix" xml:space="preserve">
+    <value>/ngày</value>
+  </data>
+  <data name="Debts.RevolvingLabel" xml:space="preserve">
+    <value>Dư nợ quay vòng</value>
+  </data>
+  <data name="Debts.AprUnit" xml:space="preserve">
+    <value>%/năm</value>
+  </data>
+  <data name="Debts.InstallmentProgress" xml:space="preserve">
+    <value>{0}/{1} kỳ</value>
+  </data>
+  <data name="Dashboard.Encryption.Unencrypted" xml:space="preserve">
+    <value>Chưa mã hóa</value>
+  </data>
+  <data name="Assets.Dialog.Quantity" xml:space="preserve">
+    <value>Số lượng nắm giữ</value>
+  </data>
+  <data name="Assets.Dialog.UnitPrice" xml:space="preserve">
+    <value>Đơn giá thị trường hiện tại</value>
+  </data>
+  <data name="Assets.Dialog.UpdateTitle" xml:space="preserve">
+    <value>Cập nhật giá thị trường — {0}</value>
+  </data>
+  <data name="Receipts.PreviewMeta" xml:space="preserve">
+    <value>Bút toán: {0} · {1} · {2:N0} B · SHA256: {3}…</value>
+  </data>
+  <data name="Receipts.Dialog.LinkedEntry" xml:space="preserve">
+    <value>Giao dịch liên kết</value>
+  </data>
+  <data name="Receipts.Dialog.FileLabel" xml:space="preserve">
+    <value>File ảnh / PDF hóa đơn (.png, .jpg, .webp, .pdf)</value>
+  </data>
+  <data name="Receipts.Dialog.FilePlaceholder" xml:space="preserve">
+    <value>Bấm Chọn file...</value>
+  </data>
+  <data name="Receipts.DeleteTitle" xml:space="preserve">
+    <value>Xóa hóa đơn mã hóa?</value>
+  </data>
+  <data name="Receipts.DeleteMessage" xml:space="preserve">
+    <value>Xác nhận xóa vĩnh viễn tệp hóa đơn mã hóa này? Thao tác không thể hoàn tác.</value>
+  </data>
+  <data name="Import.Error.SelectAccounts" xml:space="preserve">
+    <value>Vui lòng chọn đầy đủ Tài khoản đích và Tài khoản đối ứng.</value>
+  </data>
+  <data name="Import.Error.SameAccounts" xml:space="preserve">
+    <value>Tài khoản đích và Tài khoản đối ứng không được trùng nhau.</value>
+  </data>
+  <data name="Import.Error.InvalidDate" xml:space="preserve">
+    <value>Ngày không hợp lệ</value>
+  </data>
+  <data name="Import.Error.InvalidAmount" xml:space="preserve">
+    <value>Số tiền không hợp lệ</value>
+  </data>
+  <data name="Import.RuleDialog.Name" xml:space="preserve">
+    <value>Tên quy tắc</value>
+  </data>
+  <data name="Import.RuleDialog.Pattern" xml:space="preserve">
+    <value>Mẫu khớp</value>
+  </data>
+  <data name="Import.RuleDialog.Operator" xml:space="preserve">
+    <value>Toán tử</value>
+  </data>
+  <data name="Import.RuleDialog.TargetCategory" xml:space="preserve">
+    <value>Danh mục đích</value>
+  </data>
+  <data name="TitleBar.UpdateAvailable" xml:space="preserve">
+    <value>Cập nhật v{0}</value>
+  </data>
+  <data name="TitleBar.UpdateAvailableTooltip" xml:space="preserve">
+    <value>Có phiên bản mới v{0} — bấm để cài đặt tự động</value>
+  </data>
+  <data name="Transactions.EditBtn" xml:space="preserve">
+    <value>Sửa</value>
+  </data>
+  <data name="Transactions.EditTitle" xml:space="preserve">
+    <value>Sửa bút toán</value>
+  </data>
+  <data name="Transactions.UpdatedSuccess" xml:space="preserve">
+    <value>Đã cập nhật bút toán.</value>
+  </data>
+  <data name="Transactions.UnreconcileBtn" xml:space="preserve">
+    <value>Mở khóa</value>
+  </data>
+  <data name="Transactions.UnreconcileTitle" xml:space="preserve">
+    <value>Mở khóa đối soát?</value>
+  </data>
+  <data name="Transactions.UnreconcileMessage" xml:space="preserve">
+    <value>Bút toán sẽ quay về trạng thái Đã ghi sổ để chỉnh sửa. Thao tác này sẽ được ghi vào Nhật ký kiểm toán.</value>
+  </data>
+  <data name="Transactions.UnreconciledSuccess" xml:space="preserve">
+    <value>Đã mở khóa đối soát bút toán.</value>
+  </data>
+  <data name="Forecast.ScenarioNameField" xml:space="preserve">
+    <value>Tên kịch bản</value>
+  </data>
+  <data name="Forecast.ScenarioNamePlaceholder" xml:space="preserve">
+    <value>VD: Mua nhà 2027 / Đổi việc</value>
+  </data>
+  <data name="Forecast.NewScenarioTitle" xml:space="preserve">
+    <value>Tạo kịch bản dự báo mới</value>
+  </data>
+  <data name="Categories.ParentField" xml:space="preserve">
+    <value>Danh mục cha (tùy chọn)</value>
+  </data>
+  <data name="Categories.NoParent" xml:space="preserve">
+    <value>— Không có (Danh mục gốc) —</value>
+  </data>
+  <data name="QuickTx.Description" xml:space="preserve">
+    <value>Diễn giải</value>
+  </data>
 </root>

@@ -3,6 +3,26 @@
 All notable changes to **LedgerVault** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-12-24
+
+### Stability, Accounting & Security Hardening (Before / After)
+- **Double-Entry Reversal Accuracy:** Fixed double-subtraction on reversed entries across `AccountService`, `FinancialHealthService`, and `BudgetService` (`je.status IN ('POSTED', 'RECONCILED', 'REVERSED')`) so original + reversal always net to exact `0`.
+- **Cross-Machine Backup v2 & 256-Bit Recovery:** `.lvbackup` v2 packages now bundle the vault master key inside the password-encrypted ZIP and automatically re-wrap it into local DPAPI on restore; upgraded new Recovery Keys to full 256-bit entropy (backward-compatible with legacy 64-bit keys) and wired DPAPI re-wrap on Recovery Key unlock.
+- **End-to-End Silent Auto-Update:** Added background update check + TitleBar badge, graceful `ForceExitForUpdate()` before silent install, Inno Setup `[Run]` `skipifnotsilent` auto-relaunch, and automatic `CleanupDownloadedInstallersAsync()` on startup to delete `LedgerVault-Setup-*.exe` after installation completes.
+- **Memory & File Guard Hygiene:** Wired `IFileSystemGuard` / `ISafePathValidator` across external Import, Backup/Restore, CSV/Excel/PDF Export, Receipt source, and Installer launch paths; enforced `ZeroMemory` in `finally` for all VMK buffers; cleared Receipt LRU cache on `AppLockService.LockAsync` and window close; persisted PIN lockout state across restarts; added CSV formula-injection neutralization and `VerifyPinOnlyAsync` for vault deletion.
+- **Multi-Currency & Signed Statement Import:** Preserved inflow/outflow sign (`IsInflow`) in `StatementImportService`, populated `import_batches`, added `RefCodeColumnIndex`, and computed multi-currency Net Worth, Assets, Debts, and Essential Runway using `base_amount_minor`.
+- **PRD M1 Compliance:** Removed Force-Delete on accounts with entries (Archive-only with `LEDGER_ACCOUNT_HAS_ENTRIES`).
+
+### UI, Workflows & Blueprint Completions
+- **Transactions:** Added Edit entry (for `POSTED`), Unlock reconciliation (`Unreconcile`, with `RECONCILE_UNLOCK` audit log), Split line atomic updates, and `offset` pagination.
+- **Forecast & Categories:** Fixed `ToggleSwitch` infinite simulation loop on `ForecastPage`; added multi-scenario CRUD (`ScenarioCombo`, create/delete non-baseline scenarios); added parent/child category hierarchy (`parent_id`) in `CategoriesPage` and FK protection against `auto_rules`/child categories.
+- **Shell, Theme Obsidian Vault & i18n:** Fixed dead `ErrorState` "Copy details" button, `Ctrl+K` Command Palette double-click navigation, TitleBar Privacy Mask toggle + `Ctrl+,` / `Ctrl+S` shortcuts, `_appWindow.Closing` dirty-state guard, dynamic P&L brush (`PnlBrushConverter`), formatted Import Preview currency, and `ThemeService.ResolveColor` on `RecurringPage` calendar; subscribed 6 ViewModels to `MaskChanged`/`LanguageChanged`/`ActiveVaultChanged` (`IDisposable`) and implemented `IPageShortcutTarget` across data pages; synchronized `585` `vi`/`en` keys.
+
+### Refactored & Verified
+- Renamed 6 legacy Phase/Slice-numbered interface and test files to Clean Architecture domain names (`LedgerAndSecurityInterfaces.cs`, `VaultAndLockInterfaces.cs`, `ImportBudgetRecurringInterfaces.cs`, `WealthForecastReceiptInterfaces.cs`, `VaultAndLockIntegrationTests.cs`, `WealthAndBudgetServiceTests.cs`).
+- Updated `.github/workflows/release.yml` to probe Inno Setup `7 → 6` and sign `LedgerVault-Setup-*.exe` when signing secrets are configured.
+- Expanded test suite to **68/68 passing** (`52` Unit, `12` Integration, `4` Architecture) with `0` warnings and `0` NuGet vulnerabilities.
+
 ## [1.1.0] - 2026-12-23
 
 ### Highlights

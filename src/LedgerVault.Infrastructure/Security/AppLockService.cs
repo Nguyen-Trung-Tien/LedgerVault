@@ -19,7 +19,9 @@ public sealed class AppLockService(
     IAuditLogService auditLogService,
     IAppPaths appPaths,
     ILogger<AppLockService> logger,
-    int pbkdf2Iterations = AppLockService.DefaultIterations) : IAppLockService
+    int pbkdf2Iterations = AppLockService.DefaultIterations,
+    IKeyStore? keyStore = null,
+    IReceiptVaultService? receiptVaultService = null) : IAppLockService
 {
     public const int DefaultIterations = 210_000;
     public const int MinIterations = 10_000;
@@ -27,6 +29,7 @@ public sealed class AppLockService(
     private const int HashSizeBytes = 32;
     private const int MaxAttemptsBeforeLockout = 5;
     private const string PinSecretName = "pin.v1";
+    private const string LockoutSecretName = "pin.lockout.v1";
 
     private static readonly int[] LockoutBackoffSeconds = [30, 120, 600, 1800];
 
@@ -55,6 +58,7 @@ public sealed class AppLockService(
         {
             _lastVaultId = vaultId;
         }
+        await EnsureLockoutLoadedAsync(vaultId, ct).ConfigureAwait(false);
         var hasPin = await secretStore.ExistsAsync(BuildScope(vaultId), PinSecretName, ct).ConfigureAwait(false);
         return BuildState(vaultId, hasPin);
     }
@@ -176,6 +180,12 @@ public sealed class AppLockService(
         CancellationToken ct = default) =>
         await VerifyPinInternalAsync(vaultId, pin, unlockOnSuccess: true, ct).ConfigureAwait(false);
 
+    public async Task<Result<Unit>> VerifyPinOnlyAsync(
+        string vaultId,
+        string pin,
+        CancellationToken ct = default) =>
+        await VerifyPinInternalAsync(vaultId, pin, unlockOnSuccess: false, ct).ConfigureAwait(false);
+
     public async Task<Result<Unit>> UnlockWithRecoveryKeyAsync(
         string vaultId,
         string recoveryKey,
@@ -193,10 +203,24 @@ public sealed class AppLockService(
             return Result<Unit>.Fail(unwrapResult.Error ?? ErrorCatalog.Create(ErrorCodes.CryptoInvalidRecoveryKey));
         }
 
-        // Zero unwrapped VMK immediately after verification.
-        CryptographicOperations.ZeroMemory(unwrapResult.Value);
+        try
+        {
+            // Re-wrap unwrapped VMK into local DPAPI key store so SQLCipher & receipts work after DPAPI key loss.
+            if (keyStore is not null)
+            {
+                var saveRes = await keyStore.SaveVaultKeyAsync(vaultId, unwrapResult.Value, ct).ConfigureAwait(false);
+                if (!saveRes.IsSuccess)
+                {
+                    return saveRes;
+                }
+            }
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(unwrapResult.Value);
+        }
 
-        ClearLockout(vaultId);
+        await ClearLockoutAsync(vaultId, ct).ConfigureAwait(false);
         SetVaultLocked(vaultId, false);
         var hasPin = await secretStore.ExistsAsync(BuildScope(vaultId), PinSecretName, ct).ConfigureAwait(false);
         NotifyStateChanged(vaultId, hasPin);
@@ -236,6 +260,7 @@ public sealed class AppLockService(
     public async Task LockAsync(string vaultId, CancellationToken ct = default)
     {
         SetVaultLocked(vaultId, true);
+        receiptVaultService?.ClearMemoryCache();
         await TryAuditAsync(vaultId, AuditEventCodes.VaultLocked, ct).ConfigureAwait(false);
         var hasPin = await secretStore.ExistsAsync(BuildScope(vaultId), PinSecretName, ct).ConfigureAwait(false);
         NotifyStateChanged(vaultId, hasPin);
@@ -252,6 +277,7 @@ public sealed class AppLockService(
             return Result<Unit>.Fail(vaultErr);
         }
 
+        await EnsureLockoutLoadedAsync(vaultId, ct).ConfigureAwait(false);
         var remaining = GetRemainingLockoutSeconds(vaultId);
         if (remaining > 0)
         {
@@ -262,7 +288,7 @@ public sealed class AppLockService(
 
         if (Guards.Pin(pin) is not null)
         {
-            return RegisterFailure(vaultId);
+            return await RegisterFailureAsync(vaultId, ct).ConfigureAwait(false);
         }
 
         var scope = BuildScope(vaultId);
@@ -303,10 +329,10 @@ public sealed class AppLockService(
 
             if (!CryptographicOperations.FixedTimeEquals(candidateHash, expectedHash))
             {
-                return RegisterFailure(vaultId);
+                return await RegisterFailureAsync(vaultId, ct).ConfigureAwait(false);
             }
 
-            ClearLockout(vaultId);
+            await ClearLockoutAsync(vaultId, ct).ConfigureAwait(false);
             if (unlockOnSuccess)
             {
                 SetVaultLocked(vaultId, false);
@@ -325,10 +351,11 @@ public sealed class AppLockService(
         }
     }
 
-    private Result<Unit> RegisterFailure(string vaultId)
+    private async Task<Result<Unit>> RegisterFailureAsync(string vaultId, CancellationToken ct)
     {
         int remainingSeconds = 0;
         int failedCount;
+        LockoutTracker snapshot;
         lock (_trackerLock)
         {
             if (!_trackers.TryGetValue(vaultId, out var tracker))
@@ -347,8 +374,16 @@ public sealed class AppLockService(
                 tracker.LockedOutUntilUtc = DateTimeOffset.UtcNow.AddSeconds(remainingSeconds);
                 tracker.LockoutCount++;
             }
+
+            snapshot = new LockoutTracker
+            {
+                FailedAttempts = tracker.FailedAttempts,
+                LockoutCount = tracker.LockoutCount,
+                LockedOutUntilUtc = tracker.LockedOutUntilUtc
+            };
         }
 
+        await PersistLockoutAsync(vaultId, snapshot, ct).ConfigureAwait(false);
         NotifyStateChanged(vaultId, hasPin: true);
 
         if (remainingSeconds > 0)
@@ -371,6 +406,79 @@ public sealed class AppLockService(
         lock (_trackerLock)
         {
             _trackers.Remove(vaultId);
+        }
+    }
+
+    private async Task ClearLockoutAsync(string vaultId, CancellationToken ct)
+    {
+        ClearLockout(vaultId);
+        try
+        {
+            await secretStore.DeleteSecretAsync(BuildScope(vaultId), LockoutSecretName, ct).ConfigureAwait(false);
+        }
+        catch
+        {
+            // Ignore lockout cleanup errors.
+        }
+    }
+
+    private async Task EnsureLockoutLoadedAsync(string vaultId, CancellationToken ct)
+    {
+        lock (_trackerLock)
+        {
+            if (_trackers.ContainsKey(vaultId))
+            {
+                return;
+            }
+        }
+
+        try
+        {
+            var res = await secretStore.RetrieveSecretAsync(BuildScope(vaultId), LockoutSecretName, ct).ConfigureAwait(false);
+            if (!res.IsSuccess || res.Value is null)
+            {
+                return;
+            }
+
+            try
+            {
+                var persisted = JsonSerializer.Deserialize<LockoutTracker>(res.Value);
+                if (persisted is not null)
+                {
+                    lock (_trackerLock)
+                    {
+                        _trackers.TryAdd(vaultId, persisted);
+                    }
+                }
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(res.Value);
+            }
+        }
+        catch
+        {
+            // Ignore corrupt/missing lockout metadata.
+        }
+    }
+
+    private async Task PersistLockoutAsync(string vaultId, LockoutTracker tracker, CancellationToken ct)
+    {
+        try
+        {
+            var bytes = JsonSerializer.SerializeToUtf8Bytes(tracker);
+            try
+            {
+                await secretStore.StoreSecretAsync(BuildScope(vaultId), LockoutSecretName, bytes, ct).ConfigureAwait(false);
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(bytes);
+            }
+        }
+        catch
+        {
+            // Do not block PIN flow on lockout persistence failure.
         }
     }
 

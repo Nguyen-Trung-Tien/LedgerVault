@@ -71,6 +71,56 @@ public sealed class SafePathValidator : ISafePathValidator
         return Result<string>.Ok(normalizedCandidate);
     }
 
+    public Result<string> ValidateExternalPath(
+        string candidatePath,
+        IReadOnlyCollection<string>? allowedExtensions = null)
+    {
+        if (string.IsNullOrWhiteSpace(candidatePath))
+        {
+            return Result<string>.Fail(ErrorCodes.IoPathTraversal, ErrorI18nKeys.IoPathTraversal);
+        }
+
+        if (candidatePath.Contains('\0', StringComparison.Ordinal))
+        {
+            return Result<string>.Fail(ErrorCodes.IoPathTraversal, ErrorI18nKeys.IoPathTraversal);
+        }
+
+        // Block NTFS Alternate Data Streams (ignore drive colon at index 1 like "C:\")
+        var colonIndex = candidatePath.IndexOf(':', 2);
+        if (colonIndex >= 0)
+        {
+            return Result<string>.Fail(ErrorCodes.IoPathTraversal, ErrorI18nKeys.IoPathTraversal);
+        }
+
+        string normalizedCandidate;
+        try
+        {
+            normalizedCandidate = Path.GetFullPath(candidatePath);
+        }
+        catch (Exception)
+        {
+            return Result<string>.Fail(ErrorCodes.IoPathTraversal, ErrorI18nKeys.IoPathTraversal);
+        }
+
+        var fileNameWithoutExt = Path.GetFileNameWithoutExtension(normalizedCandidate);
+        if (!string.IsNullOrEmpty(fileNameWithoutExt) && ReservedDeviceNames.Contains(fileNameWithoutExt))
+        {
+            return Result<string>.Fail(ErrorCodes.IoPathTraversal, ErrorI18nKeys.IoPathTraversal);
+        }
+
+        if (allowedExtensions is { Count: > 0 })
+        {
+            var ext = Path.GetExtension(normalizedCandidate);
+            if (string.IsNullOrEmpty(ext) ||
+                !allowedExtensions.Any(a => string.Equals(a, ext, StringComparison.OrdinalIgnoreCase)))
+            {
+                return Result<string>.Fail(ErrorCodes.IoPathTraversal, ErrorI18nKeys.IoPathTraversal);
+            }
+        }
+
+        return Result<string>.Ok(normalizedCandidate);
+    }
+
     public bool HasValidMagicBytes(ReadOnlySpan<byte> headerBytes, string extension) =>
         extension.Trim().ToLowerInvariant() switch
         {

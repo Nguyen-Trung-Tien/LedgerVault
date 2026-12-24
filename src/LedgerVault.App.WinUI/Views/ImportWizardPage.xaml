@@ -6,6 +6,7 @@
     xmlns:iface="using:LedgerVault.Application.Interfaces"
     xmlns:layout="using:LedgerVault.App.WinUI.Controls.Layout"
     xmlns:shared="using:LedgerVault.App.WinUI.Controls.Shared"
+    xmlns:vm="using:LedgerVault.App.WinUI.ViewModels"
     Background="{ThemeResource Brush.Canvas}">
 
     <layout:AdaptivePageShell x:Name="PageShell">
@@ -196,7 +197,7 @@
                                       ScrollViewer.VerticalScrollBarVisibility="Disabled"
                                       ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                                 <ListView.ItemTemplate>
-                                    <DataTemplate x:DataType="iface:ImportPreviewRow">
+                                    <DataTemplate x:DataType="vm:ImportPreviewRowDisplay">
                                         <Grid Padding="6,6" ColumnSpacing="10">
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="86" />
@@ -209,7 +210,7 @@
                                                 <TextBlock Text="{x:Bind Description}" FontSize="12.5" TextTrimming="CharacterEllipsis" />
                                                 <TextBlock Text="{x:Bind MatchedCategoryName}" FontSize="11" Foreground="{ThemeResource Brush.Accent.Signature}" />
                                             </StackPanel>
-                                            <TextBlock Grid.Column="2" Text="{x:Bind AmountMinor}" Style="{StaticResource TabularValueTextStyle}" FontSize="12" FontWeight="SemiBold" />
+                                            <TextBlock Grid.Column="2" Text="{x:Bind FormattedAmount}" Style="{StaticResource TabularValueTextStyle}" FontSize="12" FontWeight="SemiBold" />
                                             <TextBlock Grid.Column="3" Text="{x:Bind ErrorReason}" FontSize="11" Foreground="{ThemeResource Brush.Status.Expense}" />
                                         </Grid>
                                     </DataTemplate>
@@ -249,7 +250,7 @@
                                             <TextBlock Text="{x:Bind Name}" FontWeight="SemiBold" FontSize="12.5" />
                                             <TextBlock Text="{x:Bind MatchPattern}" FontFamily="{StaticResource Font.Mono}" FontSize="11" Foreground="{ThemeResource Brush.Text.Secondary}" />
                                         </StackPanel>
-                                        <Button Grid.Column="1" Style="{StaticResource LedgerDangerButtonStyle}" MinHeight="30" Height="30" MinWidth="32" Padding="0" Tag="{x:Bind Id}" Click="OnDeleteRuleClick" ToolTipService.ToolTip="Xóa quy tắc">
+                                        <Button Grid.Column="1" Style="{StaticResource LedgerDangerButtonStyle}" MinHeight="30" Height="30" MinWidth="32" Padding="0" Tag="{x:Bind Id}" Click="OnDeleteRuleClick" AutomationProperties.Name="{x:Bind Name}">
                                             <FontIcon Glyph="&#xE74D;" FontSize="12" />
                                         </Button>
                                     </Grid>

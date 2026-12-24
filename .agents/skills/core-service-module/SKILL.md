@@ -20,8 +20,10 @@ Khi thêm hoặc mở rộng một nghiệp vụ trong `LedgerVault.Domain`, `Le
 4. **Infrastructure (`LedgerVault.Infrastructure`):**
    - 100% SQL parameterized (`SqliteParameter`).
    - Ghi DB đi qua **Single-Writer Gate** (`SemaphoreSlim(1,1)`) và dùng Optimistic Locking (`version`) cho câu lệnh `UPDATE`.
-   - Đường dẫn file đi qua `SafePathValidator`.
+   - Đường dẫn file đi qua `SafePathValidator` / `IFileSystemGuard` (kể cả file ngoài từ Picker/Import/Export/Backup/Updater).
+   - **Bất biến Double-Entry Reversal:** Mọi truy vấn tổng hợp số dư tài khoản, dòng tiền và ngân sách bắt buộc dùng `je.status IN ('POSTED', 'RECONCILED', 'REVERSED')` (chỉ loại trừ `DRAFT` và `VOIDED`) để bút toán gốc và bút toán đảo triệt tiêu về đúng `0` (tránh trừ kép).
+   - **Đa tiền tệ & Import:** Mọi tổng hợp Net Worth/Tài sản/Nợ/Ngân sách dùng `base_amount_minor` hoặc quy đổi về `vault_metadata.base_currency`; khi import sao kê không gọi `Math.Abs` trước khi lưu dấu `IsInflow` và luôn ghi nhận bảng `import_batches`.
    - Dùng `await using`/`using` cho mọi `SqliteConnection`/`Stream`.
-5. **Unit Tests:**
-   - Viết test happy-path, validation error, cân đối kế toán kép (`Σ Debit == Σ Credit`), cancellation, và optimistic lock conflict.
+5. **Unit & Integration Tests:**
+   - Viết test happy-path, validation error, cân đối kế toán kép (`Σ Debit == Σ Credit`), assert số dư bằng `0` sau khi `ReverseEntryAsync`, cancellation, và optimistic lock conflict.
 6. **Xác nhận:** Chạy `scripts/verify.ps1` (hoặc `dotnet build` + `dotnet test`).

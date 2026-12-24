@@ -14,6 +14,7 @@
             <KeyboardAccelerator Key="K" Modifiers="Control" Invoked="OnCommandPaletteShortcut" />
             <KeyboardAccelerator Key="N" Modifiers="Control" Invoked="OnQuickNewTransactionShortcut" />
             <KeyboardAccelerator Key="F" Modifiers="Control" Invoked="OnFocusSearchShortcut" />
+            <KeyboardAccelerator Key="S" Modifiers="Control" Invoked="OnSaveShortcut" />
             <KeyboardAccelerator Key="L" Modifiers="Control" Invoked="OnLockShortcut" />
             <KeyboardAccelerator Key="M" Modifiers="Control,Shift" Invoked="OnPrivacyMaskShortcut" />
             <KeyboardAccelerator Key="F5" Invoked="OnRefreshShortcut" />
@@ -102,6 +103,36 @@
             </Button>
 
             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <Button x:Name="UpdateAvailableButton"
+                        Visibility="Collapsed"
+                        Background="{ThemeResource Brush.Badge.EmeraldBg}"
+                        BorderBrush="{ThemeResource Brush.Accent.Emerald}"
+                        BorderThickness="1"
+                        CornerRadius="{StaticResource Radius.XS}"
+                        Height="28"
+                        MinHeight="28"
+                        Padding="8,0"
+                        VerticalAlignment="Center"
+                        Click="OnUpdateAvailableClick">
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                        <FontIcon Glyph="&#xE896;" FontSize="11.5" Foreground="{ThemeResource Brush.Accent.Emerald}" />
+                        <TextBlock x:Name="UpdateAvailableButtonText"
+                                   FontSize="11.5"
+                                   FontWeight="SemiBold"
+                                   Foreground="{ThemeResource Brush.Accent.Emerald}" />
+                    </StackPanel>
+                </Button>
+                <Button x:Name="PrivacyMaskTitleBarButton"
+                        Style="{StaticResource LedgerButtonStyle}"
+                        Height="28"
+                        MinHeight="28"
+                        MinWidth="30"
+                        Padding="6,0"
+                        VerticalAlignment="Center"
+                        AutomationProperties.Name="Toggle Privacy Mask"
+                        Click="OnPrivacyMaskButtonClick">
+                    <FontIcon x:Name="PrivacyMaskTitleBarIcon" Glyph="&#xE7B3;" FontSize="12" />
+                </Button>
                 <Button x:Name="QuickAddTitleBarButton"
                         Style="{StaticResource LedgerPrimaryButtonStyle}"
                         Height="28"

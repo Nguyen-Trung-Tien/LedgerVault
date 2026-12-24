@@ -72,6 +72,23 @@ public partial class App : Microsoft.UI.Xaml.Application
         _mainWindow.Closed += OnMainWindowClosed;
         _mainWindow.Activate();
 
+        // Automatically remove any downloaded Setup .exe left in Temp\updates after silent update completes.
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                var updater = Services.GetService<IAppUpdateService>();
+                if (updater is not null)
+                {
+                    await updater.CleanupDownloadedInstallersAsync().ConfigureAwait(false);
+                }
+            }
+            catch
+            {
+                // Best-effort post-update cleanup; never disrupt startup.
+            }
+        });
+
         _logger?.LogInformation("LedgerVault main window activated.");
     }
 

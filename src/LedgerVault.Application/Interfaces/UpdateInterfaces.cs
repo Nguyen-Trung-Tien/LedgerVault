@@ -41,5 +41,7 @@ public interface IAppUpdateService
         Action releaseSingleInstanceMutex,
         CancellationToken ct = default);
 
+    Task<int> CleanupDownloadedInstallersAsync(CancellationToken ct = default);
+
     bool VerifySha256(string filePath, string expectedHexSha256);
 }

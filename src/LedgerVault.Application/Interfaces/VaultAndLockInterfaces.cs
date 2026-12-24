@@ -79,6 +79,11 @@ public interface IAppLockService
         string pin,
         CancellationToken ct = default);
 
+    Task<Result<Unit>> VerifyPinOnlyAsync(
+        string vaultId,
+        string pin,
+        CancellationToken ct = default);
+
     Task<Result<Unit>> UnlockWithRecoveryKeyAsync(
         string vaultId,
         string recoveryKey,

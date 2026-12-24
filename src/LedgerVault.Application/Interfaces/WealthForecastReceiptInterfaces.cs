@@ -143,14 +143,39 @@ public sealed record ForecastSimulationResult(
     IReadOnlyList<ScenarioItem> Items,
     IReadOnlyList<ForecastMonthPoint> Months);
 
+public sealed record ForecastScenarioSummary(
+    string Id,
+    string Name,
+    int HorizonMonths,
+    long SafetyBufferMinor,
+    bool IsBaseline,
+    string UpdatedAt);
+
 public interface IForecastService
 {
+    Task<Result<IReadOnlyList<ForecastScenarioSummary>>> ListScenariosAsync(
+        string vaultId,
+        CancellationToken ct = default);
+
+    Task<Result<ForecastScenarioSummary>> CreateScenarioAsync(
+        string vaultId,
+        string name,
+        int horizonMonths = 6,
+        long safetyBufferMinor = 0,
+        CancellationToken ct = default);
+
+    Task<Result<Unit>> DeleteScenarioAsync(
+        string vaultId,
+        string scenarioId,
+        CancellationToken ct = default);
+
     Task<Result<ForecastSimulationResult>> SimulateAsync(
         string vaultId,
         int horizonMonths = 6,
         long safetyBufferMinor = 0,
         IReadOnlySet<string>? disabledItemIds = null,
-        CancellationToken ct = default);
+        CancellationToken ct = default,
+        string? scenarioId = null);
 
     Task<Result<ScenarioItem>> AddScenarioItemAsync(
         string vaultId,
@@ -159,7 +184,8 @@ public interface IForecastService
         long amountMinor,
         string startMonth,
         int durationMonths,
-        CancellationToken ct = default);
+        CancellationToken ct = default,
+        string? scenarioId = null);
 
     Task<Result<Unit>> DeleteScenarioItemAsync(string vaultId, string itemId, CancellationToken ct = default);
 }

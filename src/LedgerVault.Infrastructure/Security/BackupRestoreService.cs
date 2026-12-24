@@ -21,10 +21,13 @@ public sealed class BackupRestoreService(
     IVaultCryptoService vaultCryptoService,
     IAppPaths appPaths,
     IAuditLogService auditLogService,
-    ILogger<BackupRestoreService> logger) : IBackupRestoreService
+    ILogger<BackupRestoreService> logger,
+    IKeyStore? keyStore = null,
+    IFileSystemGuard? fileSystemGuard = null) : IBackupRestoreService
 {
     private const int BackupFormatVersionV2 = 2;
     private const string DbEntryName = "ledger.db";
+    private const string VmkEntryName = "vault.vmk";
     private const string ManifestEntryName = "manifest.json";
     private const string ReceiptsPrefix = "receipts/";
 
@@ -36,7 +39,8 @@ public sealed class BackupRestoreService(
         string CreatedAtUtc,
         string DbSha256,
         long DbSizeBytes,
-        IReadOnlyList<BackupReceiptManifestItem> Receipts);
+        IReadOnlyList<BackupReceiptManifestItem> Receipts,
+        string? VmkSha256 = null);
 
     private sealed record ExportLedgerRow(
         string EntryDate,
@@ -67,6 +71,14 @@ public sealed class BackupRestoreService(
         {
             return Result<BackupResult>.Fail(pwdError);
         }
+
+        var pathGuardRes = await ValidateExternalOutputPathAsync(destinationFilePath, [".lvbackup"], ct).ConfigureAwait(false);
+        if (!pathGuardRes.IsSuccess || pathGuardRes.Value is null)
+        {
+            return Result<BackupResult>.Fail(pathGuardRes.Error ?? ErrorCatalog.Create(ErrorCodes.IoPathTraversal));
+        }
+
+        destinationFilePath = pathGuardRes.Value;
 
         Directory.CreateDirectory(appPaths.TempDirectory);
         var tempPlainSnapshot = Path.Combine(appPaths.TempDirectory, $"backup_snap_{Guid.NewGuid():N}.db");
@@ -130,6 +142,27 @@ public sealed class BackupRestoreService(
                     }
                 }
 
+                // 2b. Include vault VMK inside the password-encrypted v2 ZIP so restore works on a new machine / after Windows reinstall.
+                string? vmkSha256 = null;
+                if (keyStore is not null)
+                {
+                    var keyRes = await keyStore.GetOrCreateVaultKeyAsync(vaultId, ct).ConfigureAwait(false);
+                    if (keyRes.IsSuccess && keyRes.Value is not null)
+                    {
+                        try
+                        {
+                            vmkSha256 = Convert.ToHexString(SHA256.HashData(keyRes.Value));
+                            var vmkEntry = archive.CreateEntry(VmkEntryName, CompressionLevel.NoCompression);
+                            await using var vmkStream = vmkEntry.Open();
+                            await vmkStream.WriteAsync(keyRes.Value, ct).ConfigureAwait(false);
+                        }
+                        finally
+                        {
+                            CryptographicOperations.ZeroMemory(keyRes.Value);
+                        }
+                    }
+                }
+
                 // 3. Add manifest.json with integrity hashes
                 var manifest = new BackupManifest(
                     FormatVersion: BackupFormatVersionV2,
@@ -137,7 +170,8 @@ public sealed class BackupRestoreService(
                     CreatedAtUtc: nowUtc,
                     DbSha256: dbSha256,
                     DbSizeBytes: dbBytes.LongLength,
-                    Receipts: receiptItems);
+                    Receipts: receiptItems,
+                    VmkSha256: vmkSha256);
 
                 var manifestEntry = archive.CreateEntry(ManifestEntryName, CompressionLevel.Optimal);
                 await using (var ms = manifestEntry.Open())
@@ -195,6 +229,14 @@ public sealed class BackupRestoreService(
             return Result<Unit>.Fail(pwdError);
         }
 
+        var srcGuardRes = await ValidateExternalInputPathAsync(sourceBackupPath, [".lvbackup"], ct).ConfigureAwait(false);
+        if (!srcGuardRes.IsSuccess || srcGuardRes.Value is null)
+        {
+            return Result<Unit>.Fail(srcGuardRes.Error ?? ErrorCatalog.Create(ErrorCodes.IoPathTraversal));
+        }
+
+        sourceBackupPath = srcGuardRes.Value;
+
         Directory.CreateDirectory(appPaths.TempDirectory);
         var tempDecrypted = Path.Combine(appPaths.TempDirectory, $"restore_raw_{Guid.NewGuid():N}.bin");
         var tempExtractDir = Path.Combine(appPaths.TempDirectory, $"restore_ext_{Guid.NewGuid():N}");
@@ -220,6 +262,7 @@ public sealed class BackupRestoreService(
 
             var isZipV2 = await IsZipArchiveAsync(tempDecrypted, ct).ConfigureAwait(false);
             string restoredDbCandidatePath;
+            string? extractedVmkPath = null;
 
             if (isZipV2)
             {
@@ -232,6 +275,11 @@ public sealed class BackupRestoreService(
                 }
 
                 restoredDbCandidatePath = extractResult.Value;
+                var candidateVmk = Path.Combine(tempExtractDir, VmkEntryName);
+                if (File.Exists(candidateVmk))
+                {
+                    extractedVmkPath = candidateVmk;
+                }
             }
             else
             {
@@ -251,8 +299,27 @@ public sealed class BackupRestoreService(
                     File.Copy(dbPath, preRestore, overwrite: true);
                 }
 
-                // Clear SQLite pools before replacing file
+                // Clear SQLite pools before replacing key & database file
                 Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+
+                // Re-wrap backup VMK into local DPAPI key store so cross-machine / post-reinstall restore opens SQLCipher & receipts cleanly.
+                if (extractedVmkPath is not null && keyStore is not null)
+                {
+                    var vmkBytes = await File.ReadAllBytesAsync(extractedVmkPath, ct).ConfigureAwait(false);
+                    try
+                    {
+                        var saveKeyRes = await keyStore.SaveVaultKeyAsync(vaultId, vmkBytes, ct).ConfigureAwait(false);
+                        if (!saveKeyRes.IsSuccess)
+                        {
+                            return saveKeyRes;
+                        }
+                    }
+                    finally
+                    {
+                        CryptographicOperations.ZeroMemory(vmkBytes);
+                    }
+                }
+
                 File.Copy(restoredDbCandidatePath, dbPath, overwrite: true);
                 TryDeleteTempFile(dbPath + "-wal");
                 TryDeleteTempFile(dbPath + "-shm");
@@ -378,6 +445,14 @@ public sealed class BackupRestoreService(
             return Result<string>.Fail(ErrorCodes.ValidationRequired, ErrorI18nKeys.ValidationRequired);
         }
 
+        var pathGuardRes = await ValidateExternalOutputPathAsync(destinationCsvPath, [".csv"], ct).ConfigureAwait(false);
+        if (!pathGuardRes.IsSuccess || pathGuardRes.Value is null)
+        {
+            return Result<string>.Fail(pathGuardRes.Error ?? ErrorCatalog.Create(ErrorCodes.IoPathTraversal));
+        }
+
+        destinationCsvPath = pathGuardRes.Value;
+
         var rowsRes = await QueryExportRowsAsync(vaultId, ct).ConfigureAwait(false);
         if (!rowsRes.IsSuccess || rowsRes.Value is null)
         {
@@ -426,6 +501,14 @@ public sealed class BackupRestoreService(
         {
             return Result<string>.Fail(ErrorCodes.ValidationRequired, ErrorI18nKeys.ValidationRequired);
         }
+
+        var pathGuardRes = await ValidateExternalOutputPathAsync(destinationXlsxPath, [".xlsx"], ct).ConfigureAwait(false);
+        if (!pathGuardRes.IsSuccess || pathGuardRes.Value is null)
+        {
+            return Result<string>.Fail(pathGuardRes.Error ?? ErrorCatalog.Create(ErrorCodes.IoPathTraversal));
+        }
+
+        destinationXlsxPath = pathGuardRes.Value;
 
         var rowsRes = await QueryExportRowsAsync(vaultId, ct).ConfigureAwait(false);
         if (!rowsRes.IsSuccess || rowsRes.Value is null)
@@ -506,6 +589,14 @@ public sealed class BackupRestoreService(
         {
             return Result<string>.Fail(ErrorCodes.ValidationRequired, ErrorI18nKeys.ValidationRequired);
         }
+
+        var pathGuardRes = await ValidateExternalOutputPathAsync(destinationPdfPath, [".pdf"], ct).ConfigureAwait(false);
+        if (!pathGuardRes.IsSuccess || pathGuardRes.Value is null)
+        {
+            return Result<string>.Fail(pathGuardRes.Error ?? ErrorCatalog.Create(ErrorCodes.IoPathTraversal));
+        }
+
+        destinationPdfPath = pathGuardRes.Value;
 
         var rowsRes = await QueryExportRowsAsync(vaultId, ct).ConfigureAwait(false);
         if (!rowsRes.IsSuccess || rowsRes.Value is null)
@@ -747,7 +838,79 @@ public sealed class BackupRestoreService(
             }
         }
 
+        if (!string.IsNullOrEmpty(manifest.VmkSha256))
+        {
+            var vmkPath = Path.Combine(extractDir, VmkEntryName);
+            if (!File.Exists(vmkPath))
+            {
+                return ErrorCatalog.Fail<string>(ErrorCodes.CryptoDecryptFailed);
+            }
+
+            var vmkBytes = await File.ReadAllBytesAsync(vmkPath, ct).ConfigureAwait(false);
+            try
+            {
+                var actualVmkHash = Convert.ToHexString(SHA256.HashData(vmkBytes));
+                if (!string.Equals(actualVmkHash, manifest.VmkSha256, StringComparison.OrdinalIgnoreCase))
+                {
+                    return ErrorCatalog.Fail<string>(ErrorCodes.CryptoDecryptFailed);
+                }
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(vmkBytes);
+            }
+        }
+
         return Result<string>.Ok(dbCandidate);
+    }
+
+    private async Task<Result<string>> ValidateExternalOutputPathAsync(
+        string candidatePath,
+        string[] allowedExtensions,
+        CancellationToken ct)
+    {
+        if (fileSystemGuard is not null)
+        {
+            return await fileSystemGuard.ValidateExternalFileAsync(
+                candidatePath,
+                new FileAccessOptions(
+                    AllowedExtensions: allowedExtensions,
+                    MaxSizeBytes: 0,
+                    RequireExists: false,
+                    CheckWritePermission: true),
+                ct).ConfigureAwait(false);
+        }
+
+        if (candidatePath.Contains('\0', StringComparison.Ordinal) || candidatePath.IndexOf(':', 2) >= 0)
+        {
+            return ErrorCatalog.Fail<string>(ErrorCodes.IoPathTraversal);
+        }
+
+        return Result<string>.Ok(Path.GetFullPath(candidatePath));
+    }
+
+    private async Task<Result<string>> ValidateExternalInputPathAsync(
+        string candidatePath,
+        string[] allowedExtensions,
+        CancellationToken ct)
+    {
+        if (fileSystemGuard is not null)
+        {
+            return await fileSystemGuard.ValidateExternalFileAsync(
+                candidatePath,
+                new FileAccessOptions(
+                    AllowedExtensions: allowedExtensions,
+                    MaxSizeBytes: 512L * 1024L * 1024L,
+                    RequireExists: true),
+                ct).ConfigureAwait(false);
+        }
+
+        if (candidatePath.Contains('\0', StringComparison.Ordinal) || candidatePath.IndexOf(':', 2) >= 0)
+        {
+            return ErrorCatalog.Fail<string>(ErrorCodes.IoPathTraversal);
+        }
+
+        return Result<string>.Ok(Path.GetFullPath(candidatePath));
     }
 
     private static void EnsureParentDirectory(string path)
@@ -761,12 +924,17 @@ public sealed class BackupRestoreService(
 
     private static string CsvEscape(string value)
     {
-        if (value.Contains('"') || value.Contains(',') || value.Contains('\n') || value.Contains('\r'))
+        // Neutralize spreadsheet formula injection (=, +, -, @, tab, CR).
+        var safe = value.Length > 0 && value[0] is '=' or '+' or '-' or '@' or '\t' or '\r'
+            ? "'" + value
+            : value;
+
+        if (safe.Contains('"') || safe.Contains(',') || safe.Contains('\n') || safe.Contains('\r'))
         {
-            return $"\"{value.Replace("\"", "\"\"", StringComparison.Ordinal)}\"";
+            return $"\"{safe.Replace("\"", "\"\"", StringComparison.Ordinal)}\"";
         }
 
-        return value;
+        return safe;
     }
 
     private static void TryDeleteTempFile(string path)

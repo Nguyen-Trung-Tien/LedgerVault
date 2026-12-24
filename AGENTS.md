@@ -22,7 +22,7 @@
   - [03-security-permissions.md](.agents/rules/03-security-permissions.md)
   - [04-git-quality-gates.md](.agents/rules/04-git-quality-gates.md)
 - **Skills chuyên biệt (`.agents/skills/`):**
-  - `core-service-module` | `desktop-ui-feature` | `db-migration-safe` | `i18n-sync` | `desktop-qa-memory-audit` | `version-release-templates`
+  - `core-service-module` | `desktop-ui-feature` | `db-migration-safe` | `i18n-sync` | `desktop-qa-memory-audit` | `version-release-templates` | `winui-layout-scroll-audit`
 
 ## Lệnh đỏ không bao giờ được vượt
 1. **CẤM `float`/`double`/`REAL`** cho tiền tệ (chỉ dùng `INTEGER`/`long` đơn vị nhỏ nhất hoặc `TEXT`/`decimal`).

@@ -171,6 +171,40 @@ public sealed class AppUpdateServiceTests
         }
     }
 
+    [Fact]
+    public async Task CleanupDownloadedInstallersAsync_DeletesExeAndDownloadFilesInTempUpdatesOnly()
+    {
+        var tempRoot = Path.Combine(Path.GetTempPath(), $"lv_upd_cleanup_{Guid.NewGuid():N}");
+        var updatesDir = Path.Combine(tempRoot, "temp", "updates");
+        Directory.CreateDirectory(updatesDir);
+        var setupExe = Path.Combine(updatesDir, "LedgerVault-Setup-1.2.0-x64.exe");
+        var partialDownload = Path.Combine(updatesDir, "LedgerVault-Setup-1.2.0-x64.exe.download");
+        var unrelatedOutside = Path.Combine(tempRoot, "keep-me.exe");
+
+        try
+        {
+            await File.WriteAllTextAsync(setupExe, "fake-exe");
+            await File.WriteAllTextAsync(partialDownload, "fake-partial");
+            await File.WriteAllTextAsync(unrelatedOutside, "must-remain");
+
+            var paths = new LedgerVault.Infrastructure.Paths.AppPaths(tempRoot);
+            using var service = new AppUpdateService(paths, null!, NullLogger<AppUpdateService>.Instance);
+
+            var removed = await service.CleanupDownloadedInstallersAsync();
+            Assert.Equal(2, removed);
+            Assert.False(File.Exists(setupExe));
+            Assert.False(File.Exists(partialDownload));
+            Assert.True(File.Exists(unrelatedOutside));
+        }
+        finally
+        {
+            if (Directory.Exists(tempRoot))
+            {
+                Directory.Delete(tempRoot, recursive: true);
+            }
+        }
+    }
+
     private sealed class StubHandler(Func<HttpRequestMessage, HttpResponseMessage> responder) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)

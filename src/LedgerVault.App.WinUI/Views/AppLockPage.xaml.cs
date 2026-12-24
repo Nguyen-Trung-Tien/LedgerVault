@@ -580,7 +580,7 @@ public sealed partial class AppLockPage : Page
                 var deferral = args.GetDeferral();
                 try
                 {
-                    var verify = await _appLockService.VerifyPinAndUnlockAsync(vault.Id, p.Password);
+                    var verify = await _appLockService.VerifyPinOnlyAsync(vault.Id, p.Password);
                     if (!verify.IsSuccess)
                     {
                         errText.Text = _loc.GetString("Error.Crypto.InvalidPin", "Mã PIN không đúng.");

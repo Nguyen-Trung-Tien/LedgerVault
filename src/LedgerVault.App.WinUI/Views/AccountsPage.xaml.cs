@@ -13,13 +13,15 @@ using Microsoft.UI.Xaml.Navigation;
 
 namespace LedgerVault.App.WinUI.Views;
 
-public sealed partial class AccountsPage : Page
+public sealed partial class AccountsPage : Page, IPageShortcutTarget
 {
     public AccountsViewModel ViewModel { get; }
     private readonly LocalizationService _loc;
     private readonly DialogService _dialogService;
     private readonly ToastNotificationService _toast;
     private readonly ICorrelationContext _correlationContext;
+
+    public void OnRefreshShortcut() => _ = ViewModel.LoadAsync();
 
     public AccountsPage()
     {
@@ -510,7 +512,8 @@ public sealed partial class AccountsPage : Page
         }
 
         var errKey = await ViewModel.DeleteAccountAsync(item);
-        if (string.Equals(errKey, "Accounts.Error.InUse", StringComparison.Ordinal))
+        if (string.Equals(errKey, ErrorCodes.LedgerAccountHasEntries, StringComparison.Ordinal)
+            || string.Equals(errKey, "Accounts.Error.InUse", StringComparison.Ordinal))
         {
             await ShowAccountInUseDialogAsync(item);
         }
@@ -518,20 +521,10 @@ public sealed partial class AccountsPage : Page
 
     private async Task ShowAccountInUseDialogAsync(AccountListItem item)
     {
-        var confirmBox = new TextBox
-        {
-            Header = string.Format(
-                CultureInfo.CurrentCulture,
-                _loc.GetString("Accounts.ForceDeletePrompt", "Tài khoản đang có giao dịch. Gõ đúng tên \"{0}\" để xóa vĩnh viễn kèm giao dịch:"),
-                item.Name),
-            PlaceholderText = item.Name
-        };
-        ApplyStyleIfExists(confirmBox, "LedgerTextBoxStyle");
-
         var hintText = new TextBlock
         {
             Text = _loc.GetString("Accounts.ForceDeleteHint", "Khuyến nghị chọn \"Lưu trữ\" để giữ nguyên toàn bộ lịch sử đối soát."),
-            FontSize = 12,
+            FontSize = 13,
             TextWrapping = TextWrapping.Wrap
         };
         if (ThemeService.ResolveBrush("Brush.Text.Secondary", ActualTheme) is Microsoft.UI.Xaml.Media.Brush secBrush)
@@ -539,39 +532,21 @@ public sealed partial class AccountsPage : Page
             hintText.Foreground = secBrush;
         }
 
-        var panel = new StackPanel { Spacing = 10, MinWidth = 360 };
-        panel.Children.Add(hintText);
-        panel.Children.Add(confirmBox);
-
         var dlg = new ContentDialog
         {
             Title = _loc.GetString("Accounts.InUseTitle", "Tài khoản đã có phát sinh"),
-            Content = panel,
+            Content = hintText,
             PrimaryButtonText = _loc.GetString("Accounts.Archive", "Lưu trữ"),
-            SecondaryButtonText = _loc.GetString("Accounts.ForceDeleteBtn", "Xóa vĩnh viễn"),
             CloseButtonText = _loc.GetString("Common.Cancel", "Hủy"),
             DefaultButton = ContentDialogButton.Primary,
-            IsSecondaryButtonEnabled = false,
             XamlRoot = XamlRoot
         };
         DialogService.ApplyObsidianDialogStyle(dlg);
 
-        confirmBox.TextChanged += (_, _) =>
-        {
-            dlg.IsSecondaryButtonEnabled = string.Equals(confirmBox.Text?.Trim(), item.Name, StringComparison.Ordinal);
-        };
-
         var result = await dlg.ShowAsync();
-        if (result == ContentDialogResult.Primary)
+        if (result == ContentDialogResult.Primary && !item.IsArchived)
         {
-            if (!item.IsArchived)
-            {
-                await ViewModel.ToggleArchiveAsync(item);
-            }
-        }
-        else if (result == ContentDialogResult.Secondary)
-        {
-            await ViewModel.ForceDeleteAccountAsync(item);
+            await ViewModel.ToggleArchiveAsync(item);
         }
     }
 

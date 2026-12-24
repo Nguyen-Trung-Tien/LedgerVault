@@ -55,7 +55,7 @@ public sealed class AccountService(
                        ), 0) AS balance_minor
                 FROM accounts a
                 LEFT JOIN journal_lines jl ON jl.account_id = a.id
-                LEFT JOIN journal_entries je ON je.id = jl.entry_id AND je.status IN ('POSTED', 'RECONCILED')
+                LEFT JOIN journal_entries je ON je.id = jl.entry_id AND je.status IN ('POSTED', 'RECONCILED', 'REVERSED')
                 WHERE (@include_archived = 1 OR a.is_archived = 0)
                   AND a.id NOT LIKE @sys_prefix
                 GROUP BY a.id, a.name, a.type, a.sub_type, a.currency, a.currency_exponent,
@@ -184,25 +184,75 @@ public sealed class AccountService(
 
             if (request.OpeningBalanceMinor > 0)
             {
+                // Resolve vault base currency for multi-currency base_amount_minor snapshot.
+                var baseCurrency = currency;
+                await using (var metaCmd = connection.CreateCommand())
+                {
+                    metaCmd.Transaction = tx;
+                    metaCmd.CommandText = "SELECT base_currency FROM vault_metadata LIMIT 1;";
+                    if (await metaCmd.ExecuteScalarAsync(ct).ConfigureAwait(false) is string bc)
+                    {
+                        baseCurrency = bc.ToUpperInvariant();
+                    }
+                }
+
+                var (baseAmountMinor, fxRateSnapshot) = await ConvertToBaseAsync(
+                    connection, tx, request.OpeningBalanceMinor, currency, baseCurrency, ct).ConfigureAwait(false);
+
                 // Ensure system Equity account exists for balanced opening entries.
-                await using var eqCmd = connection.CreateCommand();
-                eqCmd.Transaction = tx;
-                eqCmd.CommandText = """
-                    INSERT OR IGNORE INTO accounts (
-                        id, name, type, sub_type, currency, currency_exponent,
-                        is_liquid, is_archived, version, created_at, updated_at
-                    ) VALUES (
-                        @id, @name, 'EQUITY', 'SAVINGS', @currency, @exponent,
-                        0, 0, 1, @created_at, @updated_at
-                    );
-                    """;
-                eqCmd.Parameters.AddWithValue("@id", equityAccountId);
-                eqCmd.Parameters.AddWithValue("@name", $"Opening Balances Equity ({currency})");
-                eqCmd.Parameters.AddWithValue("@currency", currency);
-                eqCmd.Parameters.AddWithValue("@exponent", exponent);
-                eqCmd.Parameters.AddWithValue("@created_at", now);
-                eqCmd.Parameters.AddWithValue("@updated_at", now);
-                await eqCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                await using (var eqCmd = connection.CreateCommand())
+                {
+                    eqCmd.Transaction = tx;
+                    eqCmd.CommandText = """
+                        INSERT OR IGNORE INTO accounts (
+                            id, name, type, sub_type, currency, currency_exponent,
+                            is_liquid, is_archived, version, created_at, updated_at
+                        ) VALUES (
+                            @id, @name, 'EQUITY', 'SAVINGS', @currency, @exponent,
+                            0, 0, 1, @created_at, @updated_at
+                        );
+                        """;
+                    eqCmd.Parameters.AddWithValue("@id", equityAccountId);
+                    eqCmd.Parameters.AddWithValue("@name", $"Opening Balances Equity ({currency})");
+                    eqCmd.Parameters.AddWithValue("@currency", currency);
+                    eqCmd.Parameters.AddWithValue("@exponent", exponent);
+                    eqCmd.Parameters.AddWithValue("@created_at", now);
+                    eqCmd.Parameters.AddWithValue("@updated_at", now);
+                    await eqCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                }
+
+                // Post balanced OPENING journal entry atomically inside the same SQLite transaction.
+                var entryId = EntityId.New();
+                var isDebitNormal = request.Type is AccountType.Asset or AccountType.Expense;
+                await using (var jeCmd = connection.CreateCommand())
+                {
+                    jeCmd.Transaction = tx;
+                    jeCmd.CommandText = """
+                        INSERT INTO journal_entries (
+                            id, entry_date, description, status, entry_type,
+                            reversed_entry_id, import_batch_id, recurring_rule_id, import_hash,
+                            notes, version, created_at, updated_at
+                        ) VALUES (
+                            @id, @entry_date, @description, 'POSTED', 'OPENING',
+                            NULL, NULL, NULL, NULL,
+                            NULL, 1, @now, @now
+                        );
+                        """;
+                    jeCmd.Parameters.AddWithValue("@id", entryId);
+                    jeCmd.Parameters.AddWithValue("@entry_date", openingDate);
+                    jeCmd.Parameters.AddWithValue("@description", $"Opening balance: {trimmedName}");
+                    jeCmd.Parameters.AddWithValue("@now", now);
+                    await jeCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                }
+
+                await InsertOpeningLineAsync(
+                    connection, tx, entryId, accountId,
+                    isDebitNormal ? "DEBIT" : "CREDIT",
+                    request.OpeningBalanceMinor, currency, baseAmountMinor, fxRateSnapshot, "Opening balance", ct).ConfigureAwait(false);
+                await InsertOpeningLineAsync(
+                    connection, tx, entryId, equityAccountId,
+                    isDebitNormal ? "CREDIT" : "DEBIT",
+                    request.OpeningBalanceMinor, currency, baseAmountMinor, fxRateSnapshot, "Opening balance offset", ct).ConfigureAwait(false);
             }
 
             await InsertAuditLogAsync(
@@ -243,48 +293,7 @@ public sealed class AccountService(
             connectionFactory.WriteGate.Release();
         }
 
-        // Post opening balance AFTER releasing WriteGate (LedgerService acquires WriteGate itself).
-        if (request.OpeningBalanceMinor > 0)
-        {
-            var isDebitNormal = request.Type is AccountType.Asset or AccountType.Expense;
-            var lines = new List<JournalLineInput>
-            {
-                new(
-                    AccountId: accountId,
-                    CategoryId: null,
-                    Direction: isDebitNormal ? LineDirection.Debit : LineDirection.Credit,
-                    AmountMinor: request.OpeningBalanceMinor,
-                    Currency: currency,
-                    BaseAmountMinor: request.OpeningBalanceMinor,
-                    ExchangeRateSnapshot: "1",
-                    Memo: "Opening balance"),
-                new(
-                    AccountId: equityAccountId,
-                    CategoryId: null,
-                    Direction: isDebitNormal ? LineDirection.Credit : LineDirection.Debit,
-                    AmountMinor: request.OpeningBalanceMinor,
-                    Currency: currency,
-                    BaseAmountMinor: request.OpeningBalanceMinor,
-                    ExchangeRateSnapshot: "1",
-                    Memo: "Opening balance offset")
-            };
-
-            var entryRes = await ledgerService.PostJournalEntryAsync(
-                new PostJournalEntryRequest(
-                    VaultId: request.VaultId,
-                    EntryDate: openingDate,
-                    Description: $"Opening balance: {trimmedName}",
-                    EntryType: EntryType.Opening,
-                    Lines: lines),
-                ct).ConfigureAwait(false);
-
-            if (!entryRes.IsSuccess)
-            {
-                logger.LogWarning("Account {AccountId} created, but opening balance entry failed: {Code}.", accountId, entryRes.Error?.Code);
-                return Result<AccountSummary>.Fail(entryRes.Error ?? ErrorCatalog.Create(ErrorCodes.InternalUnexpected));
-            }
-        }
-
+        _ = ledgerService; // Kept for DI/constructor compatibility
         return Result<AccountSummary>.Ok(new AccountSummary(created, request.OpeningBalanceMinor));
     }
 
@@ -522,7 +531,7 @@ public sealed class AccountService(
                 if (usageCount > 0)
                 {
                     await tx.RollbackAsync(ct).ConfigureAwait(false);
-                    return Result<Unit>.Fail(new AppError(ErrorCodes.DbConstraintViolation, "Accounts.Error.InUse"));
+                    return ErrorCatalog.Fail<Unit>(ErrorCodes.LedgerAccountHasEntries);
                 }
             }
 
@@ -568,92 +577,85 @@ public sealed class AccountService(
         }
     }
 
-    public async Task<Result<Unit>> ForceDeleteAccountWithEntriesAsync(
-        string vaultId,
+    private static async Task InsertOpeningLineAsync(
+        SqliteConnection connection,
+        SqliteTransaction tx,
+        string entryId,
         string accountId,
-        int expectedVersion,
-        CancellationToken ct = default)
+        string direction,
+        long amountMinor,
+        string currency,
+        long baseAmountMinor,
+        string exchangeRateSnapshot,
+        string memo,
+        CancellationToken ct)
     {
-        var guard = Guards.Required(vaultId, "vaultId")
-            ?? Guards.Required(accountId, "accountId")
-            ?? Guards.NonNegativeVersion(expectedVersion, "expectedVersion");
-        if (guard is { } guardErr)
+        await using var cmd = connection.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = """
+            INSERT INTO journal_lines (
+                id, entry_id, account_id, category_id, direction,
+                amount_minor, currency, base_amount_minor, exchange_rate_snapshot, memo
+            ) VALUES (
+                @id, @entry_id, @account_id, NULL, @direction,
+                @amount_minor, @currency, @base_amount_minor, @fx, @memo
+            );
+            """;
+        cmd.Parameters.AddWithValue("@id", EntityId.New());
+        cmd.Parameters.AddWithValue("@entry_id", entryId);
+        cmd.Parameters.AddWithValue("@account_id", accountId);
+        cmd.Parameters.AddWithValue("@direction", direction);
+        cmd.Parameters.AddWithValue("@amount_minor", amountMinor);
+        cmd.Parameters.AddWithValue("@currency", currency);
+        cmd.Parameters.AddWithValue("@base_amount_minor", baseAmountMinor);
+        cmd.Parameters.AddWithValue("@fx", exchangeRateSnapshot);
+        cmd.Parameters.AddWithValue("@memo", memo);
+        await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+    }
+
+    private static async Task<(long BaseAmountMinor, string RateText)> ConvertToBaseAsync(
+        SqliteConnection connection,
+        SqliteTransaction tx,
+        long amountMinor,
+        string currency,
+        string baseCurrency,
+        CancellationToken ct)
+    {
+        if (string.Equals(currency, baseCurrency, StringComparison.OrdinalIgnoreCase))
         {
-            return Result<Unit>.Fail(guardErr);
+            return (amountMinor, "1");
         }
 
-        await connectionFactory.WriteGate.WaitAsync(ct).ConfigureAwait(false);
-        try
+        // Look up most recent exchange rate snapshot for this currency in the vault.
+        decimal rate = string.Equals(currency, "USD", StringComparison.OrdinalIgnoreCase) && string.Equals(baseCurrency, "VND", StringComparison.OrdinalIgnoreCase)
+            ? 25000m
+            : string.Equals(currency, "VND", StringComparison.OrdinalIgnoreCase) && string.Equals(baseCurrency, "USD", StringComparison.OrdinalIgnoreCase)
+                ? 0.00004m
+                : 1m;
+
+        await using (var fxCmd = connection.CreateCommand())
         {
-            var connResult = await connectionFactory.OpenVaultConnectionAsync(vaultId, ct).ConfigureAwait(false);
-            if (!connResult.IsSuccess || connResult.Value is null)
+            fxCmd.Transaction = tx;
+            fxCmd.CommandText = """
+                SELECT exchange_rate_snapshot
+                FROM journal_lines
+                WHERE currency = @cur AND exchange_rate_snapshot != '1'
+                ORDER BY rowid DESC
+                LIMIT 1;
+                """;
+            fxCmd.Parameters.AddWithValue("@cur", currency.ToUpperInvariant());
+            if (await fxCmd.ExecuteScalarAsync(ct).ConfigureAwait(false) is string saved
+                && decimal.TryParse(saved, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var parsed)
+                && parsed > 0m)
             {
-                return Result<Unit>.Fail(connResult.Error ?? ErrorCatalog.Create(ErrorCodes.InternalUnexpected));
+                rate = parsed;
             }
-
-            await using var connection = connResult.Value;
-            await using var tx = (SqliteTransaction)await connection.BeginTransactionAsync(ct).ConfigureAwait(false);
-
-            var existing = await ReadAccountByIdAsync(connection, tx, accountId, ct).ConfigureAwait(false);
-            if (existing is null)
-            {
-                await tx.RollbackAsync(ct).ConfigureAwait(false);
-                return ErrorCatalog.Fail<Unit>(ErrorCodes.IoFileNotFound);
-            }
-
-            // Delete entire journal entries that reference this account so the remaining ledger stays Σ Debit == Σ Credit.
-            int deletedEntries;
-            await using (var delEntriesCmd = connection.CreateCommand())
-            {
-                delEntriesCmd.Transaction = tx;
-                delEntriesCmd.CommandText = """
-                    DELETE FROM journal_entries
-                    WHERE id IN (SELECT DISTINCT entry_id FROM journal_lines WHERE account_id = @id);
-                    """;
-                delEntriesCmd.Parameters.AddWithValue("@id", accountId);
-                deletedEntries = await delEntriesCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-            }
-
-            await using (var delCmd = connection.CreateCommand())
-            {
-                delCmd.Transaction = tx;
-                delCmd.CommandText = "DELETE FROM accounts WHERE id = @id AND version = @expected_version;";
-                delCmd.Parameters.AddWithValue("@id", accountId);
-                delCmd.Parameters.AddWithValue("@expected_version", expectedVersion);
-
-                var rows = await delCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
-                if (rows == 0)
-                {
-                    await tx.RollbackAsync(ct).ConfigureAwait(false);
-                    return ErrorCatalog.Fail<Unit>(ErrorCodes.ConflictOptimisticLock);
-                }
-            }
-
-            await InsertAuditLogAsync(
-                connection,
-                tx,
-                AuditEventCodes.AccountArchived,
-                "account",
-                accountId,
-                $"{{\"forceDeleted\":true,\"deletedEntries\":{deletedEntries}}}",
-                ct).ConfigureAwait(false);
-
-            await tx.CommitAsync(ct).ConfigureAwait(false);
-            return Result<Unit>.Ok(Unit.Value);
         }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (SqliteException ex)
-        {
-            logger.LogError(ex, "SQLite failure force-deleting account (code {Code}).", ex.SqliteErrorCode);
-            return MapSqliteError<Unit>(ex);
-        }
-        finally
-        {
-            connectionFactory.WriteGate.Release();
-        }
+
+        var srcScale = string.Equals(currency, "USD", StringComparison.OrdinalIgnoreCase) ? 100m : 1m;
+        var dstScale = string.Equals(baseCurrency, "USD", StringComparison.OrdinalIgnoreCase) ? 100m : 1m;
+        var baseMinor = (long)Math.Round((amountMinor / srcScale) * rate * dstScale, MidpointRounding.AwayFromZero);
+        return (baseMinor, rate.ToString("0.######", System.Globalization.CultureInfo.InvariantCulture));
     }
 
     private static async Task<Account?> ReadAccountByIdAsync(
@@ -690,13 +692,13 @@ public sealed class AccountService(
               SELECT COALESCE(SUM(CASE WHEN jl.direction = 'DEBIT' THEN jl.amount_minor ELSE -jl.amount_minor END), 0)
               FROM journal_lines jl
               INNER JOIN journal_entries je ON je.id = jl.entry_id
-              WHERE jl.account_id = @account_id AND je.status IN ('POSTED', 'RECONCILED');
+              WHERE jl.account_id = @account_id AND je.status IN ('POSTED', 'RECONCILED', 'REVERSED');
               """
             : """
               SELECT COALESCE(SUM(CASE WHEN jl.direction = 'CREDIT' THEN jl.amount_minor ELSE -jl.amount_minor END), 0)
               FROM journal_lines jl
               INNER JOIN journal_entries je ON je.id = jl.entry_id
-              WHERE jl.account_id = @account_id AND je.status IN ('POSTED', 'RECONCILED');
+              WHERE jl.account_id = @account_id AND je.status IN ('POSTED', 'RECONCILED', 'REVERSED');
               """;
         cmd.Parameters.AddWithValue("@account_id", accountId);
         var raw = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);

@@ -30,6 +30,7 @@ public sealed partial class CategoriesViewModel : ObservableObject, IDisposable
     private bool _disposed;
     private bool _hasLoadedOnce;
 
+    public IReadOnlyList<Category> AllCategories => _allCategories;
     public Controls.Shared.BatchObservableCollection<CategoryListItem> ExpenseCategories { get; } = [];
     public Controls.Shared.BatchObservableCollection<CategoryListItem> IncomeCategories { get; } = [];
 
@@ -182,10 +183,10 @@ public sealed partial class CategoriesViewModel : ObservableObject, IDisposable
         IsEmpty = _allCategories.Count == 0;
     }
 
-    public async Task<bool> CreateAsync(string name, CategoryKind kind, bool isEssential, string? iconKey)
+    public async Task<bool> CreateAsync(string name, CategoryKind kind, bool isEssential, string? iconKey, string? parentId = null)
     {
         HasError = false;
-        var res = await _categoryService.CreateCategoryAsync(ActiveVaultId, name, kind, isEssential, iconKey);
+        var res = await _categoryService.CreateCategoryAsync(ActiveVaultId, name, kind, isEssential, iconKey, parentId: parentId);
         if (!res.IsSuccess)
         {
             ShowError(res.Error ?? ErrorCatalog.Create(ErrorCodes.InternalUnexpected));
@@ -197,10 +198,10 @@ public sealed partial class CategoriesViewModel : ObservableObject, IDisposable
         return true;
     }
 
-    public async Task<bool> UpdateAsync(string id, string name, CategoryKind kind, bool isEssential, string? iconKey)
+    public async Task<bool> UpdateAsync(string id, string name, CategoryKind kind, bool isEssential, string? iconKey, string? parentId = null)
     {
         HasError = false;
-        var res = await _categoryService.UpdateCategoryAsync(ActiveVaultId, id, name, kind, isEssential, iconKey);
+        var res = await _categoryService.UpdateCategoryAsync(ActiveVaultId, id, name, kind, isEssential, iconKey, parentId: parentId);
         if (!res.IsSuccess)
         {
             ShowError(res.Error ?? ErrorCatalog.Create(ErrorCodes.InternalUnexpected));
@@ -221,7 +222,7 @@ public sealed partial class CategoriesViewModel : ObservableObject, IDisposable
 
         var nextVal = !item.IsEssential;
         var res = await _categoryService.UpdateCategoryAsync(
-            ActiveVaultId, item.Id, item.Name, item.Kind, nextVal, item.Entity.IconKey);
+            ActiveVaultId, item.Id, item.Name, item.Kind, nextVal, item.Entity.IconKey, parentId: item.Entity.ParentId);
         if (!res.IsSuccess)
         {
             ShowError(res.Error ?? ErrorCatalog.Create(ErrorCodes.InternalUnexpected));

@@ -408,11 +408,25 @@ public sealed partial class AboutPage : Page
             }
 
             var activeVaultId = string.IsNullOrWhiteSpace(_vaultService.ActiveVaultId) ? "default" : _vaultService.ActiveVaultId;
-            _ = await _updateService.PrepareAndLaunchSilentInstallerAsync(
+            var launchRes = await _updateService.PrepareAndLaunchSilentInstallerAsync(
                 downloadRes.Value,
                 activeVaultId,
                 App.ReleaseSingleInstanceLock,
                 ct);
+
+            if (!launchRes.IsSuccess)
+            {
+                UpdateInfoBar.Severity = InfoBarSeverity.Error;
+                UpdateInfoBar.Title = _loc.GetString("About.DownloadFailedTitle", "Update verification failed");
+                UpdateInfoBar.Message = launchRes.Error is { } err
+                    ? _loc.GetErrorMessage(err)
+                    : _loc.GetString("About.DownloadFailedMessage", "Could not launch the installer.");
+                UpdateInfoBar.IsOpen = true;
+                return;
+            }
+
+            // Exit current app cleanly so Inno Setup installs silently, relaunches the new version, and cleans up the Setup .exe.
+            MainWindow.CurrentInstance?.ForceExitForUpdate();
         }
         catch (OperationCanceledException)
         {

@@ -266,6 +266,27 @@
                                 <ui:StatusBadge Text="{x:Bind ViewModel.SelectedEntry.EntryTypeLabel, Mode=OneWay}" Tone="Transfer" />
                             </StackPanel>
 
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <Button Style="{StaticResource LedgerButtonStyle}"
+                                        MinHeight="28" Height="28" Padding="10,0"
+                                        Visibility="{x:Bind ViewModel.CanEditSelectedEntry, Mode=OneWay}"
+                                        Click="OnEditSelectedClick">
+                                    <StackPanel Orientation="Horizontal" Spacing="5">
+                                        <FontIcon Glyph="&#xE70F;" FontSize="11.5" />
+                                        <TextBlock x:Name="InspectorEditBtnText" FontSize="12" />
+                                    </StackPanel>
+                                </Button>
+                                <Button Style="{StaticResource LedgerButtonStyle}"
+                                        MinHeight="28" Height="28" Padding="10,0"
+                                        Visibility="{x:Bind ViewModel.CanUnreconcileSelectedEntry, Mode=OneWay}"
+                                        Click="OnUnreconcileSelectedClick">
+                                    <StackPanel Orientation="Horizontal" Spacing="5">
+                                        <FontIcon Glyph="&#xE785;" FontSize="11.5" />
+                                        <TextBlock x:Name="InspectorUnreconcileBtnText" FontSize="12" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+
                             <TextBlock x:Name="LinesHeadingText" Style="{StaticResource MicroLabelTextStyle}" />
 
                             <ItemsRepeater ItemsSource="{x:Bind ViewModel.SelectedEntryLines}">

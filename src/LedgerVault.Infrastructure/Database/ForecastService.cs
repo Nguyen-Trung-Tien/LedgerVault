@@ -13,12 +13,129 @@ public sealed class ForecastService(
     IRecurringService recurringService,
     ILogger<ForecastService> logger) : IForecastService
 {
+    public async Task<Result<IReadOnlyList<ForecastScenarioSummary>>> ListScenariosAsync(
+        string vaultId,
+        CancellationToken ct = default)
+    {
+        var connRes = await connectionFactory.OpenVaultConnectionAsync(vaultId, ct).ConfigureAwait(false);
+        if (!connRes.IsSuccess || connRes.Value is null)
+        {
+            return Result<IReadOnlyList<ForecastScenarioSummary>>.Fail(
+                connRes.Error ?? new AppError(ErrorCodes.InternalUnexpected, ErrorI18nKeys.InternalUnexpected));
+        }
+
+        await using var conn = connRes.Value;
+        _ = await EnsureBaselineScenarioAsync(conn, ct).ConfigureAwait(false);
+
+        var list = new List<ForecastScenarioSummary>();
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            SELECT id, name, horizon_months, safety_buffer_minor, is_baseline, updated_at
+            FROM forecast_scenarios
+            ORDER BY is_baseline DESC, updated_at DESC;
+            """;
+        await using var r = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        while (await r.ReadAsync(ct).ConfigureAwait(false))
+        {
+            list.Add(new ForecastScenarioSummary(
+                r.GetString(0), r.GetString(1), r.GetInt32(2), r.GetInt64(3), r.GetInt32(4) == 1, r.GetString(5)));
+        }
+
+        return Result<IReadOnlyList<ForecastScenarioSummary>>.Ok(list);
+    }
+
+    public async Task<Result<ForecastScenarioSummary>> CreateScenarioAsync(
+        string vaultId,
+        string name,
+        int horizonMonths = 6,
+        long safetyBufferMinor = 0,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return Result<ForecastScenarioSummary>.Fail(ErrorCodes.ValidationRequired, ErrorI18nKeys.ValidationRequired);
+        }
+
+        var boundedHorizon = horizonMonths is 3 or 6 or 12 ? horizonMonths : 6;
+        var safeBuf = Math.Max(0L, safetyBufferMinor);
+
+        await connectionFactory.WriteGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var connRes = await connectionFactory.OpenVaultConnectionAsync(vaultId, ct).ConfigureAwait(false);
+            if (!connRes.IsSuccess || connRes.Value is null)
+            {
+                return Result<ForecastScenarioSummary>.Fail(
+                    connRes.Error ?? new AppError(ErrorCodes.InternalUnexpected, ErrorI18nKeys.InternalUnexpected));
+            }
+
+            await using var conn = connRes.Value;
+            var id = $"scn_{Guid.NewGuid():N}";
+            var now = DateTimeOffset.UtcNow.ToString("O");
+            var trimmed = name.Trim();
+
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = """
+                INSERT INTO forecast_scenarios (id, name, horizon_months, safety_buffer_minor, is_baseline, updated_at)
+                VALUES (@id, @name, @horizon, @buf, 0, @now);
+                """;
+            cmd.Parameters.AddWithValue("@id", id);
+            cmd.Parameters.AddWithValue("@name", trimmed);
+            cmd.Parameters.AddWithValue("@horizon", boundedHorizon);
+            cmd.Parameters.AddWithValue("@buf", safeBuf);
+            cmd.Parameters.AddWithValue("@now", now);
+            await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+
+            return Result<ForecastScenarioSummary>.Ok(new ForecastScenarioSummary(id, trimmed, boundedHorizon, safeBuf, false, now));
+        }
+        finally
+        {
+            connectionFactory.WriteGate.Release();
+        }
+    }
+
+    public async Task<Result<Unit>> DeleteScenarioAsync(
+        string vaultId,
+        string scenarioId,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(scenarioId))
+        {
+            return Result<Unit>.Fail(ErrorCodes.ValidationRequired, ErrorI18nKeys.ValidationRequired);
+        }
+
+        await connectionFactory.WriteGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var connRes = await connectionFactory.OpenVaultConnectionAsync(vaultId, ct).ConfigureAwait(false);
+            if (!connRes.IsSuccess || connRes.Value is null)
+            {
+                return Result<Unit>.Fail(
+                    connRes.Error ?? new AppError(ErrorCodes.InternalUnexpected, ErrorI18nKeys.InternalUnexpected));
+            }
+
+            await using var conn = connRes.Value;
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = "DELETE FROM forecast_scenarios WHERE id = @id AND is_baseline = 0;";
+            cmd.Parameters.AddWithValue("@id", scenarioId);
+            var rows = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            return rows > 0
+                ? Result<Unit>.Ok(Unit.Value)
+                : Result<Unit>.Fail(ErrorCodes.ValidationRequired, ErrorI18nKeys.ValidationRequired);
+        }
+        finally
+        {
+            connectionFactory.WriteGate.Release();
+        }
+    }
+
     public async Task<Result<ForecastSimulationResult>> SimulateAsync(
         string vaultId,
         int horizonMonths = 6,
         long safetyBufferMinor = 0,
         IReadOnlySet<string>? disabledItemIds = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        string? scenarioId = null)
     {
         horizonMonths = horizonMonths is 3 or 6 or 12 ? horizonMonths : 6;
 
@@ -42,7 +159,20 @@ public sealed class ForecastService(
         await using var conn = connRes.Value;
         try
         {
-            var scenarioId = await EnsureBaselineScenarioAsync(conn, ct).ConfigureAwait(false);
+            var resolvedScenarioId = string.IsNullOrWhiteSpace(scenarioId)
+                ? await EnsureBaselineScenarioAsync(conn, ct).ConfigureAwait(false)
+                : scenarioId;
+            var scenarioName = "Baseline";
+            await using (var nameCmd = conn.CreateCommand())
+            {
+                nameCmd.CommandText = "SELECT name FROM forecast_scenarios WHERE id = @sid LIMIT 1;";
+                nameCmd.Parameters.AddWithValue("@sid", resolvedScenarioId);
+                if (await nameCmd.ExecuteScalarAsync(ct).ConfigureAwait(false) is string sn)
+                {
+                    scenarioName = sn;
+                }
+            }
+
             var items = new List<ScenarioItem>();
 
             await using (var cmd = conn.CreateCommand())
@@ -53,7 +183,7 @@ public sealed class ForecastService(
                     WHERE scenario_id = @sid
                     ORDER BY start_month ASC, name ASC;
                     """;
-                cmd.Parameters.AddWithValue("@sid", scenarioId);
+                cmd.Parameters.AddWithValue("@sid", resolvedScenarioId);
                 await using var r = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 while (await r.ReadAsync(ct).ConfigureAwait(false))
                 {
@@ -120,8 +250,8 @@ public sealed class ForecastService(
             }
 
             return Result<ForecastSimulationResult>.Ok(new ForecastSimulationResult(
-                ScenarioId: scenarioId,
-                ScenarioName: "Baseline + What-If",
+                ScenarioId: resolvedScenarioId,
+                ScenarioName: scenarioName,
                 BaseCurrency: h.BaseCurrency,
                 HorizonMonths: horizonMonths,
                 SafetyBufferMinor: safetyBufferMinor,
@@ -145,11 +275,17 @@ public sealed class ForecastService(
         long amountMinor,
         string startMonth,
         int durationMonths,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        string? scenarioId = null)
     {
         if (string.IsNullOrWhiteSpace(name) || amountMinor <= 0)
         {
             return Result<ScenarioItem>.Fail(ErrorCodes.ValidationRequired, ErrorI18nKeys.ValidationRequired);
+        }
+
+        if (!DateOnly.TryParseExact(startMonth + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
+        {
+            return Result<ScenarioItem>.Fail(ErrorCodes.ValidationInvalidDate, ErrorI18nKeys.ValidationInvalidDate);
         }
 
         await connectionFactory.WriteGate.WaitAsync(ct).ConfigureAwait(false);
@@ -163,7 +299,9 @@ public sealed class ForecastService(
             }
 
             await using var conn = connRes.Value;
-            var scenarioId = await EnsureBaselineScenarioAsync(conn, ct).ConfigureAwait(false);
+            var targetScenarioId = string.IsNullOrWhiteSpace(scenarioId)
+                ? await EnsureBaselineScenarioAsync(conn, ct).ConfigureAwait(false)
+                : scenarioId;
             var id = $"sci_{Guid.NewGuid():N}";
             var dur = Math.Max(1, durationMonths);
 
@@ -173,7 +311,7 @@ public sealed class ForecastService(
                 VALUES (@id, @sid, @name, @kind, @amt, @start, @dur);
                 """;
             cmd.Parameters.AddWithValue("@id", id);
-            cmd.Parameters.AddWithValue("@sid", scenarioId);
+            cmd.Parameters.AddWithValue("@sid", targetScenarioId);
             cmd.Parameters.AddWithValue("@name", name.Trim());
             cmd.Parameters.AddWithValue("@kind", kind.ToString().ToUpperInvariant());
             cmd.Parameters.AddWithValue("@amt", amountMinor);
@@ -181,7 +319,7 @@ public sealed class ForecastService(
             cmd.Parameters.AddWithValue("@dur", dur);
             await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
 
-            return Result<ScenarioItem>.Ok(new ScenarioItem(id, scenarioId, name.Trim(), kind, amountMinor, startMonth, dur));
+            return Result<ScenarioItem>.Ok(new ScenarioItem(id, targetScenarioId, name.Trim(), kind, amountMinor, startMonth, dur));
         }
         finally
         {

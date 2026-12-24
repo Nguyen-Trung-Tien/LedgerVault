@@ -53,10 +53,4 @@ public interface IAccountService
         string accountId,
         int expectedVersion,
         CancellationToken ct = default);
-
-    Task<Result<Unit>> ForceDeleteAccountWithEntriesAsync(
-        string vaultId,
-        string accountId,
-        int expectedVersion,
-        CancellationToken ct = default);
 }

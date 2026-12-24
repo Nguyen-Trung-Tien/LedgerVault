@@ -43,16 +43,24 @@ public sealed class VaultCryptoService(
 
     public string GenerateRecoveryKey()
     {
-        var raw = new byte[ShortRecoveryPayloadBytes];
+        // Full 256-bit entropy (32 bytes) + 3 bytes SHA-256 checksum = 35 bytes = 56 Base32 chars (8 groups of 7).
+        var raw = new byte[LegacyRecoveryPayloadBytes];
         try
         {
-            RandomNumberGenerator.Fill(raw.AsSpan(0, ShortRecoveryEntropyBytes));
-            var checksum = SHA256.HashData(raw.AsSpan(0, ShortRecoveryEntropyBytes));
-            checksum.AsSpan(0, ShortRecoveryChecksumBytes).CopyTo(raw.AsSpan(ShortRecoveryEntropyBytes, ShortRecoveryChecksumBytes));
+            RandomNumberGenerator.Fill(raw.AsSpan(0, KeySizeBytes));
+            var checksum = SHA256.HashData(raw.AsSpan(0, KeySizeBytes));
+            checksum.AsSpan(0, LegacyChecksumSizeBytes).CopyTo(raw.AsSpan(KeySizeBytes, LegacyChecksumSizeBytes));
 
             var encoded = Base32Encode(raw);
-            // Format as 4 compact groups of 4 characters: XXXX-XXXX-XXXX-XXXX
-            return $"{encoded[..4]}-{encoded.Substring(4, 4)}-{encoded.Substring(8, 4)}-{encoded.Substring(12, 4)}";
+            return string.Join('-',
+                encoded.Substring(0, 7),
+                encoded.Substring(7, 7),
+                encoded.Substring(14, 7),
+                encoded.Substring(21, 7),
+                encoded.Substring(28, 7),
+                encoded.Substring(35, 7),
+                encoded.Substring(42, 7),
+                encoded.Substring(49, 7));
         }
         finally
         {

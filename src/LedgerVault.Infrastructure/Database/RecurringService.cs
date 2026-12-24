@@ -135,6 +135,11 @@ public sealed class RecurringService(
             return Result<RecurringRule>.Fail(ErrorCodes.ValidationRequired, ErrorI18nKeys.ValidationRequired);
         }
 
+        if (Guards.IsoDate(request.NextDueDate, "nextDueDate") is { } dateErr)
+        {
+            return Result<RecurringRule>.Fail(dateErr);
+        }
+
         await connectionFactory.WriteGate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
@@ -205,6 +210,22 @@ public sealed class RecurringService(
             return Result<JournalEntry>.Fail(ErrorCodes.ValidationRequired, ErrorI18nKeys.ValidationRequired);
         }
 
+        // Resolve base currency conversion snapshot if recurring rule currency != vault base_currency
+        var baseMinor = match.AmountMinor;
+        var fxText = "1";
+        if (!string.Equals(match.Currency, summaryRes.Value.BaseCurrency, StringComparison.OrdinalIgnoreCase))
+        {
+            var rate = string.Equals(match.Currency, "USD", StringComparison.OrdinalIgnoreCase) && string.Equals(summaryRes.Value.BaseCurrency, "VND", StringComparison.OrdinalIgnoreCase)
+                ? 25000m
+                : string.Equals(match.Currency, "VND", StringComparison.OrdinalIgnoreCase) && string.Equals(summaryRes.Value.BaseCurrency, "USD", StringComparison.OrdinalIgnoreCase)
+                    ? 0.00004m
+                    : 1m;
+            var srcScale = string.Equals(match.Currency, "USD", StringComparison.OrdinalIgnoreCase) ? 100m : 1m;
+            var dstScale = string.Equals(summaryRes.Value.BaseCurrency, "USD", StringComparison.OrdinalIgnoreCase) ? 100m : 1m;
+            baseMinor = (long)Math.Round((match.AmountMinor / srcScale) * rate * dstScale, MidpointRounding.AwayFromZero);
+            fxText = rate.ToString("0.######", CultureInfo.InvariantCulture);
+        }
+
         // Idempotent hash keyed by ruleId + dueDate so the same occurrence cannot be posted twice
         var idempotentHash = $"REC:{match.Rule.Id}:{match.Rule.NextDueDate}";
         var req = new PostJournalEntryRequest(
@@ -214,8 +235,8 @@ public sealed class RecurringService(
             EntryType: EntryType.Standard,
             Lines:
             [
-                new JournalLineInput(match.ToAccountId, match.CategoryId, LineDirection.Debit, match.AmountMinor, match.Currency, match.AmountMinor, "1", "Recurring"),
-                new JournalLineInput(match.FromAccountId, match.CategoryId, LineDirection.Credit, match.AmountMinor, match.Currency, match.AmountMinor, "1", "Recurring")
+                new JournalLineInput(match.ToAccountId, match.CategoryId, LineDirection.Debit, match.AmountMinor, match.Currency, baseMinor, fxText, "Recurring"),
+                new JournalLineInput(match.FromAccountId, match.CategoryId, LineDirection.Credit, match.AmountMinor, match.Currency, baseMinor, fxText, "Recurring")
             ],
             RecurringRuleId: match.Rule.Id,
             ImportHash: idempotentHash,
@@ -227,7 +248,12 @@ public sealed class RecurringService(
             return postRes;
         }
 
-        await AdvanceNextDueDateAsync(vaultId, match.Rule, ct).ConfigureAwait(false);
+        var advanceRes = await AdvanceNextDueDateAsync(vaultId, match.Rule, ct).ConfigureAwait(false);
+        if (!advanceRes.IsSuccess)
+        {
+            logger.LogWarning("Recurring entry {EntryId} posted, but failed to advance next_due_date for rule {RuleId}.", postRes.Value.Id, match.Rule.Id);
+        }
+
         return postRes;
     }
 
@@ -294,7 +320,7 @@ public sealed class RecurringService(
         return new DateOnly(targetMonth.Year, targetMonth.Month, Math.Clamp(desiredDay, 1, maxDay));
     }
 
-    private async Task AdvanceNextDueDateAsync(string vaultId, RecurringRule rule, CancellationToken ct)
+    private async Task<Result<Unit>> AdvanceNextDueDateAsync(string vaultId, RecurringRule rule, CancellationToken ct)
     {
         var nextDue = ComputeNextDueDate(rule);
         await connectionFactory.WriteGate.WaitAsync(ct).ConfigureAwait(false);
@@ -303,7 +329,7 @@ public sealed class RecurringService(
             var connRes = await connectionFactory.OpenVaultConnectionAsync(vaultId, ct).ConfigureAwait(false);
             if (!connRes.IsSuccess || connRes.Value is null)
             {
-                return;
+                return Result<Unit>.Fail(connRes.Error ?? ErrorCatalog.Create(ErrorCodes.InternalUnexpected));
             }
 
             await using var conn = connRes.Value;
@@ -312,6 +338,7 @@ public sealed class RecurringService(
             cmd.Parameters.AddWithValue("@next", nextDue);
             cmd.Parameters.AddWithValue("@id", rule.Id);
             await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            return Result<Unit>.Ok(Unit.Value);
         }
         finally
         {
