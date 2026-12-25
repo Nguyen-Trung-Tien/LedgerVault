@@ -45,6 +45,7 @@ public sealed partial class QuickTransactionDialog : ContentDialog
     private bool _suppressAccountSwap;
     private string _vaultBaseCurrency = "VND";
     private readonly List<SplitRowControl> _splitRows = [];
+    private List<string> _recentDescriptions = [];
 
     private sealed record SplitRowControl(Grid Root, ComboBox CategoryCombo, Controls.UI.CurrencyInput AmountInput);
 
@@ -120,6 +121,16 @@ public sealed partial class QuickTransactionDialog : ContentDialog
         };
 
         await LoadDataAsync();
+        var recentRes = await _ledgerService.ListJournalEntriesAsync(ActiveVaultId, limit: 50);
+        if (recentRes.IsSuccess && recentRes.Value is not null)
+        {
+            _recentDescriptions = recentRes.Value
+                .Select(e => e.Entry.Description?.Trim() ?? string.Empty)
+                .Where(d => d.Length > 0)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Take(30)
+                .ToList();
+        }
         if (_isEditMode && !string.IsNullOrEmpty(_editingEntryId))
         {
             Title = _loc.GetString("Transactions.EditTitle", "Sửa bút toán");
@@ -251,6 +262,8 @@ public sealed partial class QuickTransactionDialog : ContentDialog
         AddSplitRowText.Text = _loc.GetString("QuickTx.AddSplitLine", "Thêm dòng chia");
         NewCategoryNameBox.PlaceholderText = _loc.GetString("QuickTx.NewCategoryPlaceholder", "Tên danh mục mới...");
         CreateQuickCatBtnText.Text = _loc.GetString("Common.Add", "Thêm");
+        QuickTodayBtn.Content = _loc.GetString("QuickTx.Today", "Hôm nay");
+        QuickYesterdayBtn.Content = _loc.GetString("QuickTx.Yesterday", "Hôm qua");
         DescriptionBox.Header = _loc.GetString("Transactions.DescriptionLabel", "Mô tả");
         DescriptionBox.PlaceholderText = _loc.GetString("QuickTx.DescriptionPlaceholder", "Ví dụ: Ăn trưa, Lương tháng...");
         NotesBox.Header = _loc.GetString("QuickTx.Notes", "Ghi chú (tùy chọn)");
@@ -264,6 +277,29 @@ public sealed partial class QuickTransactionDialog : ContentDialog
         NewWalletCurrencyCombo.Items.Add("VND");
         NewWalletCurrencyCombo.Items.Add("USD");
         NewWalletCurrencyCombo.SelectedIndex = 0;
+
+        NewWalletSubTypeCombo.ItemsSource = new List<SubTypeOption>
+        {
+            new(AccountSubType.Cash, _loc.GetString("Accounts.SubType.Cash", "Tiền mặt")),
+            new(AccountSubType.Bank, _loc.GetString("Accounts.SubType.Bank", "Ngân hàng")),
+            new(AccountSubType.CreditCard, _loc.GetString("Accounts.SubType.CreditCard", "Thẻ tín dụng")),
+            new(AccountSubType.Savings, _loc.GetString("Accounts.SubType.Savings", "Tiết kiệm")),
+            new(AccountSubType.Investment, _loc.GetString("Accounts.SubType.Investment", "Đầu tư")),
+            new(AccountSubType.Gold, _loc.GetString("Accounts.SubType.Gold", "Vàng")),
+            new(AccountSubType.Loan, _loc.GetString("Accounts.SubType.Loan", "Khoản vay"))
+        };
+        NewWalletSubTypeCombo.SelectedIndex = 1;
+        NewWalletOpeningInput.Header = _loc.GetString("Accounts.OpeningBalanceHeaderVnd", "Số dư đầu kỳ");
+    }
+
+    private sealed record SubTypeOption(AccountSubType Value, string Label)
+    {
+        public override string ToString() => Label;
+    }
+
+    private void OnNewWalletCurrencyChanged(object sender, SelectionChangedEventArgs e)
+    {
+        NewWalletOpeningInput.CurrencyCode = NewWalletCurrencyCombo.SelectedItem as string ?? "VND";
     }
 
     private async Task LoadDataAsync()
@@ -347,6 +383,34 @@ public sealed partial class QuickTransactionDialog : ContentDialog
                 ? filtered.FindIndex(c => c.Value.Id == selectId)
                 : 0;
             CategoryCombo.SelectedIndex = idx >= 0 ? idx : 0;
+        }
+    }
+
+    private void OnQuickTodayClick(object sender, RoutedEventArgs e) => EntryDatePicker.Date = DateTimeOffset.Now;
+
+    private void OnQuickYesterdayClick(object sender, RoutedEventArgs e) => EntryDatePicker.Date = DateTimeOffset.Now.AddDays(-1);
+
+    private void OnDescriptionTextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
+    {
+        if (args.Reason != AutoSuggestionBoxTextChangeReason.UserInput)
+        {
+            return;
+        }
+
+        var query = sender.Text?.Trim() ?? string.Empty;
+        sender.ItemsSource = string.IsNullOrEmpty(query)
+            ? _recentDescriptions.Take(8).ToList()
+            : _recentDescriptions
+                .Where(d => d.Contains(query, StringComparison.OrdinalIgnoreCase))
+                .Take(8)
+                .ToList();
+    }
+
+    private void OnDescriptionSuggestionChosen(AutoSuggestBox sender, AutoSuggestBoxSuggestionChosenEventArgs args)
+    {
+        if (args.SelectedItem is string chosen)
+        {
+            sender.Text = chosen;
         }
     }
 
@@ -638,21 +702,27 @@ public sealed partial class QuickTransactionDialog : ContentDialog
         var currency = NewWalletCurrencyCombo.SelectedItem as string
             ?? (PrimaryAccountCombo.SelectedItem as AccountOption)?.Value.Account.Currency
             ?? "VND";
+        var subType = (NewWalletSubTypeCombo.SelectedItem as SubTypeOption)?.Value ?? AccountSubType.Bank;
+        var isLiability = subType is AccountSubType.CreditCard or AccountSubType.Loan;
+        var accountType = isLiability ? AccountType.Liability : AccountType.Asset;
+        var isLiquid = subType is AccountSubType.Cash or AccountSubType.Bank;
+        NewWalletOpeningInput.TryParseMinor(out var openingMinor);
 
         var createRes = await _accountService.CreateAccountAsync(new CreateAccountRequest(
             VaultId: ActiveVaultId,
             Name: name,
-            Type: AccountType.Asset,
-            SubType: AccountSubType.Bank,
+            Type: accountType,
+            SubType: subType,
             Currency: currency,
-            IsLiquid: true,
-            OpeningBalanceMinor: 0));
+            IsLiquid: isLiquid,
+            OpeningBalanceMinor: Math.Max(0L, openingMinor)));
 
         if (createRes.IsSuccess && createRes.Value is not null)
         {
             _allAccounts.Add(createRes.Value);
             _walletAccounts.Add(createRes.Value);
             NewWalletNameBox.Text = string.Empty;
+            NewWalletOpeningInput.Text = string.Empty;
             QuickWalletRow.Visibility = Visibility.Collapsed;
             PopulateAccounts(selectDestinationId: createRes.Value.Account.Id);
             SetMode(QuickTransactionMode.Transfer);

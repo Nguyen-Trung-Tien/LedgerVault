@@ -1,0 +1,43 @@
+<UserControl
+    x:Class="LedgerVault.App.WinUI.Controls.UI.SmartMonthInput"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <StackPanel Spacing="4">
+        <TextBlock x:Name="HeaderBlock"
+                   Style="{StaticResource MicroLabelTextStyle}"
+                   Visibility="Collapsed" />
+        <Grid ColumnSpacing="4">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Button Grid.Column="0"
+                    Style="{StaticResource LedgerButtonStyle}"
+                    MinWidth="32" Width="32" MinHeight="32" Padding="0"
+                    Click="OnPrevMonthClick">
+                <FontIcon Glyph="&#xE76B;" FontSize="11" />
+            </Button>
+            <TextBox x:Name="MonthTextBox"
+                     Grid.Column="1"
+                     Style="{StaticResource LedgerTextBoxStyle}"
+                     Typography.NumeralAlignment="Tabular"
+                     Typography.NumeralStyle="Lining"
+                     TextAlignment="Center"
+                     PlaceholderText="yyyy-MM"
+                     LostFocus="OnMonthLostFocus" />
+            <Button Grid.Column="2"
+                    Style="{StaticResource LedgerButtonStyle}"
+                    MinWidth="32" Width="32" MinHeight="32" Padding="0"
+                    Click="OnNextMonthClick">
+                <FontIcon Glyph="&#xE76C;" FontSize="11" />
+            </Button>
+        </Grid>
+        <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right">
+            <Button x:Name="ThisMonthBtn" Style="{StaticResource LedgerButtonStyle}" MinHeight="22" Height="22" Padding="7,0" FontSize="11" CornerRadius="4" BorderThickness="1" Content="0T" Click="OnThisMonthClick" />
+            <Button x:Name="NextMonthBtn" Style="{StaticResource LedgerButtonStyle}" MinHeight="22" Height="22" Padding="7,0" FontSize="11" CornerRadius="4" BorderThickness="1" Content="+1T" Click="OnPlusOneMonthClick" />
+            <Button x:Name="PlusThreeBtn" Style="{StaticResource LedgerButtonStyle}" MinHeight="22" Height="22" Padding="7,0" FontSize="11" CornerRadius="4" BorderThickness="1" Content="+3T" Click="OnPlusThreeMonthsClick" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

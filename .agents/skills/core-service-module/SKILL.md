@@ -27,6 +27,8 @@ Khi thêm hoặc mở rộng một nghiệp vụ trong `LedgerVault.Domain`, `Le
    - **Khớp tiền tệ tài khoản & chuyển khoản đa tiền tệ:** Mọi bút toán ghi vào `account_id` phải kiểm tra `line.Currency == account.Currency`; khi chuyển khoản đa tiền tệ chỉ yêu cầu `exchange_rate_snapshot != 1` với dòng khác `vault_metadata.base_currency`.
    - **Nguyên tử hóa luồng đa bước:** Các tác vụ ghi sổ + cập nhật trạng thái (`Recurring` post + advance, `Debt` payment + increment installment, `Budget` rollover) bắt buộc chạy trong **1 SQLite transaction** dưới `WriteGate`.
    - **An toàn bộ nhớ LRU Cache nhạy cảm:** Hàm giải mã trả dữ liệu từ cache có `CryptographicOperations.ZeroMemory` (như `ReceiptVaultService`) bắt buộc trả **bản sao phòng vệ (`ToArray()`)**, không trả tham chiếu mảng nội bộ.
+   - **Tách bạch gốc và lãi/phí:** Mọi nghiệp vụ đáo hạn/tất toán sổ tiết kiệm hoặc trả nợ/trả góp bắt buộc tách phần gốc thành chuyển khoản (`ASSET↔ASSET` / `LIABILITY↔ASSET`) và chỉ ghi phần lãi/phí vào `INCOME`/`EXPENSE` để không làm sai lệch Thu nhập tháng và `Savings Rate`.
+   - **Phân tích biểu thức tiền tệ an toàn:** Mọi parser biểu thức số/tiền tệ (`SmartAmountParser`) bắt buộc thuần `decimal`/`long` (cấm `eval`, `DataTable.Compute`, `float`/`double`).
    - Dùng `await using`/`using` cho mọi `SqliteConnection`/`Stream`.
 5. **Unit & Integration Tests:**
    - Viết test happy-path, validation error, cân đối kế toán kép (`Σ Debit == Σ Credit`), assert số dư bằng `0` sau khi `ReverseEntryAsync`, cancellation, và optimistic lock conflict.

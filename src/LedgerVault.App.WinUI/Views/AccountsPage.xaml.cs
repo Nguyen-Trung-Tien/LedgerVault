@@ -163,130 +163,11 @@ public sealed partial class AccountsPage : Page, IPageShortcutTarget
 
     private async void OnBatchAddWalletsClick(object sender, RoutedEventArgs e)
     {
-        (string Label, AccountType Type, AccountSubType SubType, string Currency, bool IsLiquid)[] templates =
-        [
-            ("Tiền mặt", AccountType.Asset, AccountSubType.Cash, "VND", true),
-            ("Vietcombank", AccountType.Asset, AccountSubType.Bank, "VND", true),
-            ("Techcombank", AccountType.Asset, AccountSubType.Bank, "VND", true),
-            ("MB Bank", AccountType.Asset, AccountSubType.Bank, "VND", true),
-            ("BIDV", AccountType.Asset, AccountSubType.Bank, "VND", true),
-            ("VietinBank", AccountType.Asset, AccountSubType.Bank, "VND", true),
-            ("ACB", AccountType.Asset, AccountSubType.Bank, "VND", true),
-            ("VPBank", AccountType.Asset, AccountSubType.Bank, "VND", true),
-            ("TPBank", AccountType.Asset, AccountSubType.Bank, "VND", true),
-            ("MoMo", AccountType.Asset, AccountSubType.Cash, "VND", true),
-            ("ZaloPay", AccountType.Asset, AccountSubType.Cash, "VND", true),
-            ("VNPay", AccountType.Asset, AccountSubType.Cash, "VND", true),
-            ("Thẻ tín dụng", AccountType.Liability, AccountSubType.CreditCard, "VND", false),
-            ("Sổ tiết kiệm", AccountType.Asset, AccountSubType.Savings, "VND", false),
-            ("Vàng / SJC", AccountType.Asset, AccountSubType.Gold, "VND", false),
-            ("Chứng khoán", AccountType.Asset, AccountSubType.Investment, "VND", false),
-            ("Khoản vay", AccountType.Liability, AccountSubType.Loan, "VND", false),
-            ("Tài khoản USD", AccountType.Asset, AccountSubType.Bank, "USD", true)
-        ];
-
-        var checkBoxes = new List<(CheckBox Box, (string Label, AccountType Type, AccountSubType SubType, string Currency, bool IsLiquid) Spec)>();
-        var wrap = new Controls.Layout.ResponsiveWrapPanel { HorizontalSpacing = 10, VerticalSpacing = 6 };
-        foreach (var t in templates)
+        var dlg = new Controls.Shared.BatchCreateWalletsDialog { XamlRoot = XamlRoot };
+        await dlg.ShowAsync();
+        if (dlg.CreatedCount > 0)
         {
-            var cb = new CheckBox
-            {
-                Content = t.Label,
-                MinWidth = 140
-            };
-            checkBoxes.Add((cb, t));
-            wrap.Children.Add(cb);
-        }
-
-        var customNamesBox = new TextBox
-        {
-            Header = _loc.GetString("Accounts.BatchAddCustomHeader", "Hoặc nhập thêm tên các ví khác (ngăn cách bằng dấu phẩy hoặc xuống dòng)"),
-            PlaceholderText = _loc.GetString("Accounts.BatchAddCustomPlaceholder", "VD: Ví đi làm, Ví du lịch, Techcombank 2"),
-            AcceptsReturn = true,
-            TextWrapping = TextWrapping.Wrap,
-            MinHeight = 64
-        };
-        ApplyStyleIfExists(customNamesBox, "LedgerTextBoxStyle");
-
-        var hintText = new TextBlock
-        {
-            Text = _loc.GetString("Accounts.BatchAddHint", "Chọn nhiều ví/tài khoản để tạo cùng lúc. Nếu trùng tên ví đã có, hệ thống sẽ tự đánh số (VD: Vietcombank 2)."),
-            FontSize = 12,
-            TextWrapping = TextWrapping.Wrap
-        };
-        if (ThemeService.ResolveBrush("Brush.Text.Secondary", ActualTheme) is Microsoft.UI.Xaml.Media.Brush secBrush)
-        {
-            hintText.Foreground = secBrush;
-        }
-
-        var contentStack = new StackPanel { Spacing = 10, MinWidth = 460 };
-        contentStack.Children.Add(hintText);
-        contentStack.Children.Add(wrap);
-        contentStack.Children.Add(customNamesBox);
-
-        var scroll = new ScrollViewer
-        {
-            Content = contentStack,
-            MaxHeight = 460,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
-        };
-
-        var dlg = new ContentDialog
-        {
-            Title = _loc.GetString("Accounts.BatchAddTitle", "Thêm nhiều ví & tài khoản cùng lúc"),
-            Content = scroll,
-            PrimaryButtonText = _loc.GetString("Common.Add", "Thêm"),
-            CloseButtonText = _loc.GetString("Common.Cancel", "Hủy"),
-            DefaultButton = ContentDialogButton.Primary,
-            IsPrimaryButtonEnabled = false,
-            XamlRoot = XamlRoot
-        };
-        DialogService.ApplyObsidianDialogStyle(dlg);
-
-        void UpdateEnabled()
-        {
-            var anyChecked = checkBoxes.Any(c => c.Box.IsChecked == true);
-            var anyCustom = !string.IsNullOrWhiteSpace(customNamesBox.Text);
-            dlg.IsPrimaryButtonEnabled = anyChecked || anyCustom;
-        }
-        foreach (var (cb, _) in checkBoxes)
-        {
-            cb.Checked += (_, _) => UpdateEnabled();
-            cb.Unchecked += (_, _) => UpdateEnabled();
-        }
-        customNamesBox.TextChanged += (_, _) => UpdateEnabled();
-
-        if (await dlg.ShowAsync() != ContentDialogResult.Primary)
-        {
-            return;
-        }
-
-        var createdCount = 0;
-        foreach (var (cb, spec) in checkBoxes.Where(x => x.Box.IsChecked == true))
-        {
-            var uniqueName = ResolveUniqueWalletName(spec.Label);
-            var res = await ViewModel.CreateAccountAsync(uniqueName, spec.Type, spec.SubType, spec.Currency, spec.IsLiquid, 0);
-            if (res.IsSuccess) createdCount++;
-        }
-
-        if (!string.IsNullOrWhiteSpace(customNamesBox.Text))
-        {
-            var customNames = customNamesBox.Text
-                .Split([',', '\r', '\n', ';'], StringSplitOptions.RemoveEmptyEntries)
-                .Select(s => s.Trim())
-                .Where(s => !string.IsNullOrWhiteSpace(s));
-            foreach (var rawName in customNames)
-            {
-                var uniqueName = ResolveUniqueWalletName(rawName);
-                var res = await ViewModel.CreateAccountAsync(uniqueName, AccountType.Asset, AccountSubType.Cash, "VND", isLiquid: true, openingBalanceMinor: 0);
-                if (res.IsSuccess) createdCount++;
-            }
-        }
-
-        if (createdCount > 0)
-        {
-            _toast.ShowSuccess(_loc.Format("Accounts.BatchAddSuccess", "Đã tạo thành công {0} ví / tài khoản mới.", createdCount));
+            await ViewModel.LoadAsync();
         }
     }
 
@@ -361,6 +242,145 @@ public sealed partial class AccountsPage : Page, IPageShortcutTarget
             IsChecked = false
         };
 
+        // Optional Credit Card / Loan profile fields shown automatically when SubType is CreditCard or Loan
+        var creditLimitInput = new Controls.UI.CurrencyInput
+        {
+            Header = _loc.GetString("Debts.Dialog.CreditLimit", "Hạn mức tín dụng"),
+            CurrencyCode = "VND"
+        };
+        var aprBox = new Controls.UI.SmartNumberInput
+        {
+            Header = _loc.GetString("Debts.Dialog.Apr", "Lãi suất năm (%)"),
+            Minimum = 0,
+            Maximum = 100,
+            Step = 0.5m,
+            DefaultValue = 24,
+            Value = 24,
+            Suffix = "%"
+        };
+        aprBox.SetPresets(12, 18, 24, 30);
+        var minPayInput = new Controls.UI.CurrencyInput
+        {
+            Header = _loc.GetString("Debts.Dialog.MinPayment", "Thanh toán tối thiểu / tháng"),
+            CurrencyCode = "VND"
+        };
+        var stmtDayBox = new Controls.UI.SmartNumberInput
+        {
+            Header = _loc.GetString("Debts.Dialog.StatementDay", "Ngày chốt sao kê (1-28)"),
+            Minimum = 1,
+            Maximum = 28,
+            DefaultValue = 20,
+            IsInteger = true,
+            Value = 20
+        };
+        var dueDayBox = new Controls.UI.SmartNumberInput
+        {
+            Header = _loc.GetString("Debts.Dialog.DueDay", "Ngày đến hạn thanh toán (1-28)"),
+            Minimum = 1,
+            Maximum = 28,
+            DefaultValue = 5,
+            IsInteger = true,
+            Value = 5
+        };
+        var totalInstBox = new Controls.UI.SmartNumberInput
+        {
+            Header = _loc.GetString("Debts.Dialog.TotalInstallments", "Tổng số kỳ trả góp (0 = không)"),
+            Minimum = 0,
+            Maximum = 360,
+            DefaultValue = 0,
+            IsInteger = true,
+            Value = 0,
+            Suffix = "kỳ"
+        };
+        totalInstBox.SetPresets(0, 6, 12, 24);
+        var debtSectionHeader = new TextBlock
+        {
+            Text = _loc.GetString("Debts.Configure", "Cấu hình Thẻ & Khoản nợ"),
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+            FontSize = 12.5
+        };
+        var debtProfilePanel = new StackPanel
+        {
+            Spacing = 8,
+            Visibility = Visibility.Collapsed
+        };
+        debtProfilePanel.Children.Add(debtSectionHeader);
+        debtProfilePanel.Children.Add(creditLimitInput);
+        debtProfilePanel.Children.Add(aprBox);
+        debtProfilePanel.Children.Add(minPayInput);
+        debtProfilePanel.Children.Add(stmtDayBox);
+        debtProfilePanel.Children.Add(dueDayBox);
+        debtProfilePanel.Children.Add(totalInstBox);
+
+        // Optional Savings deposit profile fields shown automatically when SubType is Savings
+        var savRateBox = new Controls.UI.SmartNumberInput
+        {
+            Header = _loc.GetString("Savings.Dialog.AnnualRate", "Lãi suất năm (%/năm)"),
+            Minimum = 0,
+            Maximum = 100,
+            Step = 0.1m,
+            DefaultValue = 6,
+            Value = 6,
+            Suffix = "%"
+        };
+        savRateBox.SetPresets(4.5m, 5.5m, 6m, 7m);
+        var savTermBox = new Controls.UI.SmartNumberInput
+        {
+            Header = _loc.GetString("Savings.Dialog.TermMonths", "Kỳ hạn (tháng, 0 = không kỳ hạn)"),
+            Minimum = 0,
+            Maximum = 120,
+            DefaultValue = 6,
+            IsInteger = true,
+            Value = 6,
+            Suffix = "T"
+        };
+        savTermBox.SetPresets(1, 3, 6, 12, 24);
+        var savStartPicker = new CalendarDatePicker
+        {
+            Header = _loc.GetString("Savings.Dialog.StartDate", "Ngày gửi"),
+            Date = DateTimeOffset.Now,
+            HorizontalAlignment = HorizontalAlignment.Stretch
+        };
+        var savRolloverCombo = new ComboBox
+        {
+            Header = _loc.GetString("Savings.Dialog.RolloverMode", "Hình thức tái tục"),
+            ItemsSource = new[]
+            {
+                _loc.GetString("Savings.Rollover.None", "Không tái tục (rút gốc + lãi)"),
+                _loc.GetString("Savings.Rollover.PrincipalOnly", "Tái tục gốc (rút lãi)"),
+                _loc.GetString("Savings.Rollover.PrincipalAndInterest", "Tái tục gốc + lãi")
+            },
+            SelectedIndex = 0,
+            HorizontalAlignment = HorizontalAlignment.Stretch
+        };
+        var savEarlyRateBox = new Controls.UI.SmartNumberInput
+        {
+            Header = _loc.GetString("Savings.Dialog.EarlyRate", "Lãi suất rút trước hạn (%/năm)"),
+            Minimum = 0,
+            Maximum = 100,
+            Step = 0.1m,
+            DefaultValue = 0.1m,
+            Value = 0.1m,
+            Suffix = "%"
+        };
+        var savSectionHeader = new TextBlock
+        {
+            Text = _loc.GetString("Savings.Configure", "Cấu hình Sổ tiết kiệm"),
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+            FontSize = 12.5
+        };
+        var savingsProfilePanel = new StackPanel
+        {
+            Spacing = 8,
+            Visibility = Visibility.Collapsed
+        };
+        savingsProfilePanel.Children.Add(savSectionHeader);
+        savingsProfilePanel.Children.Add(savRateBox);
+        savingsProfilePanel.Children.Add(savTermBox);
+        savingsProfilePanel.Children.Add(savStartPicker);
+        savingsProfilePanel.Children.Add(savRolloverCombo);
+        savingsProfilePanel.Children.Add(savEarlyRateBox);
+
         var inlineError = new InfoBar
         {
             Severity = InfoBarSeverity.Error,
@@ -430,12 +450,17 @@ public sealed partial class AccountsPage : Page, IPageShortcutTarget
                 var isLiability = opt.Value is AccountSubType.CreditCard or AccountSubType.Loan;
                 typeCombo.SelectedIndex = isLiability ? 1 : 0;
                 liquidCheck.IsChecked = opt.Value is AccountSubType.Cash or AccountSubType.Bank;
+                debtProfilePanel.Visibility = isLiability ? Visibility.Visible : Visibility.Collapsed;
+                savingsProfilePanel.Visibility = opt.Value == AccountSubType.Savings ? Visibility.Visible : Visibility.Collapsed;
             }
         };
 
         currencyCombo.SelectionChanged += (_, _) =>
         {
-            openingInput.CurrencyCode = currencyCombo.SelectedItem as string ?? "VND";
+            var cur = currencyCombo.SelectedItem as string ?? "VND";
+            openingInput.CurrencyCode = cur;
+            creditLimitInput.CurrencyCode = cur;
+            minPayInput.CurrencyCode = cur;
         };
 
         var panel = new StackPanel { Spacing = 8, MinWidth = 400 };
@@ -448,6 +473,8 @@ public sealed partial class AccountsPage : Page, IPageShortcutTarget
         panel.Children.Add(typeCombo);
         panel.Children.Add(currencyCombo);
         panel.Children.Add(openingInput);
+        panel.Children.Add(debtProfilePanel);
+        panel.Children.Add(savingsProfilePanel);
         panel.Children.Add(liquidCheck);
         panel.Children.Add(addAnotherCheck);
 
@@ -516,6 +543,68 @@ public sealed partial class AccountsPage : Page, IPageShortcutTarget
                     return;
                 }
 
+                // Persist debt/credit card profile immediately when created as CreditCard or Loan
+                if (result.IsSuccess && result.Value is not null && debtProfilePanel.Visibility == Visibility.Visible)
+                {
+                    var debtSvc = App.Services.GetRequiredService<IDebtService>();
+                    var vaultSvc = App.Services.GetRequiredService<IVaultService>();
+                    var vaultId = string.IsNullOrWhiteSpace(vaultSvc.ActiveVaultId) ? "default" : vaultSvc.ActiveVaultId;
+                    creditLimitInput.TryParseMinor(out var limitMinor);
+                    minPayInput.TryParseMinor(out var minPayMinor);
+                    var apr = aprBox.Value;
+                    var stmtDay = Math.Clamp(stmtDayBox.IntValue, 1, 28);
+                    var dueDay = Math.Clamp(dueDayBox.IntValue, 1, 28);
+                    var totalInst = Math.Max(0, totalInstBox.IntValue);
+
+                    var debtRes = await debtSvc.UpsertDebtProfileAsync(new UpsertDebtProfileRequest(
+                        vaultId,
+                        result.Value.Account.Id,
+                        Math.Max(0L, limitMinor),
+                        stmtDay,
+                        dueDay,
+                        apr,
+                        Math.Max(0L, minPayMinor),
+                        totalInst,
+                        0));
+                    if (!debtRes.IsSuccess && debtRes.Error is { } debtErr)
+                    {
+                        inlineError.Message = _loc.GetErrorMessage(debtErr);
+                        inlineError.IsOpen = true;
+                    }
+                }
+
+                // Persist savings profile immediately when created as Savings account
+                if (result.IsSuccess && result.Value is not null && savingsProfilePanel.Visibility == Visibility.Visible)
+                {
+                    var assetSvc = App.Services.GetRequiredService<IAssetService>();
+                    var vaultSvc = App.Services.GetRequiredService<IVaultService>();
+                    var vaultId = string.IsNullOrWhiteSpace(vaultSvc.ActiveVaultId) ? "default" : vaultSvc.ActiveVaultId;
+                    var annualRate = savRateBox.Value;
+                    var earlyRate = savEarlyRateBox.Value;
+                    var termMonths = Math.Max(0, savTermBox.IntValue);
+                    var startDate = (savStartPicker.Date ?? DateTimeOffset.Now).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                    var rollover = savRolloverCombo.SelectedIndex switch
+                    {
+                        1 => SavingsRolloverMode.PrincipalOnly,
+                        2 => SavingsRolloverMode.PrincipalAndInterest,
+                        _ => SavingsRolloverMode.None
+                    };
+                    var savRes = await assetSvc.UpsertSavingsProfileAsync(new UpsertSavingsProfileRequest(
+                        vaultId,
+                        result.Value.Account.Id,
+                        Math.Max(0L, openingMinor),
+                        annualRate,
+                        earlyRate,
+                        termMonths,
+                        startDate,
+                        rollover));
+                    if (!savRes.IsSuccess && savRes.Error is { } savErr)
+                    {
+                        inlineError.Message = _loc.GetErrorMessage(savErr);
+                        inlineError.IsOpen = true;
+                    }
+                }
+
                 if (addAnotherCheck.IsChecked == true)
                 {
                     args.Cancel = true;
@@ -523,6 +612,8 @@ public sealed partial class AccountsPage : Page, IPageShortcutTarget
                     inlineSuccess.IsOpen = true;
                     nameBox.Text = string.Empty;
                     openingInput.Text = string.Empty;
+                    creditLimitInput.Text = string.Empty;
+                    minPayInput.Text = string.Empty;
                     inlineError.IsOpen = false;
                     nameBox.Focus(FocusState.Programmatic);
                 }

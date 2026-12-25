@@ -375,9 +375,10 @@ public sealed partial class AccountsViewModel : ObservableObject, IDisposable
         if (!res.IsSuccess)
         {
             var err = res.Error ?? ErrorCatalog.Create(ErrorCodes.InternalUnexpected);
-            if (string.Equals(err.I18nKey, "Accounts.Error.InUse", StringComparison.Ordinal))
+            if (string.Equals(err.Code, ErrorCodes.LedgerAccountHasEntries, StringComparison.Ordinal)
+                || string.Equals(err.I18nKey, "Accounts.Error.InUse", StringComparison.Ordinal))
             {
-                return err.I18nKey;
+                return err.Code;
             }
 
             ShowError(err);
@@ -504,7 +505,11 @@ public sealed partial class AccountsViewModel : ObservableObject, IDisposable
     private void ShowStatusNotice(string message)
     {
         StatusNoticeText = message;
-        HasStatusNotice = true;
+        HasStatusNotice = false;
+        if (App.Services.GetService(typeof(ToastNotificationService)) is ToastNotificationService toast)
+        {
+            toast.ShowSuccess(message);
+        }
     }
 
     private void ClearStatusNotice()

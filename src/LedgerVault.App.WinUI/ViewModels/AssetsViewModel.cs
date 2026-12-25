@@ -18,7 +18,11 @@ public sealed record AssetHoldingDisplayItem(
     bool HasCustomValuation,
     string UpdateValuationLabel,
     bool IsNegativePnl = false,
-    string Currency = "VND");
+    string Currency = "VND",
+    bool IsSavings = false,
+    string SavingsSummaryText = "",
+    SavingsProfileSummary? SavingsProfile = null,
+    long RawBookValueMinor = 0);
 
 public sealed partial class AssetsViewModel : ObservableObject, IDisposable
 {
@@ -34,6 +38,7 @@ public sealed partial class AssetsViewModel : ObservableObject, IDisposable
     [ObservableProperty] public partial string TotalPortfolioText { get; set; } = "0 ₫";
     [ObservableProperty] public partial string TotalPnlText { get; set; } = "0 ₫";
     [ObservableProperty] public partial string TotalPnlTone { get; set; } = "Income";
+    [ObservableProperty] public partial string ExpectedSavingsInterestText { get; set; } = "0 ₫";
     [ObservableProperty] public partial IReadOnlyList<AllocationSegment> AllocationSegments { get; set; } = [];
     [ObservableProperty] public partial bool IsLoading { get; set; }
     [ObservableProperty] public partial bool IsEmpty { get; set; }
@@ -104,6 +109,7 @@ public sealed partial class AssetsViewModel : ObservableObject, IDisposable
             TotalPortfolioText = Fmt(p.TotalPortfolioMinor);
             TotalPnlText = (p.TotalUnrealizedPnlMinor >= 0 ? "+" : "") + Fmt(p.TotalUnrealizedPnlMinor);
             TotalPnlTone = p.TotalUnrealizedPnlMinor < 0 ? "Expense" : "Income";
+            ExpectedSavingsInterestText = Fmt(p.TotalExpectedSavingsInterestMinor);
 
             AllocationSegments = p.Allocations
                 .Select(a => new AllocationSegment(LocalizeSubType(a.CategoryLabel), a.SharePercent, Fmt(a.TotalMinor), a.BrushKey))
@@ -112,6 +118,20 @@ public sealed partial class AssetsViewModel : ObservableObject, IDisposable
             var nextHoldings = new List<AssetHoldingDisplayItem>(p.Holdings.Count);
             foreach (var h in p.Holdings)
             {
+                var isSavings = h.SubType == Domain.Enums.AccountSubType.Savings;
+                var savSummary = string.Empty;
+                if (isSavings && h.SavingsProfile is { } sp)
+                {
+                    var statusLabel = string.Equals(sp.Status, "SETTLED", StringComparison.OrdinalIgnoreCase)
+                        ? _loc.GetString("Savings.Status.Settled", "Đã tất toán")
+                        : sp.MaturityDate is not null
+                            ? _loc.Format("Savings.MaturitySummary", "Đáo hạn {0}", sp.MaturityDate)
+                            : _loc.GetString("Savings.NoTerm", "Không kỳ hạn");
+                    savSummary = sp.ExpectedInterestMinor > 0
+                        ? $"{sp.AnnualRatePercent:0.##}%/năm · {sp.TermMonths}T · {statusLabel} · +{Fmt(sp.ExpectedInterestMinor, h.Currency)}"
+                        : $"{sp.AnnualRatePercent:0.##}%/năm · {sp.TermMonths}T · {statusLabel}";
+                }
+
                 nextHoldings.Add(new AssetHoldingDisplayItem(
                     h.AccountId,
                     h.AccountName,
@@ -123,7 +143,11 @@ public sealed partial class AssetsViewModel : ObservableObject, IDisposable
                     h.LastValuationDate != "—",
                     _loc.GetString("Assets.UpdateValuationBtn", "Cập nhật giá"),
                     h.UnrealizedPnlMinor < 0,
-                    h.Currency));
+                    h.Currency,
+                    isSavings,
+                    savSummary,
+                    h.SavingsProfile,
+                    h.BookValueMinor));
             }
             Holdings.ReplaceAll(nextHoldings);
 
@@ -135,6 +159,37 @@ public sealed partial class AssetsViewModel : ObservableObject, IDisposable
             IsLoading = false;
         }
     }
+
+    public async Task<bool> UpsertSavingsProfileAsync(UpsertSavingsProfileRequest req)
+    {
+        var res = await _assetService.UpsertSavingsProfileAsync(req);
+        if (res.IsSuccess)
+        {
+            await LoadAsync();
+            return true;
+        }
+        ErrorCode = res.Error?.Code ?? "INTERNAL_UNEXPECTED";
+        ErrorMessage = res.Error is { } e ? _loc.GetErrorMessage(e) : _loc.GetString("Error.Internal.Unexpected", "Error");
+        HasError = true;
+        return false;
+    }
+
+    public async Task<bool> SettleSavingsAsync(SettleSavingsRequest req)
+    {
+        var res = await _assetService.SettleSavingsAsync(req);
+        if (res.IsSuccess)
+        {
+            await LoadAsync();
+            return true;
+        }
+        ErrorCode = res.Error?.Code ?? "INTERNAL_UNEXPECTED";
+        ErrorMessage = res.Error is { } e ? _loc.GetErrorMessage(e) : _loc.GetString("Error.Internal.Unexpected", "Error");
+        HasError = true;
+        return false;
+    }
+
+    public long CalculateMaturityInterest(long principalMinor, decimal annualRatePercent, int termDays) =>
+        _assetService.CalculateSavingsMaturityInterest(principalMinor, annualRatePercent, termDays);
 
     public async Task UpdateValuationAsync(string accountId, decimal quantity, long unitPriceMinor)
     {

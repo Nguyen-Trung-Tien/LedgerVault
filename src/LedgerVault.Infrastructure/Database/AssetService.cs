@@ -44,7 +44,7 @@ public sealed class AssetService(
                 vCmd.CommandText = """
                     SELECT account_id, valuation_date, quantity_text, unit_price_minor, total_value_minor
                     FROM asset_valuations
-                    ORDER BY valuation_date DESC;
+                    ORDER BY valuation_date DESC, rowid DESC;
                     """;
                 await using var r = await vCmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 while (await r.ReadAsync(ct).ConfigureAwait(false))
@@ -57,6 +57,8 @@ public sealed class AssetService(
                 }
             }
 
+            var savingsMap = await LoadSavingsProfilesAsync(conn, ct).ConfigureAwait(false);
+
             var holdings = new List<AssetHoldingOverview>();
             var assetAccounts = accRes.Value.Where(a => a.Account.Type == AccountType.Asset).ToList();
 
@@ -66,6 +68,29 @@ public sealed class AssetService(
                 var hasVal = latestVal.TryGetValue(acc.Account.Id, out var val);
                 var marketVal = hasVal ? val.TotalVal : book;
                 var pnl = marketVal - book;
+
+                SavingsProfileSummary? sp = null;
+                if (savingsMap.TryGetValue(acc.Account.Id, out var rawSp))
+                {
+                    var effectivePrincipal = rawSp.PrincipalMinor > 0 ? rawSp.PrincipalMinor : Math.Max(0L, book);
+                    var expectedInterest = 0L;
+                    int? daysUntil = null;
+                    if (string.Equals(rawSp.Status, "ACTIVE", StringComparison.OrdinalIgnoreCase)
+                        && !string.IsNullOrWhiteSpace(rawSp.MaturityDate)
+                        && DateOnly.TryParseExact(rawSp.StartDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var sd)
+                        && DateOnly.TryParseExact(rawSp.MaturityDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var md))
+                    {
+                        var termDays = Math.Max(0, md.DayNumber - sd.DayNumber);
+                        expectedInterest = CalculateSavingsMaturityInterest(effectivePrincipal, rawSp.AnnualRatePercent, termDays);
+                        daysUntil = md.DayNumber - DateOnly.FromDateTime(DateTime.UtcNow).DayNumber;
+                    }
+                    sp = rawSp with
+                    {
+                        PrincipalMinor = effectivePrincipal,
+                        ExpectedInterestMinor = expectedInterest,
+                        DaysUntilMaturity = daysUntil
+                    };
+                }
 
                 holdings.Add(new AssetHoldingOverview(
                     AccountId: acc.Account.Id,
@@ -77,12 +102,16 @@ public sealed class AssetService(
                     UnrealizedPnlMinor: pnl,
                     LastValuationDate: hasVal ? val.Date : "—",
                     QuantityText: hasVal ? val.Qty : "1",
-                    UnitPriceMinor: hasVal ? val.UnitPrice : marketVal));
+                    UnitPriceMinor: hasVal ? val.UnitPrice : marketVal,
+                    SavingsProfile: sp));
             }
 
             var fxRates = await LoadLatestFxRatesAsync(conn, ct).ConfigureAwait(false);
             var totalPortfolio = holdings.Sum(h => ConvertToBaseMinor(Math.Max(0L, h.LatestValuationMinor), h.Currency, baseCurrency, fxRates));
             var totalPnl = holdings.Sum(h => ConvertToBaseMinor(h.UnrealizedPnlMinor, h.Currency, baseCurrency, fxRates));
+            var totalExpectedInterest = holdings
+                .Where(h => h.SavingsProfile is { Status: "ACTIVE", ExpectedInterestMinor: > 0 })
+                .Sum(h => ConvertToBaseMinor(h.SavingsProfile!.ExpectedInterestMinor, h.Currency, baseCurrency, fxRates));
 
             var allocations = holdings
                 .GroupBy(h => h.SubType)
@@ -108,7 +137,8 @@ public sealed class AssetService(
                 TotalPortfolioMinor: totalPortfolio,
                 TotalUnrealizedPnlMinor: totalPnl,
                 Allocations: allocations,
-                Holdings: holdings));
+                Holdings: holdings,
+                TotalExpectedSavingsInterestMinor: totalExpectedInterest));
         }
         catch (Exception ex)
         {
@@ -204,6 +234,301 @@ public sealed class AssetService(
         }
     }
 
+    public async Task<Result<Unit>> UpsertSavingsProfileAsync(UpsertSavingsProfileRequest request, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(request.VaultId) || string.IsNullOrWhiteSpace(request.AccountId))
+        {
+            return Result<Unit>.Fail(ErrorCodes.ValidationRequired, ErrorI18nKeys.ValidationRequired);
+        }
+
+        if (request.PrincipalMinor < 0 || request.AnnualRatePercent < 0m || request.EarlyRatePercent < 0m || request.TermMonths < 0)
+        {
+            return Result<Unit>.Fail(ErrorCodes.ValidationInvalidAmount, ErrorI18nKeys.ValidationInvalidAmount);
+        }
+
+        if (!DateOnly.TryParseExact(request.StartDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var startDate))
+        {
+            return Result<Unit>.Fail(ErrorCodes.ValidationInvalidDate, ErrorI18nKeys.ValidationInvalidDate);
+        }
+
+        var maturityDate = request.TermMonths > 0
+            ? startDate.AddMonths(request.TermMonths).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+            : null;
+        var rolloverDb = ToDbRolloverMode(request.RolloverMode);
+        var now = DateTimeOffset.UtcNow.ToString("O");
+
+        await connectionFactory.WriteGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var connRes = await connectionFactory.OpenVaultConnectionAsync(request.VaultId, ct).ConfigureAwait(false);
+            if (!connRes.IsSuccess || connRes.Value is null)
+            {
+                return Result<Unit>.Fail(
+                    connRes.Error ?? new AppError(ErrorCodes.InternalUnexpected, ErrorI18nKeys.InternalUnexpected));
+            }
+
+            await using var conn = connRes.Value;
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = """
+                INSERT INTO savings_profiles (
+                    account_id, principal_minor, annual_rate_text, early_rate_text,
+                    term_months, start_date, maturity_date, rollover_mode, payout_account_id,
+                    status, version, created_at, updated_at
+                ) VALUES (
+                    @aid, @principal, @rate, @early,
+                    @term, @start, @maturity, @rollover, @payout,
+                    'ACTIVE', 1, @now, @now
+                )
+                ON CONFLICT(account_id) DO UPDATE SET
+                    principal_minor = excluded.principal_minor,
+                    annual_rate_text = excluded.annual_rate_text,
+                    early_rate_text = excluded.early_rate_text,
+                    term_months = excluded.term_months,
+                    start_date = excluded.start_date,
+                    maturity_date = excluded.maturity_date,
+                    rollover_mode = excluded.rollover_mode,
+                    payout_account_id = excluded.payout_account_id,
+                    status = 'ACTIVE',
+                    version = savings_profiles.version + 1,
+                    updated_at = excluded.updated_at;
+                """;
+            cmd.Parameters.AddWithValue("@aid", request.AccountId);
+            cmd.Parameters.AddWithValue("@principal", request.PrincipalMinor);
+            cmd.Parameters.AddWithValue("@rate", request.AnnualRatePercent.ToString("0.######", CultureInfo.InvariantCulture));
+            cmd.Parameters.AddWithValue("@early", request.EarlyRatePercent.ToString("0.######", CultureInfo.InvariantCulture));
+            cmd.Parameters.AddWithValue("@term", request.TermMonths);
+            cmd.Parameters.AddWithValue("@start", request.StartDate);
+            cmd.Parameters.AddWithValue("@maturity", (object?)maturityDate ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("@rollover", rolloverDb);
+            cmd.Parameters.AddWithValue("@payout", (object?)request.PayoutAccountId ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("@now", now);
+            await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            return Result<Unit>.Ok(Unit.Value);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Failed to upsert savings profile for {AccountId}.", request.AccountId);
+            return Result<Unit>.Fail(ErrorCodes.InternalUnexpected, ErrorI18nKeys.InternalUnexpected);
+        }
+        finally
+        {
+            connectionFactory.WriteGate.Release();
+        }
+    }
+
+    public async Task<Result<Unit>> DeleteSavingsProfileAsync(string vaultId, string accountId, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(vaultId) || string.IsNullOrWhiteSpace(accountId))
+        {
+            return Result<Unit>.Fail(ErrorCodes.ValidationRequired, ErrorI18nKeys.ValidationRequired);
+        }
+
+        await connectionFactory.WriteGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var connRes = await connectionFactory.OpenVaultConnectionAsync(vaultId, ct).ConfigureAwait(false);
+            if (!connRes.IsSuccess || connRes.Value is null)
+            {
+                return Result<Unit>.Fail(
+                    connRes.Error ?? new AppError(ErrorCodes.InternalUnexpected, ErrorI18nKeys.InternalUnexpected));
+            }
+
+            await using var conn = connRes.Value;
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = "DELETE FROM savings_profiles WHERE account_id = @aid;";
+            cmd.Parameters.AddWithValue("@aid", accountId);
+            await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            return Result<Unit>.Ok(Unit.Value);
+        }
+        finally
+        {
+            connectionFactory.WriteGate.Release();
+        }
+    }
+
+    public async Task<Result<Unit>> SettleSavingsAsync(SettleSavingsRequest request, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(request.VaultId) || string.IsNullOrWhiteSpace(request.SavingsAccountId))
+        {
+            return Result<Unit>.Fail(ErrorCodes.ValidationRequired, ErrorI18nKeys.ValidationRequired);
+        }
+
+        if (request.ActualInterestMinor < 0)
+        {
+            return Result<Unit>.Fail(ErrorCodes.ValidationInvalidAmount, ErrorI18nKeys.ValidationInvalidAmount);
+        }
+
+        if (!DateOnly.TryParseExact(request.SettlementDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var settleDate))
+        {
+            return Result<Unit>.Fail(ErrorCodes.ValidationInvalidDate, ErrorI18nKeys.ValidationInvalidDate);
+        }
+
+        var needsPayout = request.Mode is SavingsSettlementMode.Withdraw or SavingsSettlementMode.EarlySettle or SavingsSettlementMode.RolloverPrincipalOnly;
+        if (needsPayout && string.IsNullOrWhiteSpace(request.PayoutAccountId))
+        {
+            return Result<Unit>.Fail(ErrorCodes.ValidationRequired, ErrorI18nKeys.ValidationRequired);
+        }
+
+        if (needsPayout && string.Equals(request.SavingsAccountId, request.PayoutAccountId, StringComparison.Ordinal))
+        {
+            return Result<Unit>.Fail(ErrorCodes.ValidationRequired, ErrorI18nKeys.ValidationRequired);
+        }
+
+        await connectionFactory.WriteGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var connRes = await connectionFactory.OpenVaultConnectionAsync(request.VaultId, ct).ConfigureAwait(false);
+            if (!connRes.IsSuccess || connRes.Value is null)
+            {
+                return Result<Unit>.Fail(
+                    connRes.Error ?? new AppError(ErrorCodes.InternalUnexpected, ErrorI18nKeys.InternalUnexpected));
+            }
+
+            await using var conn = connRes.Value;
+            await using var tx = (Microsoft.Data.Sqlite.SqliteTransaction)await conn.BeginTransactionAsync(ct).ConfigureAwait(false);
+
+            // Load savings account currency & current balance
+            string savingsName;
+            string savingsCurrency;
+            int savingsExp;
+            await using (var accCmd = conn.CreateCommand())
+            {
+                accCmd.Transaction = tx;
+                accCmd.CommandText = "SELECT name, currency, currency_exponent FROM accounts WHERE id = @aid LIMIT 1;";
+                accCmd.Parameters.AddWithValue("@aid", request.SavingsAccountId);
+                await using var r = await accCmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                if (!await r.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    await tx.RollbackAsync(ct).ConfigureAwait(false);
+                    return Result<Unit>.Fail(ErrorCodes.IoFileNotFound, ErrorI18nKeys.IoFileNotFound);
+                }
+                savingsName = r.GetString(0);
+                savingsCurrency = r.GetString(1);
+                savingsExp = r.GetInt32(2);
+            }
+
+            long currentBalance;
+            await using (var balCmd = conn.CreateCommand())
+            {
+                balCmd.Transaction = tx;
+                balCmd.CommandText = """
+                    SELECT COALESCE(SUM(CASE WHEN jl.direction = 'DEBIT' THEN jl.amount_minor ELSE -jl.amount_minor END), 0)
+                    FROM journal_lines jl
+                    INNER JOIN journal_entries je ON je.id = jl.entry_id
+                    WHERE jl.account_id = @aid AND je.status IN ('POSTED', 'RECONCILED', 'REVERSED');
+                    """;
+                balCmd.Parameters.AddWithValue("@aid", request.SavingsAccountId);
+                currentBalance = Convert.ToInt64(await balCmd.ExecuteScalarAsync(ct).ConfigureAwait(false), CultureInfo.InvariantCulture);
+            }
+
+            var termMonths = 0;
+            await using (var spCmd = conn.CreateCommand())
+            {
+                spCmd.Transaction = tx;
+                spCmd.CommandText = "SELECT term_months FROM savings_profiles WHERE account_id = @aid LIMIT 1;";
+                spCmd.Parameters.AddWithValue("@aid", request.SavingsAccountId);
+                if (await spCmd.ExecuteScalarAsync(ct).ConfigureAwait(false) is long tm)
+                {
+                    termMonths = (int)tm;
+                }
+            }
+
+            var now = DateTimeOffset.UtcNow.ToString("O");
+            var notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim();
+
+            // 1. If actual interest > 0, ensure 'Interest Income' category + INCOME offset account and post Income entry
+            if (request.ActualInterestMinor > 0)
+            {
+                var incomeAccId = await EnsureIncomeOffsetAccountAsync(conn, tx, savingsCurrency, savingsExp, now, ct).ConfigureAwait(false);
+                var interestCatId = await EnsureInterestIncomeCategoryAsync(conn, tx, ct).ConfigureAwait(false);
+                var targetForInterest = request.Mode == SavingsSettlementMode.RolloverPrincipalAndInterest
+                    ? request.SavingsAccountId
+                    : request.PayoutAccountId!;
+
+                var intEntryId = $"je_{Guid.NewGuid():N}";
+                var intDesc = request.Mode == SavingsSettlementMode.EarlySettle
+                    ? $"Early Savings Interest — {savingsName}"
+                    : $"Savings Interest — {savingsName}";
+
+                await InsertEntryAsync(conn, tx, intEntryId, request.SettlementDate, intDesc, "STANDARD", notes, now, ct).ConfigureAwait(false);
+                await InsertLineAsync(conn, tx, intEntryId, targetForInterest, null, "DEBIT", request.ActualInterestMinor, savingsCurrency, "Interest received", ct).ConfigureAwait(false);
+                await InsertLineAsync(conn, tx, intEntryId, incomeAccId, interestCatId, "CREDIT", request.ActualInterestMinor, savingsCurrency, "Savings interest income", ct).ConfigureAwait(false);
+            }
+
+            // 2. For Withdraw / EarlySettle, transfer principal out to PayoutAccount and mark profile SETTLED
+            if (request.Mode is SavingsSettlementMode.Withdraw or SavingsSettlementMode.EarlySettle)
+            {
+                if (currentBalance > 0)
+                {
+                    var trEntryId = $"je_{Guid.NewGuid():N}";
+                    var trDesc = request.Mode == SavingsSettlementMode.EarlySettle
+                        ? $"Early Savings Withdrawal — {savingsName}"
+                        : $"Savings Maturity Principal — {savingsName}";
+
+                    await InsertEntryAsync(conn, tx, trEntryId, request.SettlementDate, trDesc, "TRANSFER", notes, now, ct).ConfigureAwait(false);
+                    await InsertLineAsync(conn, tx, trEntryId, request.PayoutAccountId!, null, "DEBIT", currentBalance, savingsCurrency, "Principal payout", ct).ConfigureAwait(false);
+                    await InsertLineAsync(conn, tx, trEntryId, request.SavingsAccountId, null, "CREDIT", currentBalance, savingsCurrency, "Close savings principal", ct).ConfigureAwait(false);
+                }
+
+                await using var closeCmd = conn.CreateCommand();
+                closeCmd.Transaction = tx;
+                closeCmd.CommandText = """
+                    UPDATE savings_profiles
+                    SET status = 'SETTLED',
+                        payout_account_id = @payout,
+                        version = version + 1,
+                        updated_at = @now
+                    WHERE account_id = @aid;
+                    """;
+                closeCmd.Parameters.AddWithValue("@payout", (object?)request.PayoutAccountId ?? DBNull.Value);
+                closeCmd.Parameters.AddWithValue("@now", now);
+                closeCmd.Parameters.AddWithValue("@aid", request.SavingsAccountId);
+                await closeCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+            else
+            {
+                // RolloverPrincipalOnly or RolloverPrincipalAndInterest: advance start/maturity dates
+                var nextPrincipal = request.Mode == SavingsSettlementMode.RolloverPrincipalAndInterest
+                    ? Math.Max(0L, currentBalance) + request.ActualInterestMinor
+                    : Math.Max(0L, currentBalance);
+                var nextMaturity = termMonths > 0
+                    ? settleDate.AddMonths(termMonths).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+                    : null;
+
+                await using var rollCmd = conn.CreateCommand();
+                rollCmd.Transaction = tx;
+                rollCmd.CommandText = """
+                    UPDATE savings_profiles
+                    SET principal_minor = @principal,
+                        start_date = @start,
+                        maturity_date = @maturity,
+                        status = 'ACTIVE',
+                        version = version + 1,
+                        updated_at = @now
+                    WHERE account_id = @aid;
+                    """;
+                rollCmd.Parameters.AddWithValue("@principal", nextPrincipal);
+                rollCmd.Parameters.AddWithValue("@start", request.SettlementDate);
+                rollCmd.Parameters.AddWithValue("@maturity", (object?)nextMaturity ?? DBNull.Value);
+                rollCmd.Parameters.AddWithValue("@now", now);
+                rollCmd.Parameters.AddWithValue("@aid", request.SavingsAccountId);
+                await rollCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+
+            await tx.CommitAsync(ct).ConfigureAwait(false);
+            return Result<Unit>.Ok(Unit.Value);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Failed to settle savings account {AccountId}.", request.SavingsAccountId);
+            return Result<Unit>.Fail(ErrorCodes.InternalUnexpected, ErrorI18nKeys.InternalUnexpected);
+        }
+        finally
+        {
+            connectionFactory.WriteGate.Release();
+        }
+    }
+
     public long CalculateSavingsMaturityInterest(long principalMinor, decimal annualRatePercent, int termDays)
     {
         if (principalMinor <= 0 || annualRatePercent <= 0m || termDays <= 0)
@@ -248,5 +573,175 @@ public sealed class AssetService(
         var srcScale = string.Equals(currency, "USD", StringComparison.OrdinalIgnoreCase) ? 100m : 1m;
         var dstScale = string.Equals(baseCurrency, "USD", StringComparison.OrdinalIgnoreCase) ? 100m : 1m;
         return (long)Math.Round((amountMinor / srcScale) * rate * dstScale, MidpointRounding.AwayFromZero);
+    }
+
+    private static string ToDbRolloverMode(SavingsRolloverMode mode) => mode switch
+    {
+        SavingsRolloverMode.PrincipalOnly => "PRINCIPAL_ONLY",
+        SavingsRolloverMode.PrincipalAndInterest => "PRINCIPAL_AND_INTEREST",
+        _ => "NONE"
+    };
+
+    private static SavingsRolloverMode ParseRolloverMode(string raw) => raw.ToUpperInvariant() switch
+    {
+        "PRINCIPAL_ONLY" => SavingsRolloverMode.PrincipalOnly,
+        "PRINCIPAL_AND_INTEREST" => SavingsRolloverMode.PrincipalAndInterest,
+        _ => SavingsRolloverMode.None
+    };
+
+    private static async Task<Dictionary<string, SavingsProfileSummary>> LoadSavingsProfilesAsync(
+        Microsoft.Data.Sqlite.SqliteConnection conn,
+        CancellationToken ct)
+    {
+        var map = new Dictionary<string, SavingsProfileSummary>(StringComparer.Ordinal);
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            SELECT account_id, principal_minor, annual_rate_text, early_rate_text,
+                   term_months, start_date, maturity_date, rollover_mode, payout_account_id, status
+            FROM savings_profiles;
+            """;
+        await using var r = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+        while (await r.ReadAsync(ct).ConfigureAwait(false))
+        {
+            var aid = r.GetString(0);
+            var apr = decimal.TryParse(r.GetString(2), NumberStyles.Number, CultureInfo.InvariantCulture, out var p1) ? p1 : 0m;
+            var early = decimal.TryParse(r.GetString(3), NumberStyles.Number, CultureInfo.InvariantCulture, out var p2) ? p2 : 0.1m;
+            map[aid] = new SavingsProfileSummary(
+                AccountId: aid,
+                PrincipalMinor: r.GetInt64(1),
+                AnnualRatePercent: apr,
+                EarlyRatePercent: early,
+                TermMonths: r.GetInt32(4),
+                StartDate: r.GetString(5),
+                MaturityDate: r.IsDBNull(6) ? null : r.GetString(6),
+                RolloverMode: ParseRolloverMode(r.GetString(7)),
+                PayoutAccountId: r.IsDBNull(8) ? null : r.GetString(8),
+                Status: r.GetString(9),
+                ExpectedInterestMinor: 0,
+                DaysUntilMaturity: null);
+        }
+        return map;
+    }
+
+    private static async Task<string> EnsureIncomeOffsetAccountAsync(
+        Microsoft.Data.Sqlite.SqliteConnection conn,
+        Microsoft.Data.Sqlite.SqliteTransaction tx,
+        string currency,
+        int exponent,
+        string now,
+        CancellationToken ct)
+    {
+        await using (var find = conn.CreateCommand())
+        {
+            find.Transaction = tx;
+            find.CommandText = "SELECT id FROM accounts WHERE type = 'INCOME' AND UPPER(currency) = UPPER(@cur) LIMIT 1;";
+            find.Parameters.AddWithValue("@cur", currency);
+            if (await find.ExecuteScalarAsync(ct).ConfigureAwait(false) is string existingId)
+            {
+                return existingId;
+            }
+        }
+
+        var id = $"sys-income-{currency.ToLowerInvariant()}";
+        await using (var ins = conn.CreateCommand())
+        {
+            ins.Transaction = tx;
+            ins.CommandText = """
+                INSERT OR IGNORE INTO accounts (id, name, type, sub_type, currency, currency_exponent, is_liquid, is_archived, version, created_at, updated_at)
+                VALUES (@id, @name, 'INCOME', 'CASH', @cur, @exp, 0, 0, 1, @now, @now);
+                """;
+            ins.Parameters.AddWithValue("@id", id);
+            ins.Parameters.AddWithValue("@name", $"Income ({currency.ToUpperInvariant()})");
+            ins.Parameters.AddWithValue("@cur", currency.ToUpperInvariant());
+            ins.Parameters.AddWithValue("@exp", exponent);
+            ins.Parameters.AddWithValue("@now", now);
+            await ins.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        }
+        return id;
+    }
+
+    private static async Task<string> EnsureInterestIncomeCategoryAsync(
+        Microsoft.Data.Sqlite.SqliteConnection conn,
+        Microsoft.Data.Sqlite.SqliteTransaction tx,
+        CancellationToken ct)
+    {
+        const string stableId = "cat-income-interest";
+        await using (var find = conn.CreateCommand())
+        {
+            find.Transaction = tx;
+            find.CommandText = "SELECT id FROM categories WHERE id = @id OR (kind = 'INCOME' AND (LOWER(name) LIKE '%lãi%' OR LOWER(name) LIKE '%interest%')) LIMIT 1;";
+            find.Parameters.AddWithValue("@id", stableId);
+            if (await find.ExecuteScalarAsync(ct).ConfigureAwait(false) is string existingId)
+            {
+                return existingId;
+            }
+        }
+
+        await using (var ins = conn.CreateCommand())
+        {
+            ins.Transaction = tx;
+            ins.CommandText = """
+                INSERT OR IGNORE INTO categories (id, parent_id, name, kind, is_essential, icon_key, color_token, sort_order)
+                VALUES (@id, NULL, 'Lãi tiết kiệm', 'INCOME', 0, 'Savings', 'Brush.Status.Income', 90);
+                """;
+            ins.Parameters.AddWithValue("@id", stableId);
+            await ins.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+        }
+        return stableId;
+    }
+
+    private static async Task InsertEntryAsync(
+        Microsoft.Data.Sqlite.SqliteConnection conn,
+        Microsoft.Data.Sqlite.SqliteTransaction tx,
+        string entryId,
+        string entryDate,
+        string description,
+        string entryType,
+        string? notes,
+        string now,
+        CancellationToken ct)
+    {
+        await using var cmd = conn.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = """
+            INSERT INTO journal_entries (id, entry_date, description, status, entry_type, notes, version, created_at, updated_at)
+            VALUES (@id, @date, @desc, 'POSTED', @type, @notes, 1, @now, @now);
+            """;
+        cmd.Parameters.AddWithValue("@id", entryId);
+        cmd.Parameters.AddWithValue("@date", entryDate);
+        cmd.Parameters.AddWithValue("@desc", description);
+        cmd.Parameters.AddWithValue("@type", entryType);
+        cmd.Parameters.AddWithValue("@notes", (object?)notes ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("@now", now);
+        await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+    }
+
+    private static async Task InsertLineAsync(
+        Microsoft.Data.Sqlite.SqliteConnection conn,
+        Microsoft.Data.Sqlite.SqliteTransaction tx,
+        string entryId,
+        string accountId,
+        string? categoryId,
+        string direction,
+        long amountMinor,
+        string currency,
+        string memo,
+        CancellationToken ct)
+    {
+        await using var cmd = conn.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = """
+            INSERT INTO journal_lines (id, entry_id, account_id, category_id, direction, amount_minor, currency, base_amount_minor, exchange_rate_snapshot, memo)
+            VALUES (@id, @eid, @aid, @cid, @dir, @amt, @cur, @amt, '1', @memo);
+            """;
+        cmd.Parameters.AddWithValue("@id", $"jl_{Guid.NewGuid():N}");
+        cmd.Parameters.AddWithValue("@eid", entryId);
+        cmd.Parameters.AddWithValue("@aid", accountId);
+        cmd.Parameters.AddWithValue("@cid", (object?)categoryId ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("@dir", direction);
+        cmd.Parameters.AddWithValue("@amt", amountMinor);
+        cmd.Parameters.AddWithValue("@cur", currency.ToUpperInvariant());
+        cmd.Parameters.AddWithValue("@memo", memo);
+        await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
 }

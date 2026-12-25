@@ -971,4 +971,124 @@
   <data name="Recurring.Err.NameRequired" xml:space="preserve">
     <value>Please enter a recurring item name.</value>
   </data>
+  <data name="Savings.Configure" xml:space="preserve">
+    <value>Savings deposit settings</value>
+  </data>
+  <data name="Savings.ConfigureTitle" xml:space="preserve">
+    <value>Savings settings — {0}</value>
+  </data>
+  <data name="Savings.ExpectedInterestKpi" xml:space="preserve">
+    <value>EXPECTED SAVINGS INTEREST</value>
+  </data>
+  <data name="Savings.MaturitySummary" xml:space="preserve">
+    <value>Matures {0}</value>
+  </data>
+  <data name="Savings.NoTerm" xml:space="preserve">
+    <value>No fixed term</value>
+  </data>
+  <data name="Savings.Status.Settled" xml:space="preserve">
+    <value>Settled</value>
+  </data>
+  <data name="Savings.Dialog.AnnualRate" xml:space="preserve">
+    <value>Annual interest rate (%/yr)</value>
+  </data>
+  <data name="Savings.Dialog.EarlyRate" xml:space="preserve">
+    <value>Early withdrawal rate (%/yr)</value>
+  </data>
+  <data name="Savings.Dialog.TermMonths" xml:space="preserve">
+    <value>Term (months, 0 = flexible)</value>
+  </data>
+  <data name="Savings.Dialog.StartDate" xml:space="preserve">
+    <value>Start date</value>
+  </data>
+  <data name="Savings.Dialog.RolloverMode" xml:space="preserve">
+    <value>Rollover mode</value>
+  </data>
+  <data name="Savings.Rollover.None" xml:space="preserve">
+    <value>No rollover (withdraw all)</value>
+  </data>
+  <data name="Savings.Rollover.PrincipalOnly" xml:space="preserve">
+    <value>Rollover principal (withdraw interest)</value>
+  </data>
+  <data name="Savings.Rollover.PrincipalAndInterest" xml:space="preserve">
+    <value>Rollover principal + interest</value>
+  </data>
+  <data name="Savings.Settle.Title" xml:space="preserve">
+    <value>Mature / Settle — {0}</value>
+  </data>
+  <data name="Savings.Settle.Mode" xml:space="preserve">
+    <value>Settlement option</value>
+  </data>
+  <data name="Savings.Settle.Withdraw" xml:space="preserve">
+    <value>Maturity — Withdraw principal + interest</value>
+  </data>
+  <data name="Savings.Settle.RolloverPrincipal" xml:space="preserve">
+    <value>Maturity — Rollover principal, withdraw interest</value>
+  </data>
+  <data name="Savings.Settle.RolloverBoth" xml:space="preserve">
+    <value>Maturity — Rollover principal + interest</value>
+  </data>
+  <data name="Savings.Settle.Early" xml:space="preserve">
+    <value>Early settlement</value>
+  </data>
+  <data name="Savings.Settle.PayoutWallet" xml:space="preserve">
+    <value>Payout wallet</value>
+  </data>
+  <data name="Savings.Settle.Date" xml:space="preserve">
+    <value>Settlement date</value>
+  </data>
+  <data name="Savings.Settle.ActualInterest" xml:space="preserve">
+    <value>Actual interest received</value>
+  </data>
+  <data name="Savings.Settle.ConfirmBtn" xml:space="preserve">
+    <value>Confirm</value>
+  </data>
+  <data name="QuickTx.Today" xml:space="preserve">
+    <value>Today</value>
+  </data>
+  <data name="QuickTx.Yesterday" xml:space="preserve">
+    <value>Yesterday</value>
+  </data>
+  <data name="Accounts.Batch.CreateAllBtn" xml:space="preserve">
+    <value>Create all</value>
+  </data>
+  <data name="Accounts.Batch.SearchPlaceholder" xml:space="preserve">
+    <value>Search wallet templates...</value>
+  </data>
+  <data name="Accounts.Batch.SelectGroup" xml:space="preserve">
+    <value>Select group</value>
+  </data>
+  <data name="Accounts.Batch.ClearQueue" xml:space="preserve">
+    <value>Clear all</value>
+  </data>
+  <data name="Accounts.Batch.AddCustomRow" xml:space="preserve">
+    <value>Add custom row</value>
+  </data>
+  <data name="Accounts.Batch.AlreadyExists" xml:space="preserve">
+    <value>Exists</value>
+  </data>
+  <data name="Accounts.Batch.Group.All" xml:space="preserve">
+    <value>All</value>
+  </data>
+  <data name="Accounts.Batch.Group.Bank" xml:space="preserve">
+    <value>Banks</value>
+  </data>
+  <data name="Accounts.Batch.Group.EWallet" xml:space="preserve">
+    <value>E-Wallets &amp; Cash</value>
+  </data>
+  <data name="Accounts.Batch.Group.Debt" xml:space="preserve">
+    <value>Cards &amp; Loans</value>
+  </data>
+  <data name="Accounts.Batch.Group.Savings" xml:space="preserve">
+    <value>Savings &amp; Assets</value>
+  </data>
+  <data name="Accounts.Batch.QueueCount" xml:space="preserve">
+    <value>WALLETS TO CREATE ({0})</value>
+  </data>
+  <data name="Accounts.Batch.DuplicateWarning" xml:space="preserve">
+    <value>Wallet name already exists in vault — will be skipped.</value>
+  </data>
+  <data name="Accounts.Batch.PartialReport" xml:space="preserve">
+    <value>Created {0}/{1} wallets · Skipped {2} duplicate or invalid rows.</value>
+  </data>
 </root>

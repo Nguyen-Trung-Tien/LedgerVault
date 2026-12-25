@@ -117,12 +117,13 @@ public sealed partial class DebtsPage : Page, IPageShortcutTarget
         var limitInput = new Controls.UI.CurrencyInput { Header = isEn ? "Credit Limit" : "Hạn mức tín dụng", CurrencyCode = "VND" };
         limitInput.SetMinorValue(30_000_000);
 
-        var aprBox = new NumberBox { Header = isEn ? "Annual Interest Rate (%)" : "Lãi suất năm (%)", Minimum = 0, Maximum = 100, Value = 24 };
+        var aprBox = new Controls.UI.SmartNumberInput { Header = _loc.GetString("Debts.Dialog.Apr", "Lãi suất năm (%)"), Minimum = 0, Maximum = 100, Step = 0.5m, DefaultValue = 24, Value = 24, Suffix = "%" };
+        aprBox.SetPresets(12, 18, 24, 30);
         var minPayInput = new Controls.UI.CurrencyInput { Header = isEn ? "Minimum Monthly Payment" : "Thanh toán tối thiểu / tháng", CurrencyCode = "VND" };
         minPayInput.SetMinorValue(1_500_000);
 
-        var stmtBox = new NumberBox { Header = isEn ? "Statement Day (1-28)" : "Ngày chốt sao kê (1-28)", Minimum = 1, Maximum = 28, Value = 20 };
-        var dueBox = new NumberBox { Header = isEn ? "Due Day (1-28)" : "Ngày đến hạn thanh toán (1-28)", Minimum = 1, Maximum = 28, Value = 5 };
+        var stmtBox = new Controls.UI.SmartNumberInput { Header = isEn ? "Statement Day (1-28)" : "Ngày chốt sao kê (1-28)", Minimum = 1, Maximum = 28, DefaultValue = 20, IsInteger = true, Value = 20 };
+        var dueBox = new Controls.UI.SmartNumberInput { Header = isEn ? "Due Day (1-28)" : "Ngày đến hạn thanh toán (1-28)", Minimum = 1, Maximum = 28, DefaultValue = 5, IsInteger = true, Value = 5 };
 
         var panel = new StackPanel { Spacing = 8, MinWidth = 360 };
         panel.Children.Add(accCombo);
@@ -145,21 +146,15 @@ public sealed partial class DebtsPage : Page, IPageShortcutTarget
 
         if (await dlg.ShowAsync() == ContentDialogResult.Primary && accCombo.SelectedItem is AccountSummary acc)
         {
-            if (double.IsNaN(aprBox.Value) || double.IsInfinity(aprBox.Value)
-                || double.IsNaN(stmtBox.Value) || double.IsInfinity(stmtBox.Value)
-                || double.IsNaN(dueBox.Value) || double.IsInfinity(dueBox.Value))
-            {
-                return;
-            }
             limitInput.TryParseMinor(out var limitMinor);
             minPayInput.TryParseMinor(out var minPayMinor);
             var vaultId = string.IsNullOrWhiteSpace(_vaultService.ActiveVaultId) ? "default" : _vaultService.ActiveVaultId;
             await ViewModel.SaveProfileAsync(new UpsertDebtProfileRequest(
                 vaultId, acc.Account.Id,
                 Math.Max(0, limitMinor),
-                Math.Clamp((int)Math.Round(stmtBox.Value), 1, 28),
-                Math.Clamp((int)Math.Round(dueBox.Value), 1, 28),
-                Math.Clamp((decimal)aprBox.Value, 0m, 100m),
+                Math.Clamp(stmtBox.IntValue, 1, 28),
+                Math.Clamp(dueBox.IntValue, 1, 28),
+                aprBox.Value,
                 Math.Max(0, minPayMinor)));
         }
     }
@@ -172,14 +167,16 @@ public sealed partial class DebtsPage : Page, IPageShortcutTarget
         var limitInput = new Controls.UI.CurrencyInput { Header = _loc.GetString("Debts.Dialog.CreditLimit", "Hạn mức tín dụng"), CurrencyCode = debt.Currency };
         limitInput.SetMinorValue(debt.RawLimitMinor);
 
-        var aprBox = new NumberBox { Header = _loc.GetString("Debts.Dialog.Apr", "Lãi suất năm (%)"), Minimum = 0, Maximum = 100, Value = (double)debt.RawAprPercent };
+        var aprBox = new Controls.UI.SmartNumberInput { Header = _loc.GetString("Debts.Dialog.Apr", "Lãi suất năm (%)"), Minimum = 0, Maximum = 100, Step = 0.5m, DefaultValue = 0, Value = debt.RawAprPercent, Suffix = "%" };
+        aprBox.SetPresets(12, 18, 24, 30);
         var minPayInput = new Controls.UI.CurrencyInput { Header = _loc.GetString("Debts.Dialog.MinPayment", "Thanh toán tối thiểu / tháng"), CurrencyCode = debt.Currency };
         minPayInput.SetMinorValue(debt.RawMinPaymentMinor);
 
-        var stmtBox = new NumberBox { Header = _loc.GetString("Debts.Dialog.StatementDay", "Ngày chốt sao kê (1-28)"), Minimum = 1, Maximum = 28, Value = debt.RawStatementDay };
-        var dueBox = new NumberBox { Header = _loc.GetString("Debts.Dialog.DueDay", "Ngày đến hạn thanh toán (1-28)"), Minimum = 1, Maximum = 28, Value = debt.RawDueDay };
-        var totalInstBox = new NumberBox { Header = _loc.GetString("Debts.Dialog.TotalInstallments", "Tổng số kỳ trả góp (0 = không)"), Minimum = 0, Maximum = 360, Value = debt.RawTotalInstallments };
-        var paidInstBox = new NumberBox { Header = _loc.GetString("Debts.Dialog.PaidInstallments", "Số kỳ đã trả"), Minimum = 0, Maximum = 360, Value = debt.RawPaidInstallments };
+        var stmtBox = new Controls.UI.SmartNumberInput { Header = _loc.GetString("Debts.Dialog.StatementDay", "Ngày chốt sao kê (1-28)"), Minimum = 1, Maximum = 28, DefaultValue = 20, IsInteger = true, Value = debt.RawStatementDay };
+        var dueBox = new Controls.UI.SmartNumberInput { Header = _loc.GetString("Debts.Dialog.DueDay", "Ngày đến hạn thanh toán (1-28)"), Minimum = 1, Maximum = 28, DefaultValue = 5, IsInteger = true, Value = debt.RawDueDay };
+        var totalInstBox = new Controls.UI.SmartNumberInput { Header = _loc.GetString("Debts.Dialog.TotalInstallments", "Tổng số kỳ trả góp (0 = không)"), Minimum = 0, Maximum = 360, DefaultValue = 0, IsInteger = true, Value = debt.RawTotalInstallments, Suffix = "kỳ" };
+        totalInstBox.SetPresets(0, 6, 12, 24);
+        var paidInstBox = new Controls.UI.SmartNumberInput { Header = _loc.GetString("Debts.Dialog.PaidInstallments", "Số kỳ đã trả"), Minimum = 0, Maximum = 360, DefaultValue = 0, IsInteger = true, Value = debt.RawPaidInstallments, Suffix = "kỳ" };
 
         var panel = new StackPanel { Spacing = 8, MinWidth = 360 };
         panel.Children.Add(limitInput);
@@ -203,23 +200,18 @@ public sealed partial class DebtsPage : Page, IPageShortcutTarget
 
         if (await dlg.ShowAsync() == ContentDialogResult.Primary)
         {
-            if (double.IsNaN(aprBox.Value) || double.IsNaN(stmtBox.Value) || double.IsNaN(dueBox.Value)
-                || double.IsNaN(totalInstBox.Value) || double.IsNaN(paidInstBox.Value))
-            {
-                return;
-            }
             limitInput.TryParseMinor(out var limitMinor);
             minPayInput.TryParseMinor(out var minPayMinor);
             var vaultId = string.IsNullOrWhiteSpace(_vaultService.ActiveVaultId) ? "default" : _vaultService.ActiveVaultId;
             await ViewModel.SaveProfileAsync(new UpsertDebtProfileRequest(
                 vaultId, debt.AccountId,
                 Math.Max(0, limitMinor),
-                Math.Clamp((int)Math.Round(stmtBox.Value), 1, 28),
-                Math.Clamp((int)Math.Round(dueBox.Value), 1, 28),
-                Math.Clamp((decimal)aprBox.Value, 0m, 100m),
+                Math.Clamp(stmtBox.IntValue, 1, 28),
+                Math.Clamp(dueBox.IntValue, 1, 28),
+                aprBox.Value,
                 Math.Max(0, minPayMinor),
-                Math.Max(0, (int)Math.Round(totalInstBox.Value)),
-                Math.Max(0, (int)Math.Round(paidInstBox.Value))));
+                Math.Max(0, totalInstBox.IntValue),
+                Math.Max(0, paidInstBox.IntValue)));
         }
     }
 

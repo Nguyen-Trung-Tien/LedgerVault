@@ -195,6 +195,46 @@ public sealed class WorkflowRemakeRegressionTests : IDisposable
         Assert.Equal(8_940_000L, accList.Value!.Single(a => a.Account.Id == bank.Account.Id).CurrentBalanceMinor);
     }
 
+    [Fact]
+    public async Task DeleteAccount_AllowsDeletingOpeningBalanceOnly_BlocksRealTransactions()
+    {
+        const string vaultId = "del-acc-opening-test";
+        var (_, _, settings, factory, _, bootstrapper, ledger, accounts, _, _) = CreateFixture();
+        using var _s = settings;
+        using var _f = factory;
+
+        Assert.True((await bootstrapper.BootstrapAsync(vaultId)).IsSuccess);
+
+        // 1. Account with ONLY an Opening Balance should delete cleanly along with its OPENING entry.
+        var tempWallet = (await accounts.CreateAccountAsync(new CreateAccountRequest(
+            vaultId, "Temp Wallet", AccountType.Asset, AccountSubType.Cash, "VND", OpeningBalanceMinor: 500_000))).Value!;
+        var delOpeningRes = await accounts.DeleteAccountAsync(vaultId, tempWallet.Account.Id, tempWallet.Account.Version);
+        Assert.True(delOpeningRes.IsSuccess, delOpeningRes.Error?.Code);
+
+        var remaining = await accounts.ListAccountsAsync(vaultId);
+        Assert.DoesNotContain(remaining.Value!, a => a.Account.Id == tempWallet.Account.Id);
+
+        // Verify no orphan OPENING entry remains
+        var entriesAfter = await ledger.ListJournalEntriesAsync(vaultId);
+        Assert.DoesNotContain(entriesAfter.Value!, e => e.Entry.EntryType == EntryType.Opening);
+
+        // 2. Account with a REAL transaction must still be blocked with LedgerAccountHasEntries.
+        var activeWallet = (await accounts.CreateAccountAsync(new CreateAccountRequest(
+            vaultId, "Active Bank", AccountType.Asset, AccountSubType.Bank, "VND"))).Value!;
+        var expAcc = (await accounts.CreateAccountAsync(new CreateAccountRequest(
+            vaultId, "Food", AccountType.Expense, AccountSubType.Cash, "VND"))).Value!;
+        Assert.True((await ledger.PostJournalEntryAsync(new PostJournalEntryRequest(
+            vaultId, "2026-12-25", "Lunch", EntryType.Standard,
+            [
+                new(expAcc.Account.Id, null, LineDirection.Debit, 50_000, "VND", 50_000, "1", "Lunch"),
+                new(activeWallet.Account.Id, null, LineDirection.Credit, 50_000, "VND", 50_000, "1", "Lunch")
+            ]))).IsSuccess);
+
+        var delRealRes = await accounts.DeleteAccountAsync(vaultId, activeWallet.Account.Id, activeWallet.Account.Version);
+        Assert.False(delRealRes.IsSuccess);
+        Assert.Equal(ErrorCodes.LedgerAccountHasEntries, delRealRes.Error?.Code);
+    }
+
     public void Dispose()
     {
         try

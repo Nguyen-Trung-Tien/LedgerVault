@@ -88,7 +88,16 @@ public sealed class AccountServiceTests : IDisposable
         var allList = await accounts.ListAccountsAsync(vaultId, includeArchived: true);
         Assert.Equal(3, allList.Value!.Count);
 
-        // 8. Delete blocked for account with opening balance entry (PRD M1: Archive only, no Force-Delete)
+        // 8. Delete blocked for account with real journal entries (PRD M1: Archive only, no Force-Delete)
+        var expenseAcc = await accounts.CreateAccountAsync(new CreateAccountRequest(vaultId, "Groceries", AccountType.Expense, AccountSubType.Cash, "VND"));
+        Assert.True(expenseAcc.IsSuccess);
+        Assert.True((await ledger.PostJournalEntryAsync(new LedgerVault.Application.Validation.PostJournalEntryRequest(
+            vaultId, "2026-12-15", "Real purchase", EntryType.Standard,
+            [
+                new(expenseAcc.Value!.Account.Id, null, LineDirection.Debit, 100_000, "VND", 100_000, "1", "Food"),
+                new(bankRes.Value.Account.Id, null, LineDirection.Credit, 100_000, "VND", 100_000, "1", "Food")
+            ]))).IsSuccess);
+
         var blockedDel = await accounts.DeleteAccountAsync(vaultId, bankRes.Value.Account.Id, bankRes.Value.Account.Version);
         Assert.False(blockedDel.IsSuccess);
         Assert.Equal(ErrorCodes.LedgerAccountHasEntries, blockedDel.Error?.Code);

@@ -536,16 +536,64 @@ public sealed class AccountService(
                 return ErrorCatalog.Fail<Unit>(ErrorCodes.IoFileNotFound);
             }
 
+            // Check if the account has any non-opening (real) journal lines.
+            // Auto-generated OPENING entries are safe to clean up atomically if the user deletes a newly created wallet.
             await using (var refCmd = connection.CreateCommand())
             {
                 refCmd.Transaction = tx;
-                refCmd.CommandText = "SELECT COUNT(*) FROM journal_lines WHERE account_id = @id;";
+                refCmd.CommandText = """
+                    SELECT COUNT(*)
+                    FROM journal_lines jl
+                    INNER JOIN journal_entries je ON je.id = jl.entry_id
+                    WHERE jl.account_id = @id
+                      AND je.entry_type != 'OPENING';
+                    """;
                 refCmd.Parameters.AddWithValue("@id", accountId);
-                var usageCount = Convert.ToInt64(await refCmd.ExecuteScalarAsync(ct).ConfigureAwait(false));
-                if (usageCount > 0)
+                var realUsageCount = Convert.ToInt64(await refCmd.ExecuteScalarAsync(ct).ConfigureAwait(false), System.Globalization.CultureInfo.InvariantCulture);
+                if (realUsageCount > 0)
                 {
                     await tx.RollbackAsync(ct).ConfigureAwait(false);
                     return ErrorCatalog.Fail<Unit>(ErrorCodes.LedgerAccountHasEntries);
+                }
+            }
+
+            // Collect any OPENING entry IDs tied exclusively to this account and delete them cleanly (lines + entry)
+            // so double-entry balance (Σ Debit == Σ Credit) and Opening Balances Equity remain exact.
+            var openingEntryIds = new List<string>();
+            await using (var openCmd = connection.CreateCommand())
+            {
+                openCmd.Transaction = tx;
+                openCmd.CommandText = """
+                    SELECT DISTINCT je.id
+                    FROM journal_entries je
+                    INNER JOIN journal_lines jl ON jl.entry_id = je.id
+                    WHERE jl.account_id = @id
+                      AND je.entry_type = 'OPENING';
+                    """;
+                openCmd.Parameters.AddWithValue("@id", accountId);
+                await using var r = await openCmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                while (await r.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    openingEntryIds.Add(r.GetString(0));
+                }
+            }
+
+            foreach (var openingId in openingEntryIds)
+            {
+                await using (var delLines = connection.CreateCommand())
+                {
+                    delLines.Transaction = tx;
+                    delLines.CommandText = "DELETE FROM journal_lines WHERE entry_id = @eid;";
+                    delLines.Parameters.AddWithValue("@eid", openingId);
+                    await delLines.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                }
+
+                await using (var delEntry = connection.CreateCommand())
+                {
+                    delEntry.Transaction = tx;
+                    delEntry.CommandText = "DELETE FROM journal_entries WHERE id = @eid;";
+                    delEntry.Parameters.AddWithValue("@eid", openingId);
+                    await delEntry.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
                 }
             }
 

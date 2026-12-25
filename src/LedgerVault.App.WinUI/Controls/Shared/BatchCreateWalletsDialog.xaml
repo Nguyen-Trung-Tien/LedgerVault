@@ -1,0 +1,89 @@
+<ContentDialog
+    x:Class="LedgerVault.App.WinUI.Controls.Shared.BatchCreateWalletsDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:layout="using:LedgerVault.App.WinUI.Controls.Layout"
+    xmlns:shared="using:LedgerVault.App.WinUI.Controls.Shared"
+    DefaultButton="Primary">
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                  HorizontalScrollBarVisibility="Disabled"
+                  MaxHeight="560">
+        <StackPanel Spacing="10" MinWidth="480" MaxWidth="680">
+            <shared:NoticeStrip x:Name="ReportStrip"
+                                Severity="Info"
+                                IsClosable="False"
+                                IsOpen="False" />
+
+            <!-- Search + Category Group Filter -->
+            <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBox x:Name="SearchTemplateBox"
+                         Grid.Column="0"
+                         Style="{StaticResource LedgerTextBoxStyle}"
+                         TextChanged="OnSearchTemplateChanged" />
+                <Button x:Name="SelectGroupBtn"
+                        Grid.Column="1"
+                        Style="{StaticResource LedgerButtonStyle}"
+                        MinHeight="32"
+                        Padding="10,0"
+                        Click="OnSelectGroupClick">
+                    <TextBlock x:Name="SelectGroupText" FontSize="12" />
+                </Button>
+                <Button x:Name="ClearQueueBtn"
+                        Grid.Column="2"
+                        Style="{StaticResource LedgerButtonStyle}"
+                        MinHeight="32"
+                        Padding="10,0"
+                        Click="OnClearQueueClick">
+                    <TextBlock x:Name="ClearQueueText" FontSize="12" />
+                </Button>
+            </Grid>
+
+            <!-- Group Filter Chips -->
+            <layout:ResponsiveWrapPanel x:Name="GroupChipsPanel"
+                                        HorizontalSpacing="6"
+                                        VerticalSpacing="6" />
+
+            <!-- Template Catalog Chips -->
+            <Border Background="{ThemeResource Brush.Surface.L1}"
+                    BorderBrush="{ThemeResource Brush.Border.Hairline}"
+                    BorderThickness="1"
+                    CornerRadius="6"
+                    Padding="8">
+                <layout:ResponsiveWrapPanel x:Name="TemplateCatalogPanel"
+                                            HorizontalSpacing="6"
+                                            VerticalSpacing="6" />
+            </Border>
+
+            <!-- Queue Header -->
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="QueueHeadingText"
+                           Grid.Column="0"
+                           Style="{StaticResource MicroLabelTextStyle}"
+                           VerticalAlignment="Center" />
+                <Button Grid.Column="1"
+                        Style="{StaticResource LedgerButtonStyle}"
+                        MinHeight="28"
+                        Padding="10,0"
+                        Click="OnAddCustomRowClick">
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                        <FontIcon Glyph="&#xE710;" FontSize="11" />
+                        <TextBlock x:Name="AddCustomRowText" FontSize="12" />
+                    </StackPanel>
+                </Button>
+            </Grid>
+
+            <!-- Editable Queue Rows -->
+            <StackPanel x:Name="QueueRowsPanel" Spacing="8" />
+        </StackPanel>
+    </ScrollViewer>
+</ContentDialog>

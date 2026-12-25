@@ -1,6 +1,9 @@
 using System.Globalization;
+using LedgerVault.Application.Validation;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Windows.System;
 
 namespace LedgerVault.App.WinUI.Controls.UI;
 
@@ -23,6 +26,9 @@ public sealed partial class CurrencyInput : UserControl
     public static readonly DependencyProperty TextProperty = DependencyProperty.Register(
         nameof(Text), typeof(string), typeof(CurrencyInput), new PropertyMetadata(string.Empty, OnTextPropChanged));
 
+    public static readonly DependencyProperty ShowQuickChipsProperty = DependencyProperty.Register(
+        nameof(ShowQuickChips), typeof(bool), typeof(CurrencyInput), new PropertyMetadata(false, OnShowQuickChipsChanged));
+
     public event EventHandler<long?>? AmountMinorChanged;
 
     private bool _isFormatting;
@@ -31,6 +37,12 @@ public sealed partial class CurrencyInput : UserControl
     {
         InitializeComponent();
         UpdateCurrencyBadge(CurrencyCode);
+    }
+
+    public bool ShowQuickChips
+    {
+        get => (bool)GetValue(ShowQuickChipsProperty);
+        set => SetValue(ShowQuickChipsProperty, value);
     }
 
     public string Header
@@ -59,28 +71,8 @@ public sealed partial class CurrencyInput : UserControl
 
     public bool TryParseMinor(out long amountMinor)
     {
-        amountMinor = 0;
         var raw = (AmountBox.Text ?? string.Empty).Trim();
-        if (string.IsNullOrEmpty(raw))
-        {
-            return false;
-        }
-
-        if (IsZeroDecimalCurrency(CurrencyCode))
-        {
-            var digits = new string(raw.Where(char.IsDigit).ToArray());
-            return !string.IsNullOrEmpty(digits) && long.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out amountMinor);
-        }
-
-        var normalized = raw.Replace(" ", string.Empty, StringComparison.Ordinal)
-                            .Replace(",", string.Empty, StringComparison.Ordinal);
-        if (!decimal.TryParse(normalized, NumberStyles.Number, CultureInfo.InvariantCulture, out var dec))
-        {
-            return false;
-        }
-
-        amountMinor = (long)decimal.Round(dec * 100m, 0, MidpointRounding.AwayFromZero);
-        return true;
+        return SmartAmountParser.TryEvaluateMinor(raw, CurrencyCode, out amountMinor, out _);
     }
 
     public void SetMinorValue(long amountMinor)
@@ -268,20 +260,116 @@ public sealed partial class CurrencyInput : UserControl
         CurrencyLabel.Text = $"{symbol} · {code}";
     }
 
-    private void UpdateReadableHint(long? amountMinor)
+    private void UpdateReadableHint(long? amountMinor, bool isExpression = false)
     {
-        var hint = amountMinor is > 0 ? BuildReadableHint(amountMinor.Value, CurrencyCode) : string.Empty;
-        ReadableHintBlock.Text = hint;
-        ReadableHintBlock.Visibility = string.IsNullOrEmpty(hint) ? Visibility.Collapsed : Visibility.Visible;
+        if (amountMinor is not > 0)
+        {
+            ReadableHintBlock.Text = string.Empty;
+            ReadableHintBlock.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        var baseHint = BuildReadableHint(amountMinor.Value, CurrencyCode);
+        if (isExpression)
+        {
+            var exact = IsZeroDecimalCurrency(CurrencyCode)
+                ? $"{amountMinor.Value.ToString("#,##0", CultureInfo.GetCultureInfo("vi-VN"))} {GetCurrencySymbol(CurrencyCode)}"
+                : $"{GetCurrencySymbol(CurrencyCode)}{(amountMinor.Value / 100m).ToString("#,##0.00", CultureInfo.InvariantCulture)}";
+            ReadableHintBlock.Text = $"= {exact}  ({baseHint})";
+        }
+        else
+        {
+            ReadableHintBlock.Text = baseHint;
+        }
+
+        ReadableHintBlock.Visibility = Visibility.Visible;
     }
 
-    private static void OnHeaderChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    private void ResolveExpressionIfNeeded()
+    {
+        var raw = AmountBox.Text ?? string.Empty;
+        if (!SmartAmountParser.IsExpressionOrShorthand(raw))
+        {
+            return;
+        }
+
+        if (SmartAmountParser.TryEvaluateMinor(raw, CurrencyCode, out var minor, out _) && minor >= 0)
+        {
+            SetMinorValue(minor);
+            AmountMinorChanged?.Invoke(this, minor);
+        }
+    }
+
+    private void RebuildQuickChips()
+    {
+        QuickChipsPanel.Children.Clear();
+        if (!ShowQuickChips)
+        {
+            QuickChipsPanel.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        var isZeroDec = IsZeroDecimalCurrency(CurrencyCode);
+        (string Label, long DeltaMinor, bool IsMultiply, bool IsClear)[] chips = isZeroDec
+            ? [("+50k", 50_000L, false, false), ("+100k", 100_000L, false, false), ("+500k", 500_000L, false, false), ("×1k", 1_000L, true, false), ("C", 0L, false, true)]
+            : [("+$10", 1_000L, false, false), ("+$50", 5_000L, false, false), ("+$100", 10_000L, false, false), ("C", 0L, false, true)];
+
+        var btnStyle = Microsoft.UI.Xaml.Application.Current.Resources["LedgerButtonStyle"] as Style;
+        foreach (var chip in chips)
+        {
+            var btn = new Button
+            {
+                Content = chip.Label,
+                MinHeight = 22,
+                Height = 22,
+                MinWidth = 0,
+                Padding = new Thickness(7, 0, 7, 0),
+                FontSize = 11,
+                CornerRadius = new CornerRadius(4),
+                BorderThickness = new Thickness(1)
+            };
+            if (btnStyle is not null)
+            {
+                btn.Style = btnStyle;
+            }
+            var captured = chip;
+            btn.Click += (_, _) =>
+            {
+                if (captured.IsClear)
+                {
+                    _isFormatting = true;
+                    try
+                    {
+                        AmountBox.Text = string.Empty;
+                        Text = string.Empty;
+                        UpdateReadableHint(null);
+                    }
+                    finally
+                    {
+                        _isFormatting = false;
+                    }
+                    AmountMinorChanged?.Invoke(this, null);
+                    return;
+                }
+
+                TryParseMinor(out var cur);
+                long next = captured.IsMultiply
+                    ? (cur > 0 ? checked(cur * captured.DeltaMinor) : captured.DeltaMinor)
+                    : checked(Math.Max(0L, cur) + captured.DeltaMinor);
+                SetMinorValue(next);
+                AmountMinorChanged?.Invoke(this, next);
+            };
+            QuickChipsPanel.Children.Add(btn);
+        }
+
+        QuickChipsPanel.Visibility = Visibility.Visible;
+    }
+
+    private static void OnShowQuickChipsChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         if (d is CurrencyInput input)
         {
-            var header = e.NewValue as string ?? string.Empty;
-            input.HeaderBlock.Text = header;
-            input.HeaderBlock.Visibility = string.IsNullOrEmpty(header) ? Visibility.Collapsed : Visibility.Visible;
+            input.RebuildQuickChips();
         }
     }
 
@@ -290,7 +378,10 @@ public sealed partial class CurrencyInput : UserControl
         if (d is CurrencyInput input)
         {
             input.UpdateCurrencyBadge(e.NewValue as string);
-            input.UpdateReadableHint(input.TryParseMinor(out var minor) ? minor : null);
+            input.RebuildQuickChips();
+            var raw = input.AmountBox.Text ?? string.Empty;
+            var isExpr = SmartAmountParser.IsExpressionOrShorthand(raw);
+            input.UpdateReadableHint(input.TryParseMinor(out var minor) ? minor : null, isExpr);
         }
     }
 
@@ -316,6 +407,29 @@ public sealed partial class CurrencyInput : UserControl
         }
     }
 
+    private static void OnHeaderChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is CurrencyInput input)
+        {
+            var header = e.NewValue as string ?? string.Empty;
+            input.HeaderBlock.Text = header;
+            input.HeaderBlock.Visibility = string.IsNullOrEmpty(header) ? Visibility.Collapsed : Visibility.Visible;
+        }
+    }
+
+    private void OnAmountBoxKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == VirtualKey.Enter)
+        {
+            ResolveExpressionIfNeeded();
+        }
+    }
+
+    private void OnAmountBoxLostFocus(object sender, RoutedEventArgs e)
+    {
+        ResolveExpressionIfNeeded();
+    }
+
     private void OnTextChanged(object sender, TextChangedEventArgs e)
     {
         if (_isFormatting)
@@ -324,26 +438,30 @@ public sealed partial class CurrencyInput : UserControl
         }
 
         var raw = AmountBox.Text ?? string.Empty;
-        var caret = AmountBox.SelectionStart;
+        var isExpr = SmartAmountParser.IsExpressionOrShorthand(raw);
 
-        FormatLiveInput(raw, CurrencyCode, caret, out var formatted, out var newCaret);
-        if (!string.Equals(raw, formatted, StringComparison.Ordinal))
+        if (!isExpr)
         {
-            _isFormatting = true;
-            try
+            var caret = AmountBox.SelectionStart;
+            FormatLiveInput(raw, CurrencyCode, caret, out var formatted, out var newCaret);
+            if (!string.Equals(raw, formatted, StringComparison.Ordinal))
             {
-                AmountBox.Text = formatted;
-                AmountBox.SelectionStart = Math.Clamp(newCaret, 0, formatted.Length);
-            }
-            finally
-            {
-                _isFormatting = false;
+                _isFormatting = true;
+                try
+                {
+                    AmountBox.Text = formatted;
+                    AmountBox.SelectionStart = Math.Clamp(newCaret, 0, formatted.Length);
+                }
+                finally
+                {
+                    _isFormatting = false;
+                }
             }
         }
 
         Text = AmountBox.Text ?? string.Empty;
         long? parsed = TryParseMinor(out var parsedMinor) ? parsedMinor : null;
-        UpdateReadableHint(parsed);
+        UpdateReadableHint(parsed, isExpr);
         AmountMinorChanged?.Invoke(this, parsed);
     }
 }

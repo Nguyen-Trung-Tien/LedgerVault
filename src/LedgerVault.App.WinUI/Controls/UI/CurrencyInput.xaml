@@ -19,8 +19,10 @@
                      Typography.NumeralAlignment="Tabular"
                      Typography.NumeralStyle="Lining"
                      TextAlignment="Right"
-                     InputScope="Number"
-                     TextChanged="OnTextChanged" />
+                     PlaceholderText="0 · 50k · 1.5tr · 100k+20k"
+                     TextChanged="OnTextChanged"
+                     KeyDown="OnAmountBoxKeyDown"
+                     LostFocus="OnAmountBoxLostFocus" />
             <Border Grid.Column="1"
                     Background="{ThemeResource Brush.Surface.L1}"
                     BorderBrush="{ThemeResource Brush.Border.Hairline}"
@@ -36,6 +38,11 @@
                            Foreground="{ThemeResource Brush.Accent.Signature}" />
             </Border>
         </Grid>
+        <StackPanel x:Name="QuickChipsPanel"
+                    Orientation="Horizontal"
+                    Spacing="4"
+                    HorizontalAlignment="Right"
+                    Visibility="Collapsed" />
         <TextBlock x:Name="ReadableHintBlock"
                    FontSize="11"
                    HorizontalAlignment="Right"

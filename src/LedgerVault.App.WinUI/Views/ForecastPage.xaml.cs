@@ -177,23 +177,28 @@ public sealed partial class ForecastPage : Page, IPageShortcutTarget
         var amtInput = new Controls.UI.CurrencyInput
         {
             Header = _loc.GetString("Forecast.Dialog.MonthlyAmount", "Số tiền mỗi tháng"),
-            CurrencyCode = ViewModel.BaseCurrency
+            CurrencyCode = ViewModel.BaseCurrency,
+            ShowQuickChips = true
         };
         amtInput.SetMinorValue(5_000_000);
 
-        var startMonthBox = new TextBox
+        var startMonthBox = new Controls.UI.SmartMonthInput
         {
             Header = _loc.GetString("Forecast.Dialog.StartMonth", "Tháng bắt đầu (YYYY-MM)"),
-            Text = DateTime.UtcNow.ToString("yyyy-MM", CultureInfo.InvariantCulture)
+            MonthKey = DateTime.UtcNow.ToString("yyyy-MM", CultureInfo.InvariantCulture)
         };
 
-        var durBox = new NumberBox
+        var durBox = new Controls.UI.SmartNumberInput
         {
             Header = _loc.GetString("Forecast.Dialog.DurationMonths", "Số tháng áp dụng"),
             Minimum = 1,
             Maximum = 12,
-            Value = 1
+            DefaultValue = 1,
+            IsInteger = true,
+            Value = 1,
+            Suffix = "T"
         };
+        durBox.SetPresets(1, 3, 6, 12);
 
         var panel = new StackPanel { Spacing = 8, MinWidth = 340 };
         panel.Children.Add(nameBox);
@@ -220,18 +225,13 @@ public sealed partial class ForecastPage : Page, IPageShortcutTarget
             && !string.IsNullOrWhiteSpace(nameBox.Text)
             && amtInput.TryParseMinor(out var amountMinor) && amountMinor > 0)
         {
-            var rawStart = startMonthBox.Text?.Trim() ?? string.Empty;
-            var startMonth = DateOnly.TryParseExact(rawStart + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _)
-                ? rawStart
-                : DateTime.UtcNow.ToString("yyyy-MM", CultureInfo.InvariantCulture);
-            var duration = double.IsNaN(durBox.Value) || double.IsInfinity(durBox.Value) ? 1 : Math.Clamp((int)Math.Round(durBox.Value), 1, 12);
             var kind = (kindCombo.SelectedItem as ComboBoxItem)?.Tag is ScenarioItemKind k ? k : ScenarioItemKind.Expense;
             await ViewModel.AddWhatIfItemAsync(
                 nameBox.Text.Trim(),
                 kind,
                 amountMinor,
-                startMonth,
-                duration);
+                startMonthBox.MonthKey,
+                Math.Clamp(durBox.IntValue, 1, 12));
         }
     }
 }

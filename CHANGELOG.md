@@ -3,6 +3,24 @@
 All notable changes to **LedgerVault** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] - 2026-12-25
+
+### Release Highlights
+1. **Complete Savings Account Lifecycle (Migration `0002`):** Added append-only `savings_profiles` schema, integrated Savings configuration right inside wallet creation (`AccountsPage`), added Expected Savings Interest KPI and maturity tracking on `AssetsPage`, and implemented atomic settlement supporting **Maturity Withdraw**, **Rollover Principal Only**, **Rollover Principal + Interest**, and **Early Settlement** — strictly separating principal (`TRANSFER`) from interest income (`INCOME`: `Lãi tiết kiệm`) so monthly income and `Savings Rate` stay accurate.
+2. **Smart Input System (Zero `NumberBox`):** Built pure `decimal`/`long` `SmartAmountParser` supporting Vietnamese/English shorthands (`50k`, `1.5tr`, `2ty`, `3m`) and arithmetic expressions (`150k+30k`, `2tr/4`); upgraded `CurrencyInput` with live preview, `Enter`/`LostFocus` auto-resolve, and quick-add chips; replaced all **20/20** raw `NumberBox` instances with `SmartNumberInput` (`decimal`-backed, no `NaN`, comma/dot friendly, `−`/`+` steppers, preset chips); added `SmartMonthInput` (`ForecastPage`) and `AutoSuggestBox` description history + `Today`/`Yesterday` chips (`QuickTransactionDialog`).
+3. **Batch Wallet Builder:** Replaced static checkboxes with a dedicated `BatchCreateWalletsDialog` featuring grouped templates (Banks, E-Wallets & Cash, Cards & Loans, Savings & Assets), quick search, select-group, inline `Exists` duplicate detection, per-row smart opening balance / currency / Debt or Savings configuration, and partial-success commit reporting.
+
+### Workflow Remakes & Fixes
+- **Core Accounting & Multi-Currency:** Fixed inverted Liability Debit/Credit routing on credit card statement imports, enabled cross-currency (`USD ↔ VND`) transfers in `Guards` and `LedgerService`, enforced account currency matching, converted Snowball/Avalanche/DTI/Recurring summaries to `base_currency`, and fixed `Math.Abs` overpayment bugs.
+- **Transactions, Debts, Recurring, Forecast & Receipts:** Added SQL server-side paging (`ListJournalEntriesPagedAsync`), full `POSTED` Edit mode + Split Transaction UI + FX Transfer UI in `QuickTransactionDialog`, Debt Edit & 1-tap `RecordDebtPaymentAsync` (principal/interest split + installment increment), Recurring Edit/Pause/Resume + Category selector, Forecast trailing completed-months average baseline + `WriteGate` + `StartMonth`, safe Receipt PDF opening, and defensive LRU cache copying (`ToArray()`).
+- **Opening-Balance Wallet Deletion & Zero-Flicker UI:** Allowed cleanly deleting accounts that only contain auto-generated `OPENING` entries (while still blocking accounts with real transactions), fixed duplicate error reporting in `AccountsViewModel`, upgraded `BatchObservableCollection<T>.ReplaceAll` to minimal in-place diff (`Replace`/`Add`/`Remove`) eliminating list flicker/scroll jumps, switched `AccountsViewModel` notifications to floating `ToastNotificationService`, and added `ActualThemeChanged` redraws to all 3 native Canvas charts.
+
+### Quality, i18n & Upgrade Safety
+- **Database Upgrade:** Automatic `VACUUM INTO` pre-migration backup upgrades `v1 → v2` (`0002_savings_profiles.sql`) in place with zero data loss.
+- **Tests & Build:** Expanded suite to **95/95 passing** (`73` Unit, `18` Integration, `4` Architecture), `0` warnings, `0` errors across all projects including `LedgerVault.App.WinUI` (`win-x64`).
+- **Localization:** Synchronized **694** `vi`/`en` resource keys (`diff=0`, `missingFromResw=0`).
+- **Agent Guardrails (`/learn`):** Updated `core-service-module`, `desktop-ui-feature`, `winui-layout-scroll-audit`, and `i18n-sync` skills.
+
 ## [1.2.0] - 2026-12-24
 
 ### Stability, Accounting & Security Hardening (Before / After)

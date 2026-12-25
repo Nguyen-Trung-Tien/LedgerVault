@@ -95,6 +95,55 @@ public sealed record AssetAllocationItem(
     decimal SharePercent,
     string BrushKey);
 
+public enum SavingsRolloverMode
+{
+    None,
+    PrincipalOnly,
+    PrincipalAndInterest
+}
+
+public enum SavingsSettlementMode
+{
+    Withdraw,
+    RolloverPrincipalOnly,
+    RolloverPrincipalAndInterest,
+    EarlySettle
+}
+
+public sealed record SavingsProfileSummary(
+    string AccountId,
+    long PrincipalMinor,
+    decimal AnnualRatePercent,
+    decimal EarlyRatePercent,
+    int TermMonths,
+    string StartDate,
+    string? MaturityDate,
+    SavingsRolloverMode RolloverMode,
+    string? PayoutAccountId,
+    string Status,
+    long ExpectedInterestMinor,
+    int? DaysUntilMaturity);
+
+public sealed record UpsertSavingsProfileRequest(
+    string VaultId,
+    string AccountId,
+    long PrincipalMinor,
+    decimal AnnualRatePercent,
+    decimal EarlyRatePercent,
+    int TermMonths,
+    string StartDate,
+    SavingsRolloverMode RolloverMode = SavingsRolloverMode.None,
+    string? PayoutAccountId = null);
+
+public sealed record SettleSavingsRequest(
+    string VaultId,
+    string SavingsAccountId,
+    string SettlementDate,
+    SavingsSettlementMode Mode,
+    long ActualInterestMinor,
+    string? PayoutAccountId = null,
+    string? Notes = null);
+
 public sealed record AssetHoldingOverview(
     string AccountId,
     string AccountName,
@@ -105,14 +154,16 @@ public sealed record AssetHoldingOverview(
     long UnrealizedPnlMinor,
     string LastValuationDate,
     string QuantityText,
-    long UnitPriceMinor);
+    long UnitPriceMinor,
+    SavingsProfileSummary? SavingsProfile = null);
 
 public sealed record AssetPortfolioOverview(
     string BaseCurrency,
     long TotalPortfolioMinor,
     long TotalUnrealizedPnlMinor,
     IReadOnlyList<AssetAllocationItem> Allocations,
-    IReadOnlyList<AssetHoldingOverview> Holdings);
+    IReadOnlyList<AssetHoldingOverview> Holdings,
+    long TotalExpectedSavingsInterestMinor = 0);
 
 public interface IAssetService
 {
@@ -130,6 +181,19 @@ public interface IAssetService
     Task<Result<Unit>> DeleteValuationsAsync(
         string vaultId,
         string accountId,
+        CancellationToken ct = default);
+
+    Task<Result<Unit>> UpsertSavingsProfileAsync(
+        UpsertSavingsProfileRequest request,
+        CancellationToken ct = default);
+
+    Task<Result<Unit>> DeleteSavingsProfileAsync(
+        string vaultId,
+        string accountId,
+        CancellationToken ct = default);
+
+    Task<Result<Unit>> SettleSavingsAsync(
+        SettleSavingsRequest request,
         CancellationToken ct = default);
 
     long CalculateSavingsMaturityInterest(long principalMinor, decimal annualRatePercent, int termDays);
