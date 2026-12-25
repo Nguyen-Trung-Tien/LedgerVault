@@ -1103,4 +1103,34 @@
   <data name="Date.MonthStart" xml:space="preserve">
     <value>Month start</value>
   </data>
+  <data name="Common.On" xml:space="preserve">
+    <value>On</value>
+  </data>
+  <data name="Common.Off" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="Settings.LanguageDesc" xml:space="preserve">
+    <value>Display language for the entire application and exports.</value>
+  </data>
+  <data name="Settings.ThemeDesc" xml:space="preserve">
+    <value>Warm Paper Light, Obsidian Dark, or follow Windows system theme.</value>
+  </data>
+  <data name="Settings.SecurityStartupHeading" xml:space="preserve">
+    <value>Security &amp; Startup</value>
+  </data>
+  <data name="Settings.AutoLockLabel" xml:space="preserve">
+    <value>Auto-lock after inactivity</value>
+  </data>
+  <data name="Settings.AutoLockDesc" xml:space="preserve">
+    <value>Enter 0 to disable auto-lock; 3–15 minutes recommended.</value>
+  </data>
+  <data name="Settings.MinutesUnit" xml:space="preserve">
+    <value>min</value>
+  </data>
+  <data name="Settings.DefaultPrivacyMaskDesc" xml:space="preserve">
+    <value>Blur balances and net worth by default on startup (Ctrl+Shift+M).</value>
+  </data>
+  <data name="Settings.AskVaultOnStartupDesc" xml:space="preserve">
+    <value>Show the vault picker on every launch instead of opening the last vault.</value>
+  </data>
 </root>

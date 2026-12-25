@@ -6,6 +6,7 @@
     xmlns:iface="using:LedgerVault.Application.Interfaces"
     xmlns:layout="using:LedgerVault.App.WinUI.Controls.Layout"
     xmlns:shared="using:LedgerVault.App.WinUI.Controls.Shared"
+    xmlns:ui="using:LedgerVault.App.WinUI.Controls.UI"
     Background="{ThemeResource Brush.Canvas}">
 
     <layout:AdaptivePageShell x:Name="PageShell" FillViewport="True">
@@ -31,55 +32,139 @@
                                   Grid.Row="0"
                                   SelectedKeyChanged="OnSectionChanged" />
 
-            <!-- Section 1: General Preferences -->
+            <!-- Section 1: General Preferences (Windows 11 / Obsidian Vault Settings-row layout) -->
             <ScrollViewer x:Name="GeneralSectionPanel"
                           Grid.Row="1"
                           VerticalScrollBarVisibility="Auto"
                           HorizontalScrollBarVisibility="Disabled">
-                <Border VerticalAlignment="Top"
-                        Margin="0,0,4,12"
-                        Style="{StaticResource ObsidianCardStyle}">
-                <StackPanel Spacing="12">
-                    <TextBlock x:Name="GeneralHeading" Style="{StaticResource SectionTitleTextStyle}" />
+                <StackPanel Spacing="12" Margin="0,0,4,12" MaxWidth="860" HorizontalAlignment="Left">
+                    <!-- Group 1: Display & Language -->
+                    <Border Style="{StaticResource ObsidianCardStyle}" Padding="16,14">
+                        <StackPanel Spacing="0">
+                            <TextBlock x:Name="GeneralHeading" Style="{StaticResource SectionTitleTextStyle}" Margin="0,0,0,12" />
 
-                    <layout:ResponsiveFormGrid Columns="2" CollapseWidth="520" ColumnSpacing="12" RowSpacing="10">
-                        <ComboBox x:Name="LanguageCombo"
-                                  Style="{StaticResource LedgerComboBoxStyle}"
-                                  HorizontalAlignment="Stretch"
-                                  SelectionChanged="OnPreferenceEdited">
-                            <ComboBoxItem Content="Tiếng Việt (vi)" Tag="vi" />
-                            <ComboBoxItem Content="English (en)" Tag="en" />
-                        </ComboBox>
+                            <!-- Language Row -->
+                            <Grid ColumnSpacing="16" Padding="0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <FontIcon Grid.Column="0" Glyph="&#xE774;" FontSize="16" Foreground="{ThemeResource Brush.Accent.Signature}" VerticalAlignment="Center" />
+                                <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                                    <TextBlock x:Name="LanguageLabel" FontSize="13.5" FontWeight="SemiBold" />
+                                    <TextBlock x:Name="LanguageDesc" FontSize="11.5" Foreground="{ThemeResource Brush.Text.Secondary}" TextWrapping="Wrap" />
+                                </StackPanel>
+                                <ComboBox x:Name="LanguageCombo"
+                                          Grid.Column="2"
+                                          Style="{StaticResource LedgerComboBoxStyle}"
+                                          Width="220"
+                                          VerticalAlignment="Center"
+                                          SelectionChanged="OnPreferenceEdited">
+                                    <ComboBoxItem Content="Tiếng Việt (vi)" Tag="vi" />
+                                    <ComboBoxItem Content="English (en)" Tag="en" />
+                                </ComboBox>
+                            </Grid>
 
-                        <ComboBox x:Name="ThemeCombo"
-                                  Style="{StaticResource LedgerComboBoxStyle}"
-                                  HorizontalAlignment="Stretch"
-                                  SelectionChanged="OnPreferenceEdited">
-                            <ComboBoxItem Content="Hệ thống (System)" Tag="System" />
-                            <ComboBoxItem Content="Sáng (Warm Paper)" Tag="Light" />
-                            <ComboBoxItem Content="Tối (Obsidian)" Tag="Dark" />
-                        </ComboBox>
+                            <Border Height="1" Background="{ThemeResource Brush.Border.Hairline}" Margin="0,4" />
 
-                        <NumberBox x:Name="AutoLockBox"
-                                   Style="{StaticResource LedgerNumberBoxStyle}"
-                                   HorizontalAlignment="Stretch"
-                                   Minimum="0" Maximum="120"
-                                   SpinButtonPlacementMode="Inline"
-                                   Value="{x:Bind ViewModel.AutoLockMinutes, Mode=TwoWay}"
-                                   ValueChanged="OnAutoLockChanged" />
+                            <!-- Theme Row -->
+                            <Grid ColumnSpacing="16" Padding="0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <FontIcon Grid.Column="0" Glyph="&#xE790;" FontSize="16" Foreground="{ThemeResource Brush.Accent.Signature}" VerticalAlignment="Center" />
+                                <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                                    <TextBlock x:Name="ThemeLabel" FontSize="13.5" FontWeight="SemiBold" />
+                                    <TextBlock x:Name="ThemeDesc" FontSize="11.5" Foreground="{ThemeResource Brush.Text.Secondary}" TextWrapping="Wrap" />
+                                </StackPanel>
+                                <ComboBox x:Name="ThemeCombo"
+                                          Grid.Column="2"
+                                          Style="{StaticResource LedgerComboBoxStyle}"
+                                          Width="220"
+                                          VerticalAlignment="Center"
+                                          SelectionChanged="OnPreferenceEdited">
+                                    <ComboBoxItem Content="Hệ thống (System)" Tag="System" />
+                                    <ComboBoxItem Content="Sáng (Warm Paper)" Tag="Light" />
+                                    <ComboBoxItem Content="Tối (Obsidian)" Tag="Dark" />
+                                </ComboBox>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
 
-                        <ToggleSwitch x:Name="PrivacyDefaultToggle"
-                                      VerticalAlignment="Bottom"
-                                      IsOn="{x:Bind ViewModel.DefaultPrivacyMask, Mode=TwoWay}"
-                                      Toggled="OnPrivacyToggled" />
+                    <!-- Group 2: Security & Startup -->
+                    <Border Style="{StaticResource ObsidianCardStyle}" Padding="16,14">
+                        <StackPanel Spacing="0">
+                            <TextBlock x:Name="SecurityStartupHeading" Style="{StaticResource SectionTitleTextStyle}" Margin="0,0,0,12" />
 
-                        <ToggleSwitch x:Name="AskVaultOnStartupToggle"
-                                      VerticalAlignment="Bottom"
-                                      IsOn="{x:Bind ViewModel.AskVaultOnStartup, Mode=TwoWay}"
-                                      Toggled="OnAskVaultOnStartupToggled" />
-                    </layout:ResponsiveFormGrid>
+                            <!-- Auto-lock Minutes Row (SmartNumberInput with quick presets) -->
+                            <Grid ColumnSpacing="16" Padding="0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <FontIcon Grid.Column="0" Glyph="&#xE72E;" FontSize="16" Foreground="{ThemeResource Brush.Accent.Signature}" VerticalAlignment="Center" />
+                                <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                                    <TextBlock x:Name="AutoLockLabel" FontSize="13.5" FontWeight="SemiBold" />
+                                    <TextBlock x:Name="AutoLockDesc" FontSize="11.5" Foreground="{ThemeResource Brush.Text.Secondary}" TextWrapping="Wrap" />
+                                </StackPanel>
+                                <ui:SmartNumberInput x:Name="AutoLockBox"
+                                                     Grid.Column="2"
+                                                     Width="220"
+                                                     IsInteger="True"
+                                                     VerticalAlignment="Center"
+                                                     ValueChanged="OnAutoLockChanged" />
+                            </Grid>
+
+                            <Border Height="1" Background="{ThemeResource Brush.Border.Hairline}" Margin="0,4" />
+
+                            <!-- Default Privacy Mask Row -->
+                            <Grid ColumnSpacing="16" Padding="0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <FontIcon Grid.Column="0" Glyph="&#xED1A;" FontSize="16" Foreground="{ThemeResource Brush.Accent.Signature}" VerticalAlignment="Center" />
+                                <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                                    <TextBlock x:Name="PrivacyDefaultLabel" FontSize="13.5" FontWeight="SemiBold" />
+                                    <TextBlock x:Name="PrivacyDefaultDesc" FontSize="11.5" Foreground="{ThemeResource Brush.Text.Secondary}" TextWrapping="Wrap" />
+                                </StackPanel>
+                                <ToggleSwitch x:Name="PrivacyDefaultToggle"
+                                              Grid.Column="2"
+                                              MinWidth="0"
+                                              VerticalAlignment="Center"
+                                              IsOn="{x:Bind ViewModel.DefaultPrivacyMask, Mode=TwoWay}"
+                                              Toggled="OnPrivacyToggled" />
+                            </Grid>
+
+                            <Border Height="1" Background="{ThemeResource Brush.Border.Hairline}" Margin="0,4" />
+
+                            <!-- Ask Vault On Startup Row -->
+                            <Grid ColumnSpacing="16" Padding="0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <FontIcon Grid.Column="0" Glyph="&#xE8F1;" FontSize="16" Foreground="{ThemeResource Brush.Accent.Signature}" VerticalAlignment="Center" />
+                                <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                                    <TextBlock x:Name="AskVaultLabel" FontSize="13.5" FontWeight="SemiBold" />
+                                    <TextBlock x:Name="AskVaultDesc" FontSize="11.5" Foreground="{ThemeResource Brush.Text.Secondary}" TextWrapping="Wrap" />
+                                </StackPanel>
+                                <ToggleSwitch x:Name="AskVaultOnStartupToggle"
+                                              Grid.Column="2"
+                                              MinWidth="0"
+                                              VerticalAlignment="Center"
+                                              IsOn="{x:Bind ViewModel.AskVaultOnStartup, Mode=TwoWay}"
+                                              Toggled="OnAskVaultOnStartupToggled" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
-                </Border>
             </ScrollViewer>
 
             <!-- Section 2: Multi-Vault Management (internal list scroll only) -->

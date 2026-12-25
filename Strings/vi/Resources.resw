@@ -1103,4 +1103,34 @@
   <data name="Date.MonthStart" xml:space="preserve">
     <value>Đầu tháng</value>
   </data>
+  <data name="Common.On" xml:space="preserve">
+    <value>Bật</value>
+  </data>
+  <data name="Common.Off" xml:space="preserve">
+    <value>Tắt</value>
+  </data>
+  <data name="Settings.LanguageDesc" xml:space="preserve">
+    <value>Ngôn ngữ hiển thị của toàn bộ ứng dụng và báo cáo.</value>
+  </data>
+  <data name="Settings.ThemeDesc" xml:space="preserve">
+    <value>Chủ đề Sáng (Warm Paper), Tối (Obsidian) hoặc tự động theo Windows.</value>
+  </data>
+  <data name="Settings.SecurityStartupHeading" xml:space="preserve">
+    <value>Bảo mật &amp; Khởi động</value>
+  </data>
+  <data name="Settings.AutoLockLabel" xml:space="preserve">
+    <value>Tự khóa sau khi không thao tác</value>
+  </data>
+  <data name="Settings.AutoLockDesc" xml:space="preserve">
+    <value>Nhập 0 để tắt tự khóa; khuyến nghị 3–15 phút.</value>
+  </data>
+  <data name="Settings.MinutesUnit" xml:space="preserve">
+    <value>phút</value>
+  </data>
+  <data name="Settings.DefaultPrivacyMaskDesc" xml:space="preserve">
+    <value>Che mờ số dư và tổng tài sản mặc định khi khởi động (Ctrl+Shift+M).</value>
+  </data>
+  <data name="Settings.AskVaultOnStartupDesc" xml:space="preserve">
+    <value>Hiển thị danh sách két mỗi lần mở app thay vì vào thẳng két gần nhất.</value>
+  </data>
 </root>

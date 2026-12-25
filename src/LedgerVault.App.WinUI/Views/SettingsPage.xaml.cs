@@ -39,6 +39,10 @@ public sealed partial class SettingsPage : Page
         _dirtyStateService = App.Services.GetRequiredService<DirtyStateService>();
         _toast = App.Services.GetRequiredService<ToastNotificationService>();
         InitializeComponent();
+        AutoLockBox.Minimum = 0m;
+        AutoLockBox.Maximum = 120m;
+        AutoLockBox.Step = 1m;
+        AutoLockBox.DefaultValue = 0m;
         ApplyLocalizedText();
 
         Loaded += OnLoaded;
@@ -57,6 +61,7 @@ public sealed partial class SettingsPage : Page
             await ViewModel.LoadAsync();
             SelectComboByTag(LanguageCombo, ViewModel.SelectedLanguage);
             SelectComboByTag(ThemeCombo, ViewModel.SelectedThemeMode);
+            AutoLockBox.Value = ViewModel.AutoLockMinutes;
             CaptureSavedSnapshot();
             _dirtyStateService.Clear(DirtyKey);
             UpdatePinLockUi();
@@ -175,9 +180,11 @@ public sealed partial class SettingsPage : Page
             new("about", _loc.GetString("Nav.About", "Giới thiệu & Cập nhật"))
         ], _activeSection);
 
-        GeneralHeading.Text = _loc.GetString("Settings.General", "Tùy chọn chung");
-        LanguageCombo.Header = _loc.GetString("Settings.Language", "Ngôn ngữ");
-        ThemeCombo.Header = _loc.GetString("Settings.Theme", "Giao diện");
+        GeneralHeading.Text = _loc.GetString("Settings.General", "Hiển thị & Ngôn ngữ");
+        LanguageLabel.Text = _loc.GetString("Settings.Language", "Ngôn ngữ");
+        LanguageDesc.Text = _loc.GetString("Settings.LanguageDesc", "Ngôn ngữ hiển thị của toàn bộ ứng dụng và báo cáo.");
+        ThemeLabel.Text = _loc.GetString("Settings.Theme", "Giao diện");
+        ThemeDesc.Text = _loc.GetString("Settings.ThemeDesc", "Chủ đề Sáng (Warm Paper), Tối (Obsidian) hoặc tự động theo Windows.");
         foreach (var item in ThemeCombo.Items.OfType<ComboBoxItem>())
         {
             item.Content = (item.Tag as string) switch
@@ -187,9 +194,24 @@ public sealed partial class SettingsPage : Page
                 _ => _loc.GetString("Settings.ThemeOptionSystem", "Hệ thống (System)")
             };
         }
-        AutoLockBox.Header = _loc.GetString("Settings.AutoLockMinutes", "Tự khóa sau (phút, 0 = tắt)");
-        PrivacyDefaultToggle.Header = _loc.GetString("Settings.DefaultPrivacyMask", "Ẩn số tiền khi mở app");
-        AskVaultOnStartupToggle.Header = _loc.GetString("Settings.AskVaultOnStartup", "Hỏi chọn két khi mở ứng dụng");
+
+        SecurityStartupHeading.Text = _loc.GetString("Settings.SecurityStartupHeading", "Bảo mật & Khởi động");
+        AutoLockLabel.Text = _loc.GetString("Settings.AutoLockLabel", "Tự khóa sau khi không thao tác");
+        AutoLockDesc.Text = _loc.GetString("Settings.AutoLockDesc", "Nhập 0 để tắt tự khóa; khuyến nghị 3–15 phút.");
+        AutoLockBox.Suffix = _loc.GetString("Settings.MinutesUnit", "phút");
+        AutoLockBox.SetPresets(0, 1, 3, 5, 15, 30);
+
+        var onLabel = _loc.GetString("Common.On", "Bật");
+        var offLabel = _loc.GetString("Common.Off", "Tắt");
+        PrivacyDefaultLabel.Text = _loc.GetString("Settings.DefaultPrivacyMask", "Ẩn số tiền khi mở app");
+        PrivacyDefaultDesc.Text = _loc.GetString("Settings.DefaultPrivacyMaskDesc", "Che mờ số dư và tổng tài sản mặc định khi khởi động (Ctrl+Shift+M).");
+        PrivacyDefaultToggle.OnContent = onLabel;
+        PrivacyDefaultToggle.OffContent = offLabel;
+
+        AskVaultLabel.Text = _loc.GetString("Settings.AskVaultOnStartup", "Hỏi chọn két khi mở ứng dụng");
+        AskVaultDesc.Text = _loc.GetString("Settings.AskVaultOnStartupDesc", "Hiển thị danh sách két mỗi lần mở app thay vì vào thẳng két gần nhất.");
+        AskVaultOnStartupToggle.OnContent = onLabel;
+        AskVaultOnStartupToggle.OffContent = offLabel;
 
         VaultsHeading.Text = _loc.GetString("Settings.MultiVault", "Danh sách Két (Vaults)");
         OpenFolderText.Text = _loc.GetString("ErrorFallback.OpenDataFolder", "Mở thư mục");
@@ -248,9 +270,7 @@ public sealed partial class SettingsPage : Page
 
         var currentLang = (LanguageCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? ViewModel.SelectedLanguage;
         var currentTheme = (ThemeCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? ViewModel.SelectedThemeMode;
-        var currentAutoLock = double.IsNaN(AutoLockBox.Value)
-            ? _savedSnapshot.AutoLockMinutes
-            : Math.Clamp((int)Math.Round(AutoLockBox.Value), 0, 120);
+        var currentAutoLock = Math.Clamp(AutoLockBox.IntValue, 0, 120);
         var currentPrivacy = PrivacyDefaultToggle.IsOn;
         var currentAskVault = AskVaultOnStartupToggle.IsOn;
 
@@ -289,13 +309,14 @@ public sealed partial class SettingsPage : Page
         EvaluateDirtyState();
     }
 
-    private void OnAutoLockChanged(NumberBox sender, NumberBoxValueChangedEventArgs args)
+    private void OnAutoLockChanged(object? sender, decimal newValue)
     {
-        if (_isInitializing || double.IsNaN(args.NewValue))
+        if (_isInitializing)
         {
             return;
         }
 
+        ViewModel.AutoLockMinutes = Math.Clamp((int)Math.Round(newValue, MidpointRounding.AwayFromZero), 0, 120);
         EvaluateDirtyState();
     }
 
