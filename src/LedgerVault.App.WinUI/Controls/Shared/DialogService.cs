@@ -41,6 +41,7 @@ public sealed class DialogService(LocalizationService loc)
         if (resources.TryGetValue("LedgerButtonStyle", out var closeStyleObj) && closeStyleObj is Style closeStyle)
         {
             dialog.CloseButtonStyle = closeStyle;
+            dialog.SecondaryButtonStyle = closeStyle;
         }
         if (resources.TryGetValue("LedgerPrimaryButtonStyle", out var primaryStyleObj) && primaryStyleObj is Style primaryStyle)
         {
@@ -149,19 +150,45 @@ public sealed class DialogService(LocalizationService loc)
             loc.GetString("Dialog.Discard", "Discard"),
             loc.GetString("Dialog.KeepEditing", "Keep Editing"));
 
-    private static StackPanel BuildDialogBody(string glyph, string accentKey, string message, XamlRoot? xamlRoot = null)
+    private static Grid BuildDialogBody(string glyph, string accentKey, string message, XamlRoot? xamlRoot = null)
     {
         var theme = xamlRoot?.Content is FrameworkElement fe ? fe.ActualTheme : ElementTheme.Default;
+        var badgeBgKey = accentKey switch
+        {
+            "Brush.Status.Expense" => "Brush.Badge.ExpenseBg",
+            "Brush.Status.Warning" => "Brush.Badge.BrassBg",
+            "Brush.Status.Income" => "Brush.Badge.IncomeBg",
+            _ => "Brush.Badge.TransferBg"
+        };
+
         var icon = new FontIcon
         {
             Glyph = glyph,
-            FontSize = 18,
-            VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(0, 2, 0, 0)
+            FontSize = 16,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center
         };
         if (ThemeService.ResolveBrush(accentKey, theme) is Brush brush)
         {
             icon.Foreground = brush;
+        }
+
+        var badge = new Border
+        {
+            Width = 36,
+            Height = 36,
+            CornerRadius = new CornerRadius(18),
+            BorderThickness = new Thickness(1),
+            VerticalAlignment = VerticalAlignment.Top,
+            Child = icon
+        };
+        if (ThemeService.ResolveBrush(badgeBgKey, theme) is Brush bgBrush)
+        {
+            badge.Background = bgBrush;
+        }
+        if (ThemeService.ResolveBrush("Brush.Border.Hairline", theme) is Brush borderBrush)
+        {
+            badge.BorderBrush = borderBrush;
         }
 
         var text = new TextBlock
@@ -169,6 +196,7 @@ public sealed class DialogService(LocalizationService loc)
             Text = message,
             TextWrapping = TextWrapping.Wrap,
             FontSize = 13,
+            LineHeight = 20,
             VerticalAlignment = VerticalAlignment.Center
         };
         if (ThemeService.ResolveBrush("Brush.Text.Primary", theme) is Brush textBrush)
@@ -176,14 +204,19 @@ public sealed class DialogService(LocalizationService loc)
             text.Foreground = textBrush;
         }
 
-        var body = new StackPanel
+        var grid = new Grid
         {
-            Orientation = Orientation.Horizontal,
-            Spacing = 12,
-            MaxWidth = 420
+            ColumnSpacing = 14,
+            MinWidth = 300,
+            MaxWidth = 440,
+            Margin = new Thickness(0, 2, 0, 2)
         };
-        body.Children.Add(icon);
-        body.Children.Add(text);
-        return body;
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        Grid.SetColumn(badge, 0);
+        Grid.SetColumn(text, 1);
+        grid.Children.Add(badge);
+        grid.Children.Add(text);
+        return grid;
     }
 }

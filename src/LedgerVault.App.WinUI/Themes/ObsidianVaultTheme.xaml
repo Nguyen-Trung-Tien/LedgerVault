@@ -425,7 +425,7 @@
 
     <!-- Synchronized ContentDialog Style (Light/Dark L3 surface, 1px hairline border, Radius.LG 12px) -->
     <Style x:Key="ObsidianContentDialogStyle" TargetType="ContentDialog">
-        <Setter Property="Background" Value="{ThemeResource Brush.Surface.L3}" />
+        <Setter Property="Background" Value="{ThemeResource Brush.Surface.L2}" />
         <Setter Property="BorderBrush" Value="{ThemeResource Brush.Border.Hairline}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Foreground" Value="{ThemeResource Brush.Text.Primary}" />

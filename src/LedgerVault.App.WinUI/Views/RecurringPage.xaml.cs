@@ -159,7 +159,7 @@ public sealed partial class RecurringPage : Page, IPageShortcutTarget
             ? editing.Currency
             : walletAccounts[0].Account.Currency;
 
-        var inlineError = new InfoBar { Severity = InfoBarSeverity.Error, IsClosable = false, IsOpen = false };
+        var inlineError = new Controls.Shared.NoticeStrip { Severity = Controls.Shared.NoticeSeverity.Error, IsClosable = false, IsOpen = false };
         var nameBox = new TextBox
         {
             Header = _loc.GetString("Recurring.Dialog.Name", "Tên khoản định kỳ"),

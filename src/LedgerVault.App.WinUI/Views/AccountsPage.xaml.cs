@@ -380,16 +380,16 @@ public sealed partial class AccountsPage : Page, IPageShortcutTarget
         savingsProfilePanel.Children.Add(savRolloverCombo);
         savingsProfilePanel.Children.Add(savEarlyRateBox);
 
-        var inlineError = new InfoBar
+        var inlineError = new Controls.Shared.NoticeStrip
         {
-            Severity = InfoBarSeverity.Error,
+            Severity = Controls.Shared.NoticeSeverity.Error,
             IsClosable = false,
             IsOpen = false
         };
 
-        var inlineSuccess = new InfoBar
+        var inlineSuccess = new Controls.Shared.NoticeStrip
         {
-            Severity = InfoBarSeverity.Success,
+            Severity = Controls.Shared.NoticeSeverity.Success,
             IsClosable = true,
             IsOpen = false
         };
@@ -666,16 +666,16 @@ public sealed partial class AccountsPage : Page, IPageShortcutTarget
             IsChecked = item.IsLiquid
         };
 
-        var inlineError = new InfoBar
+        var inlineError = new Controls.Shared.NoticeStrip
         {
-            Severity = InfoBarSeverity.Error,
+            Severity = Controls.Shared.NoticeSeverity.Error,
             IsClosable = false,
             IsOpen = false
         };
 
-        var inlineSuccess = new InfoBar
+        var inlineSuccess = new Controls.Shared.NoticeStrip
         {
-            Severity = InfoBarSeverity.Success,
+            Severity = Controls.Shared.NoticeSeverity.Success,
             IsClosable = true,
             IsOpen = false
         };
