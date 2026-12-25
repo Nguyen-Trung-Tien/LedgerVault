@@ -149,7 +149,7 @@ public sealed class StatementImportService(
         {
             await using (var hCmd = conn.CreateCommand())
             {
-                hCmd.CommandText = "SELECT import_hash FROM journal_entries WHERE import_hash IS NOT NULL;";
+                hCmd.CommandText = "SELECT import_hash FROM journal_entries WHERE import_hash IS NOT NULL AND status != 'VOIDED';";
                 await using var r = await hCmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 while (await r.ReadAsync(ct).ConfigureAwait(false))
                 {
@@ -182,7 +182,7 @@ public sealed class StatementImportService(
             if (cols.Count <= maxIdx)
             {
                 errCount++;
-                rows.Add(new ImportPreviewRow(i + 1, string.Empty, string.Join(" | ", cols), 0, currency, string.Empty, false, null, null, "Column index out of range"));
+                rows.Add(new ImportPreviewRow(i + 1, string.Empty, string.Join(" | ", cols), 0, currency, string.Empty, false, null, null, "Import.Error.ColumnOutOfRange"));
                 continue;
             }
 
@@ -394,10 +394,11 @@ public sealed class StatementImportService(
                 var row = toImport[i];
                 var (baseMinor, fxText) = ComputeBaseAmount(row.AmountMinor, row.Currency, baseCurrency, fxRates);
 
-                // Route Debit/Credit based on transaction sign and target account normal side:
-                // - Asset target: Inflow (+) => Debit Target, Credit Offset; Outflow (-) => Debit Offset, Credit Target
-                // - Liability target: Inflow (+) reduces debt => Debit Target, Credit Offset; Outflow (-) increases debt => Debit Offset, Credit Target
-                var debitTarget = targetIsLiability ? !row.IsInflow : row.IsInflow;
+                // Route Debit/Credit based on transaction sign (consistent for both Asset and Liability normal sides):
+                // - Asset target: Inflow (+) => Debit Target (increase asset); Outflow (-) => Credit Target (decrease asset)
+                // - Liability target: Inflow (+) => Debit Target (reduce debt); Outflow (-) => Credit Target (increase debt)
+                _ = targetIsLiability;
+                var debitTarget = row.IsInflow;
                 var targetDir = debitTarget ? LineDirection.Debit : LineDirection.Credit;
                 var offsetDir = debitTarget ? LineDirection.Credit : LineDirection.Debit;
 
@@ -714,6 +715,10 @@ public sealed class StatementImportService(
             cmd.Parameters.AddWithValue("@id", templateId);
             await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             return Result<Unit>.Ok(Unit.Value);
+        }
+        catch (Microsoft.Data.Sqlite.SqliteException ex) when (ex.SqliteErrorCode == 19)
+        {
+            return Result<Unit>.Fail(ErrorCodes.DbConstraintViolation, ErrorI18nKeys.DbConstraintViolation);
         }
         finally
         {

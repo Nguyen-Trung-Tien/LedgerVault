@@ -23,7 +23,8 @@ public sealed class BackupRestoreService(
     IAuditLogService auditLogService,
     ILogger<BackupRestoreService> logger,
     IKeyStore? keyStore = null,
-    IFileSystemGuard? fileSystemGuard = null) : IBackupRestoreService
+    IFileSystemGuard? fileSystemGuard = null,
+    IReceiptVaultService? receiptVaultService = null) : IBackupRestoreService
 {
     private const int BackupFormatVersionV2 = 2;
     private const string DbEntryName = "ledger.db";
@@ -299,8 +300,9 @@ public sealed class BackupRestoreService(
                     File.Copy(dbPath, preRestore, overwrite: true);
                 }
 
-                // Clear SQLite pools before replacing key & database file
+                // Clear SQLite pools and decrypted receipt LRU cache before replacing key & database file
                 Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+                receiptVaultService?.ClearMemoryCache();
 
                 // Re-wrap backup VMK into local DPAPI key store so cross-machine / post-reinstall restore opens SQLCipher & receipts cleanly.
                 if (extractedVmkPath is not null && keyStore is not null)
@@ -313,6 +315,10 @@ public sealed class BackupRestoreService(
                         {
                             return saveKeyRes;
                         }
+
+                        // Existing recovery envelope wrapped the previous VMK; remove stale envelope so user isn't misled.
+                        var staleEnvelopePath = Path.Combine(appPaths.GetVaultDirectory(vaultId), "vault.recovery.envelope");
+                        TryDeleteTempFile(staleEnvelopePath);
                     }
                     finally
                     {
@@ -326,6 +332,15 @@ public sealed class BackupRestoreService(
 
                 if (isZipV2)
                 {
+                    // Clean replace receipts directory so orphan files from the previous vault state don't leak into the restored vault.
+                    if (Directory.Exists(receiptsDir))
+                    {
+                        foreach (var oldFile in Directory.EnumerateFiles(receiptsDir, "*", SearchOption.AllDirectories))
+                        {
+                            TryDeleteTempFile(oldFile);
+                        }
+                    }
+
                     var extractedReceiptsDir = Path.Combine(tempExtractDir, "receipts");
                     if (Directory.Exists(extractedReceiptsDir))
                     {
@@ -678,7 +693,10 @@ public sealed class BackupRestoreService(
                                 table.Cell().Element(CellStyle).Text(r.Account);
                                 table.Cell().Element(CellStyle).Text(r.Category);
                                 table.Cell().Element(CellStyle).Text(r.Direction);
-                                table.Cell().Element(CellStyle).AlignRight().Text(r.AmountMinor.ToString("N0", CultureInfo.InvariantCulture));
+                                var formattedAmt = string.Equals(r.Currency, "USD", StringComparison.OrdinalIgnoreCase)
+                                    ? (r.AmountMinor / 100m).ToString("N2", CultureInfo.InvariantCulture)
+                                    : r.AmountMinor.ToString("N0", CultureInfo.InvariantCulture);
+                                table.Cell().Element(CellStyle).AlignRight().Text(formattedAmt);
                                 table.Cell().Element(CellStyle).Text(r.Currency);
                                 index++;
                             }

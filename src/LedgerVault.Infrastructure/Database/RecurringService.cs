@@ -95,7 +95,14 @@ public sealed class RecurringService(
                         RecurringFrequency.Yearly => 1m / Math.Max(1, rule.IntervalCount),
                         _ => 12m / Math.Max(1, rule.IntervalCount)
                     };
-                    yearlyTotal += payload.AmountMinor * occurrencesPerYear;
+                    var amountInBase = string.Equals(payload.Currency, baseCurrency, StringComparison.OrdinalIgnoreCase)
+                        ? payload.AmountMinor
+                        : (string.Equals(payload.Currency, "USD", StringComparison.OrdinalIgnoreCase) && string.Equals(baseCurrency, "VND", StringComparison.OrdinalIgnoreCase)
+                            ? (long)Math.Round((payload.AmountMinor / 100m) * 25000m, MidpointRounding.AwayFromZero)
+                            : (string.Equals(payload.Currency, "VND", StringComparison.OrdinalIgnoreCase) && string.Equals(baseCurrency, "USD", StringComparison.OrdinalIgnoreCase)
+                                ? (long)Math.Round((payload.AmountMinor * 0.00004m) * 100m, MidpointRounding.AwayFromZero)
+                                : payload.AmountMinor));
+                    yearlyTotal += amountInBase * occurrencesPerYear;
                 }
 
                 list.Add(new RecurringRuleOverview(
@@ -130,7 +137,8 @@ public sealed class RecurringService(
     public async Task<Result<RecurringRule>> SaveRuleAsync(SaveRecurringRuleRequest request, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(request.Name) || request.AmountMinor <= 0
-            || string.IsNullOrWhiteSpace(request.FromAccountId) || string.IsNullOrWhiteSpace(request.ToAccountId))
+            || string.IsNullOrWhiteSpace(request.FromAccountId) || string.IsNullOrWhiteSpace(request.ToAccountId)
+            || string.Equals(request.FromAccountId, request.ToAccountId, StringComparison.Ordinal))
         {
             return Result<RecurringRule>.Fail(ErrorCodes.ValidationRequired, ErrorI18nKeys.ValidationRequired);
         }

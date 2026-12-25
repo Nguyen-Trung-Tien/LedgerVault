@@ -123,7 +123,25 @@ public sealed partial class RecurringPage : Page, IPageShortcutTarget
         }
     }
 
-    private async void OnAddRuleClick(object sender, RoutedEventArgs e)
+    private async void OnToggleActiveClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: RecurringDisplayItem item })
+        {
+            await ViewModel.ToggleActiveAsync(item);
+        }
+    }
+
+    private async void OnEditRuleClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: RecurringDisplayItem item })
+        {
+            await ShowRuleDialogAsync(item);
+        }
+    }
+
+    private async void OnAddRuleClick(object sender, RoutedEventArgs e) => await ShowRuleDialogAsync(null);
+
+    private async Task ShowRuleDialogAsync(RecurringDisplayItem? editing)
     {
         var walletAccounts = ViewModel.Accounts
             .Where(a => a.Account.Type is AccountType.Asset or AccountType.Liability)
@@ -137,9 +155,26 @@ public sealed partial class RecurringPage : Page, IPageShortcutTarget
             return;
         }
 
+        var initialCurrency = editing is not null && !string.IsNullOrWhiteSpace(editing.Currency)
+            ? editing.Currency
+            : walletAccounts[0].Account.Currency;
+
         var inlineError = new InfoBar { Severity = InfoBarSeverity.Error, IsClosable = false, IsOpen = false };
-        var nameBox = new TextBox { Header = "Tên khoản định kỳ", PlaceholderText = "Tiền nhà / Internet / Netflix..." };
-        var amountInput = new CurrencyInput { Header = "Số tiền", CurrencyCode = walletAccounts[0].Account.Currency };
+        var nameBox = new TextBox
+        {
+            Header = _loc.GetString("Recurring.Dialog.Name", "Tên khoản định kỳ"),
+            PlaceholderText = _loc.GetString("Recurring.Dialog.NamePlaceholder", "Tiền nhà / Internet / Netflix..."),
+            Text = editing?.Name ?? string.Empty
+        };
+        var amountInput = new CurrencyInput
+        {
+            Header = _loc.GetString("Transactions.AmountLabel", "Số tiền"),
+            CurrencyCode = initialCurrency
+        };
+        if (editing is not null && editing.AmountMinor > 0)
+        {
+            amountInput.SetMinorValue(editing.AmountMinor);
+        }
 
         var freqOptions = new List<FreqOption>
         {
@@ -148,27 +183,34 @@ public sealed partial class RecurringPage : Page, IPageShortcutTarget
             new(RecurringFrequency.Quarterly, _loc.GetString("Recurring.Freq.Quarterly", "Hằng quý")),
             new(RecurringFrequency.Yearly, _loc.GetString("Recurring.Freq.Yearly", "Hằng năm"))
         };
+        var freqIdx = editing is not null ? Math.Max(0, freqOptions.FindIndex(f => f.Value == editing.Frequency)) : 0;
         var freqCombo = new ComboBox
         {
-            Header = "Chu kỳ lặp",
+            Header = _loc.GetString("Recurring.Dialog.Frequency", "Chu kỳ lặp"),
             ItemsSource = freqOptions,
-            SelectedIndex = 0,
+            SelectedIndex = freqIdx,
             HorizontalAlignment = HorizontalAlignment.Stretch
         };
 
+        var initialDate = editing is not null && DateTimeOffset.TryParseExact(editing.NextDueDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsedDue)
+            ? parsedDue
+            : DateTimeOffset.Now;
         var duePicker = new CalendarDatePicker
         {
-            Header = "Ngày đến hạn tiếp theo",
-            Date = DateTimeOffset.Now,
+            Header = _loc.GetString("Recurring.Dialog.NextDue", "Ngày đến hạn tiếp theo"),
+            Date = initialDate,
             HorizontalAlignment = HorizontalAlignment.Stretch
         };
 
+        var fromIdx = editing is not null
+            ? Math.Max(0, walletAccounts.FindIndex(a => string.Equals(a.Account.Id, editing.FromAccountId, StringComparison.Ordinal)))
+            : 0;
         var fromCombo = new ComboBox
         {
-            Header = "Thanh toán từ tài khoản",
+            Header = _loc.GetString("Recurring.Dialog.FromAccount", "Thanh toán từ tài khoản"),
             ItemsSource = walletAccounts,
             DisplayMemberPath = "Account.Name",
-            SelectedIndex = 0,
+            SelectedIndex = fromIdx,
             HorizontalAlignment = HorizontalAlignment.Stretch
         };
         fromCombo.SelectionChanged += (_, _) =>
@@ -181,18 +223,39 @@ public sealed partial class RecurringPage : Page, IPageShortcutTarget
 
         var toAccountItems = new List<TargetAccountChoice>
         {
-            new(null, "Tự động ghi vào Chi tiêu (mặc định)")
+            new(null, _loc.GetString("Recurring.Dialog.AutoExpenseOffset", "Tự động ghi vào Chi tiêu (mặc định)"))
         };
         foreach (var acc in ViewModel.Accounts)
         {
             toAccountItems.Add(new(acc, $"{acc.Account.Name} ({acc.Account.Currency})"));
         }
-
+        var toIdx = editing is not null
+            ? Math.Max(0, toAccountItems.FindIndex(t => t.Account is not null && string.Equals(t.Account.Account.Id, editing.ToAccountId, StringComparison.Ordinal)))
+            : 0;
         var toCombo = new ComboBox
         {
-            Header = "Tài khoản nhận / đối ứng",
+            Header = _loc.GetString("Recurring.Dialog.ToAccount", "Tài khoản nhận / đối ứng"),
             ItemsSource = toAccountItems,
-            SelectedIndex = 0,
+            SelectedIndex = toIdx,
+            HorizontalAlignment = HorizontalAlignment.Stretch
+        };
+
+        var categoryItems = new List<CategoryChoice>
+        {
+            new(null, _loc.GetString("Recurring.Dialog.NoCategory", "Không gắn danh mục"))
+        };
+        foreach (var c in ViewModel.Categories.Where(c => c.Kind == CategoryKind.Expense))
+        {
+            categoryItems.Add(new(c.Id, c.Name));
+        }
+        var catIdx = editing is not null && !string.IsNullOrWhiteSpace(editing.CategoryId)
+            ? Math.Max(0, categoryItems.FindIndex(c => string.Equals(c.Id, editing.CategoryId, StringComparison.Ordinal)))
+            : 0;
+        var categoryCombo = new ComboBox
+        {
+            Header = _loc.GetString("QuickTx.Category", "Danh mục"),
+            ItemsSource = categoryItems,
+            SelectedIndex = catIdx,
             HorizontalAlignment = HorizontalAlignment.Stretch
         };
 
@@ -204,10 +267,13 @@ public sealed partial class RecurringPage : Page, IPageShortcutTarget
         panel.Children.Add(duePicker);
         panel.Children.Add(fromCombo);
         panel.Children.Add(toCombo);
+        panel.Children.Add(categoryCombo);
 
         var dlg = new ContentDialog
         {
-            Title = _loc.GetString("Recurring.AddRule", "Thêm lịch định kỳ"),
+            Title = editing is not null
+                ? _loc.GetString("Recurring.EditRule", "Sửa lịch định kỳ")
+                : _loc.GetString("Recurring.AddRule", "Thêm lịch định kỳ"),
             Content = new ScrollViewer { Content = panel, MaxHeight = 520, VerticalScrollBarVisibility = ScrollBarVisibility.Auto },
             PrimaryButtonText = _loc.GetString("Common.Save", "Lưu"),
             CloseButtonText = _loc.GetString("Common.Cancel", "Hủy"),
@@ -223,7 +289,7 @@ public sealed partial class RecurringPage : Page, IPageShortcutTarget
             if (string.IsNullOrWhiteSpace(name))
             {
                 args.Cancel = true;
-                inlineError.Message = "Vui lòng nhập tên khoản định kỳ.";
+                inlineError.Message = _loc.GetString("Recurring.Err.NameRequired", "Vui lòng nhập tên khoản định kỳ.");
                 inlineError.IsOpen = true;
                 return;
             }
@@ -231,7 +297,7 @@ public sealed partial class RecurringPage : Page, IPageShortcutTarget
             if (!amountInput.TryParseMinor(out var amountMinor) || amountMinor <= 0)
             {
                 args.Cancel = true;
-                inlineError.Message = "Số tiền phải lớn hơn 0.";
+                inlineError.Message = _loc.GetString("Error.Validation.InvalidAmount", "Số tiền phải lớn hơn 0.");
                 inlineError.IsOpen = true;
                 return;
             }
@@ -239,7 +305,7 @@ public sealed partial class RecurringPage : Page, IPageShortcutTarget
             if (fromCombo.SelectedItem is not AccountSummary fromAcc)
             {
                 args.Cancel = true;
-                inlineError.Message = "Vui lòng chọn tài khoản thanh toán.";
+                inlineError.Message = _loc.GetString("Error.Validation.Required", "Vui lòng chọn tài khoản thanh toán.");
                 inlineError.IsOpen = true;
                 return;
             }
@@ -253,7 +319,7 @@ public sealed partial class RecurringPage : Page, IPageShortcutTarget
                 if (string.IsNullOrWhiteSpace(toAccountId))
                 {
                     args.Cancel = true;
-                    inlineError.Message = "Không thể tạo tài khoản Chi tiêu đối ứng.";
+                    inlineError.Message = _loc.GetString("Error.Internal.Unexpected", "Không thể tạo tài khoản Chi tiêu đối ứng.");
                     inlineError.IsOpen = true;
                     return;
                 }
@@ -261,35 +327,36 @@ public sealed partial class RecurringPage : Page, IPageShortcutTarget
                 if (string.Equals(fromAcc.Account.Id, toAccountId, StringComparison.Ordinal))
                 {
                     args.Cancel = true;
-                    inlineError.Message = "Tài khoản thanh toán và tài khoản nhận phải khác nhau.";
+                    inlineError.Message = _loc.GetString("Transactions.SameAccountError", "Tài khoản thanh toán và tài khoản nhận phải khác nhau.");
                     inlineError.IsOpen = true;
                     return;
                 }
 
                 var dueDate = DateOnly.FromDateTime((duePicker.Date ?? DateTimeOffset.Now).DateTime);
                 var freq = (freqCombo.SelectedItem as FreqOption)?.Value ?? RecurringFrequency.Monthly;
+                var selectedCatId = (categoryCombo.SelectedItem as CategoryChoice)?.Id;
                 var vaultId = string.IsNullOrWhiteSpace(_vaultService.ActiveVaultId) ? "default" : _vaultService.ActiveVaultId;
 
                 var ok = await ViewModel.SaveRuleAsync(new SaveRecurringRuleRequest(
                     vaultId,
-                    null,
+                    editing?.RuleId,
                     name,
                     freq,
-                    1,
+                    editing?.IntervalCount ?? 1,
                     dueDate.Day,
                     dueDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                    3,
+                    editing?.RemindDaysBefore ?? 3,
                     amountMinor,
                     fromAcc.Account.Currency,
                     fromAcc.Account.Id,
                     toAccountId,
-                    null,
-                    true));
+                    selectedCatId,
+                    editing?.IsActive ?? true));
 
                 if (!ok)
                 {
                     args.Cancel = true;
-                    inlineError.Message = "Lưu lịch định kỳ thất bại. Vui lòng thử lại.";
+                    inlineError.Message = _loc.GetString("Error.Internal.Unexpected", "Lưu lịch định kỳ thất bại. Vui lòng thử lại.");
                     inlineError.IsOpen = true;
                 }
             }
@@ -300,6 +367,11 @@ public sealed partial class RecurringPage : Page, IPageShortcutTarget
         };
 
         await dlg.ShowAsync();
+    }
+
+    private sealed record CategoryChoice(string? Id, string Label)
+    {
+        public override string ToString() => Label;
     }
 
     private sealed record FreqOption(RecurringFrequency Value, string Label)

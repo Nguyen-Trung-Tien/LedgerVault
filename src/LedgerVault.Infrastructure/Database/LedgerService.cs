@@ -54,8 +54,8 @@ public sealed class LedgerService(
                 SELECT je.id, je.entry_date, je.description, je.status, je.entry_type,
                        je.reversed_entry_id, je.import_batch_id, je.recurring_rule_id,
                        je.import_hash, je.notes, je.version, je.created_at, je.updated_at,
-                       COALESCE(SUM(CASE WHEN jl.direction = 'DEBIT' THEN jl.amount_minor ELSE 0 END), 0) AS total_debit_minor,
-                       COALESCE(MAX(jl.currency), 'VND') AS currency,
+                       COALESCE(SUM(CASE WHEN jl.direction = 'DEBIT' THEN jl.base_amount_minor ELSE 0 END), 0) AS total_debit_minor,
+                       COALESCE((SELECT base_currency FROM vault_metadata LIMIT 1), 'VND') AS currency,
                        COUNT(jl.id) AS line_count,
                        COALESCE(GROUP_CONCAT(DISTINCT a.name), '') AS accounts_summary
                 FROM journal_entries je
@@ -113,6 +113,124 @@ public sealed class LedgerService(
         }
     }
 
+    public async Task<Result<PagedResult<JournalEntrySummary>>> ListJournalEntriesPagedAsync(
+        string vaultId,
+        string? searchQuery = null,
+        string? statusFilter = null,
+        string? entryTypeFilter = null,
+        int page = 1,
+        int pageSize = 20,
+        CancellationToken ct = default)
+    {
+        var connResult = await connectionFactory.OpenVaultConnectionAsync(vaultId, ct).ConfigureAwait(false);
+        if (!connResult.IsSuccess || connResult.Value is null)
+        {
+            return Result<PagedResult<JournalEntrySummary>>.Fail(
+                connResult.Error ?? ErrorCatalog.Create(ErrorCodes.InternalUnexpected));
+        }
+
+        var safePageSize = Math.Clamp(pageSize, 1, 200);
+        var safePage = Math.Max(1, page);
+        var offset = (safePage - 1) * safePageSize;
+        var hasSearch = !string.IsNullOrWhiteSpace(searchQuery);
+        var pattern = hasSearch ? $"%{searchQuery!.Trim()}%" : "%";
+        var hasStatus = !string.IsNullOrWhiteSpace(statusFilter) && !string.Equals(statusFilter, "ALL", StringComparison.OrdinalIgnoreCase);
+        var hasType = !string.IsNullOrWhiteSpace(entryTypeFilter) && !string.Equals(entryTypeFilter, "ALL", StringComparison.OrdinalIgnoreCase);
+
+        try
+        {
+            await using var connection = connResult.Value;
+
+            int totalCount;
+            await using (var countCmd = connection.CreateCommand())
+            {
+                countCmd.CommandText = """
+                    SELECT COUNT(*)
+                    FROM journal_entries je
+                    WHERE (@has_search = 0 OR je.description LIKE @pattern OR COALESCE(je.notes, '') LIKE @pattern)
+                      AND (@has_status = 0 OR UPPER(je.status) = UPPER(@status))
+                      AND (@has_type = 0 OR UPPER(je.entry_type) = UPPER(@entry_type));
+                    """;
+                countCmd.Parameters.AddWithValue("@has_search", hasSearch ? 1 : 0);
+                countCmd.Parameters.AddWithValue("@pattern", pattern);
+                countCmd.Parameters.AddWithValue("@has_status", hasStatus ? 1 : 0);
+                countCmd.Parameters.AddWithValue("@status", statusFilter ?? string.Empty);
+                countCmd.Parameters.AddWithValue("@has_type", hasType ? 1 : 0);
+                countCmd.Parameters.AddWithValue("@entry_type", entryTypeFilter ?? string.Empty);
+                totalCount = Convert.ToInt32(await countCmd.ExecuteScalarAsync(ct).ConfigureAwait(false), System.Globalization.CultureInfo.InvariantCulture);
+            }
+
+            await using var cmd = connection.CreateCommand();
+            cmd.CommandText = """
+                SELECT je.id, je.entry_date, je.description, je.status, je.entry_type,
+                       je.reversed_entry_id, je.import_batch_id, je.recurring_rule_id,
+                       je.import_hash, je.notes, je.version, je.created_at, je.updated_at,
+                       COALESCE(SUM(CASE WHEN jl.direction = 'DEBIT' THEN jl.base_amount_minor ELSE 0 END), 0) AS total_debit_minor,
+                       COALESCE((SELECT base_currency FROM vault_metadata LIMIT 1), 'VND') AS currency,
+                       COUNT(jl.id) AS line_count,
+                       COALESCE(GROUP_CONCAT(DISTINCT a.name), '') AS accounts_summary
+                FROM journal_entries je
+                LEFT JOIN journal_lines jl ON jl.entry_id = je.id
+                LEFT JOIN accounts a ON a.id = jl.account_id
+                WHERE (@has_search = 0 OR je.description LIKE @pattern OR COALESCE(je.notes, '') LIKE @pattern)
+                  AND (@has_status = 0 OR UPPER(je.status) = UPPER(@status))
+                  AND (@has_type = 0 OR UPPER(je.entry_type) = UPPER(@entry_type))
+                GROUP BY je.id, je.entry_date, je.description, je.status, je.entry_type,
+                         je.reversed_entry_id, je.import_batch_id, je.recurring_rule_id,
+                         je.import_hash, je.notes, je.version, je.created_at, je.updated_at
+                ORDER BY je.entry_date DESC, je.created_at DESC
+                LIMIT @limit OFFSET @offset;
+                """;
+            cmd.Parameters.AddWithValue("@has_search", hasSearch ? 1 : 0);
+            cmd.Parameters.AddWithValue("@pattern", pattern);
+            cmd.Parameters.AddWithValue("@has_status", hasStatus ? 1 : 0);
+            cmd.Parameters.AddWithValue("@status", statusFilter ?? string.Empty);
+            cmd.Parameters.AddWithValue("@has_type", hasType ? 1 : 0);
+            cmd.Parameters.AddWithValue("@entry_type", entryTypeFilter ?? string.Empty);
+            cmd.Parameters.AddWithValue("@limit", safePageSize);
+            cmd.Parameters.AddWithValue("@offset", offset);
+
+            var results = new List<JournalEntrySummary>();
+            await using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            while (await reader.ReadAsync(ct).ConfigureAwait(false))
+            {
+                var entry = new JournalEntry(
+                    Id: reader.GetString(0),
+                    EntryDate: reader.GetString(1),
+                    Description: reader.GetString(2),
+                    Status: ParseEntryStatus(reader.GetString(3)),
+                    EntryType: ParseEntryType(reader.GetString(4)),
+                    ReversedEntryId: reader.IsDBNull(5) ? null : reader.GetString(5),
+                    ImportBatchId: reader.IsDBNull(6) ? null : reader.GetString(6),
+                    RecurringRuleId: reader.IsDBNull(7) ? null : reader.GetString(7),
+                    ImportHash: reader.IsDBNull(8) ? null : reader.GetString(8),
+                    Notes: reader.IsDBNull(9) ? null : reader.GetString(9),
+                    Version: reader.GetInt32(10),
+                    CreatedAt: reader.GetString(11),
+                    UpdatedAt: reader.GetString(12));
+
+                results.Add(new JournalEntrySummary(
+                    Entry: entry,
+                    TotalDebitMinor: reader.GetInt64(13),
+                    Currency: reader.GetString(14),
+                    LineCount: reader.GetInt32(15),
+                    AccountsSummary: reader.GetString(16)));
+            }
+
+            return Result<PagedResult<JournalEntrySummary>>.Ok(
+                new PagedResult<JournalEntrySummary>(results, totalCount, safePage, safePageSize));
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (SqliteException ex)
+        {
+            logger.LogError(ex, "SQLite failure listing paged journal entries (code {Code}).", ex.SqliteErrorCode);
+            return MapSqliteError<PagedResult<JournalEntrySummary>>(ex);
+        }
+    }
+
     public async Task<Result<JournalEntry>> PostJournalEntryAsync(
         PostJournalEntryRequest request,
         CancellationToken ct = default)
@@ -167,6 +285,17 @@ public sealed class LedgerService(
 
             foreach (var line in request.Lines)
             {
+                await using var accCurCmd = connection.CreateCommand();
+                accCurCmd.Transaction = transaction;
+                accCurCmd.CommandText = "SELECT currency FROM accounts WHERE id = @id LIMIT 1;";
+                accCurCmd.Parameters.AddWithValue("@id", line.AccountId);
+                if (await accCurCmd.ExecuteScalarAsync(ct).ConfigureAwait(false) is string accCurrency
+                    && !string.Equals(accCurrency, line.Currency, StringComparison.OrdinalIgnoreCase))
+                {
+                    await transaction.RollbackAsync(ct).ConfigureAwait(false);
+                    return ErrorCatalog.Fail<JournalEntry>(ErrorCodes.ValidationCurrencyMismatch);
+                }
+
                 await InsertJournalLineAsync(connection, transaction, entryId, line, ct).ConfigureAwait(false);
             }
 
@@ -253,35 +382,37 @@ public sealed class LedgerService(
 
             if (request.Lines is { Count: > 0 })
             {
-                if (request.Lines.Count < 2)
+                var lineValidation = Guards.ValidatePostJournalEntry(new PostJournalEntryRequest(
+                    VaultId: request.VaultId,
+                    EntryDate: request.EntryDate,
+                    Description: request.Description,
+                    EntryType: request.Lines.Count > 2 ? EntryType.Split : existing.EntryType,
+                    Lines: request.Lines));
+                if (lineValidation is { } err)
                 {
                     await transaction.RollbackAsync(ct).ConfigureAwait(false);
-                    return ErrorCatalog.Fail<JournalEntry>(ErrorCodes.LedgerUnbalanced);
+                    return Result<JournalEntry>.Fail(err);
                 }
 
-                long totalDebit = 0;
-                long totalCredit = 0;
                 foreach (var line in request.Lines)
                 {
-                    if (line.AmountMinor <= 0 || line.BaseAmountMinor <= 0 || string.IsNullOrWhiteSpace(line.AccountId))
+                    await using var accCurCmd = connection.CreateCommand();
+                    accCurCmd.Transaction = transaction;
+                    accCurCmd.CommandText = "SELECT currency FROM accounts WHERE id = @id LIMIT 1;";
+                    accCurCmd.Parameters.AddWithValue("@id", line.AccountId);
+                    if (await accCurCmd.ExecuteScalarAsync(ct).ConfigureAwait(false) is string accCurrency
+                        && !string.Equals(accCurrency, line.Currency, StringComparison.OrdinalIgnoreCase))
                     {
                         await transaction.RollbackAsync(ct).ConfigureAwait(false);
-                        return ErrorCatalog.Fail<JournalEntry>(ErrorCodes.ValidationInvalidAmount);
+                        return ErrorCatalog.Fail<JournalEntry>(ErrorCodes.ValidationCurrencyMismatch);
                     }
-
-                    if (line.Direction == LineDirection.Debit) totalDebit += line.BaseAmountMinor;
-                    else totalCredit += line.BaseAmountMinor;
-                }
-
-                if (totalDebit != totalCredit)
-                {
-                    await transaction.RollbackAsync(ct).ConfigureAwait(false);
-                    return ErrorCatalog.Fail<JournalEntry>(ErrorCodes.LedgerUnbalanced);
                 }
             }
 
             var now = DateTimeOffset.UtcNow.ToString("O");
-            var nextEntryType = request.Lines is { Count: > 2 } ? EntryType.Split : existing.EntryType;
+            var nextEntryType = request.Lines is { Count: > 2 }
+                ? EntryType.Split
+                : (request.Lines is { Count: 2 } && existing.EntryType == EntryType.Split ? EntryType.Standard : existing.EntryType);
             await using (var updateCmd = connection.CreateCommand())
             {
                 updateCmd.Transaction = transaction;

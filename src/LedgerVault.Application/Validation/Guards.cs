@@ -148,7 +148,7 @@ public static partial class Guards
 
         long debitSum = 0;
         long creditSum = 0;
-        string? firstCurrency = null;
+        var hasForeignFxLine = false;
 
         for (var i = 0; i < request.Lines.Count; i++)
         {
@@ -181,17 +181,9 @@ public static partial class Guards
                     new Dictionary<string, string> { ["field"] = $"lines[{i}].exchangeRateSnapshot" });
             }
 
-            firstCurrency ??= line.Currency.Trim().ToUpperInvariant();
-            var lineCurrency = line.Currency.Trim().ToUpperInvariant();
-            if (!string.Equals(firstCurrency, lineCurrency, StringComparison.OrdinalIgnoreCase) && rate == 1m)
+            if (rate != 1m)
             {
-                return ErrorCatalog.Create(
-                    ErrorCodes.ValidationCurrencyMismatch,
-                    new Dictionary<string, string>
-                    {
-                        ["expectedCurrency"] = firstCurrency,
-                        ["actualCurrency"] = lineCurrency
-                    });
+                hasForeignFxLine = true;
             }
 
             try
@@ -214,6 +206,22 @@ public static partial class Guards
                     ErrorCodes.ValidationInvalidAmount,
                     new Dictionary<string, string> { ["reason"] = "overflow" });
             }
+        }
+
+        var distinctCurrencies = request.Lines
+            .Select(l => l.Currency.Trim().ToUpperInvariant())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        if (distinctCurrencies.Count > 1 && !hasForeignFxLine)
+        {
+            return ErrorCatalog.Create(
+                ErrorCodes.ValidationCurrencyMismatch,
+                new Dictionary<string, string>
+                {
+                    ["expectedCurrency"] = distinctCurrencies[0],
+                    ["actualCurrency"] = distinctCurrencies[1]
+                });
         }
 
         if (debitSum != creditSum)

@@ -25,6 +25,7 @@ public sealed partial class ForecastLineChart : UserControl
     public ForecastLineChart()
     {
         InitializeComponent();
+        ActualThemeChanged += (_, _) => Render();
     }
 
     public IReadOnlyList<ForecastChartPoint>? Points

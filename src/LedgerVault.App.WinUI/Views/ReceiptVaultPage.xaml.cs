@@ -95,10 +95,39 @@ public sealed partial class ReceiptVaultPage : Page, IPageShortcutTarget
             await bmp.SetSourceAsync(ras);
             PreviewImage.Source = bmp;
         }
+        else if (string.Equals(rcpt.OriginalMime, "application/pdf", StringComparison.OrdinalIgnoreCase))
+        {
+            var openPdf = await _dialogService.ConfirmAsync(
+                XamlRoot,
+                _loc.GetString("Receipts.OpenPdfTitle", "Mở hóa đơn PDF"),
+                _loc.GetString("Receipts.OpenPdfMessage", "Tài liệu PDF đã được giải mã an toàn. Bạn có muốn mở bằng trình đọc PDF mặc định của Windows không?"),
+                DialogVariant.Standard,
+                _loc.GetString("Receipts.OpenPdfAction", "Mở PDF"));
+            if (openPdf)
+            {
+                var safeDir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "LedgerVaultPdfPreview");
+                System.IO.Directory.CreateDirectory(safeDir);
+                var tmpPath = System.IO.Path.Combine(safeDir, $"receipt_{rcpt.Id}.pdf");
+                await System.IO.File.WriteAllBytesAsync(tmpPath, bytes);
+                var file = await Windows.Storage.StorageFile.GetFileFromPathAsync(tmpPath);
+                await Windows.System.Launcher.LaunchFileAsync(file);
+            }
+        }
     }
 
     private async void OnAttachReceiptClick(object sender, RoutedEventArgs e)
     {
+        if (ViewModel.RecentEntries.Count == 0)
+        {
+            await _dialogService.ConfirmAsync(
+                XamlRoot,
+                _loc.GetString("Receipts.NoEntriesTitle", "Chưa có giao dịch"),
+                _loc.GetString("Receipts.NoEntriesMsg", "Vui lòng ghi nhận ít nhất 1 giao dịch trong Sổ cái trước khi đính kèm hóa đơn."),
+                DialogVariant.Standard,
+                _loc.GetString("Common.Close", "Đóng"));
+            return;
+        }
+
         var entryCombo = new ComboBox
         {
             Header = _loc.GetString("Receipts.Dialog.LinkedEntry", "Giao dịch liên kết"),

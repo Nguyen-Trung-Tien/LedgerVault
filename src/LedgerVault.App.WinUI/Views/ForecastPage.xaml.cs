@@ -13,6 +13,7 @@ public sealed partial class ForecastPage : Page, IPageShortcutTarget
 {
     public ForecastViewModel ViewModel { get; }
     private readonly LocalizationService _loc;
+    private readonly DialogService _dialogService;
     private bool _loaded;
 
     public ForecastPage()
@@ -20,6 +21,7 @@ public sealed partial class ForecastPage : Page, IPageShortcutTarget
         NavigationCacheMode = Microsoft.UI.Xaml.Navigation.NavigationCacheMode.Enabled;
         ViewModel = App.Services.GetRequiredService<ForecastViewModel>();
         _loc = App.Services.GetRequiredService<LocalizationService>();
+        _dialogService = App.Services.GetRequiredService<DialogService>();
         InitializeComponent();
         BufferBox.SetMinorValue(ViewModel.SafetyBufferMinor);
         ApplyLocalizedText();
@@ -113,7 +115,15 @@ public sealed partial class ForecastPage : Page, IPageShortcutTarget
 
     private async void OnDeleteScenarioClick(object sender, RoutedEventArgs e)
     {
-        await ViewModel.DeleteSelectedScenarioAsync();
+        var ok = await _dialogService.ConfirmAsync(
+            XamlRoot,
+            _loc.GetString("Forecast.DeleteScenarioTitle", "Xóa kịch bản?"),
+            _loc.GetString("Forecast.DeleteScenarioMsg", "Thao tác này sẽ xóa vĩnh viễn kịch bản giả định đang chọn."),
+            DialogVariant.Danger);
+        if (ok)
+        {
+            await ViewModel.DeleteSelectedScenarioAsync();
+        }
     }
 
     private async void OnHorizonChanged(object sender, SelectionChangedEventArgs e)
@@ -171,6 +181,12 @@ public sealed partial class ForecastPage : Page, IPageShortcutTarget
         };
         amtInput.SetMinorValue(5_000_000);
 
+        var startMonthBox = new TextBox
+        {
+            Header = _loc.GetString("Forecast.Dialog.StartMonth", "Tháng bắt đầu (YYYY-MM)"),
+            Text = DateTime.UtcNow.ToString("yyyy-MM", CultureInfo.InvariantCulture)
+        };
+
         var durBox = new NumberBox
         {
             Header = _loc.GetString("Forecast.Dialog.DurationMonths", "Số tháng áp dụng"),
@@ -183,6 +199,7 @@ public sealed partial class ForecastPage : Page, IPageShortcutTarget
         panel.Children.Add(nameBox);
         panel.Children.Add(kindCombo);
         panel.Children.Add(amtInput);
+        panel.Children.Add(startMonthBox);
         panel.Children.Add(durBox);
 
         var dlg = new ContentDialog
@@ -203,14 +220,18 @@ public sealed partial class ForecastPage : Page, IPageShortcutTarget
             && !string.IsNullOrWhiteSpace(nameBox.Text)
             && amtInput.TryParseMinor(out var amountMinor) && amountMinor > 0)
         {
-            var startMonth = DateTime.UtcNow.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+            var rawStart = startMonthBox.Text?.Trim() ?? string.Empty;
+            var startMonth = DateOnly.TryParseExact(rawStart + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _)
+                ? rawStart
+                : DateTime.UtcNow.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+            var duration = double.IsNaN(durBox.Value) || double.IsInfinity(durBox.Value) ? 1 : Math.Clamp((int)Math.Round(durBox.Value), 1, 12);
             var kind = (kindCombo.SelectedItem as ComboBoxItem)?.Tag is ScenarioItemKind k ? k : ScenarioItemKind.Expense;
             await ViewModel.AddWhatIfItemAsync(
                 nameBox.Text.Trim(),
                 kind,
                 amountMinor,
                 startMonth,
-                (int)Math.Round(durBox.Value));
+                duration);
         }
     }
 }

@@ -145,16 +145,155 @@ public sealed partial class DebtsPage : Page, IPageShortcutTarget
 
         if (await dlg.ShowAsync() == ContentDialogResult.Primary && accCombo.SelectedItem is AccountSummary acc)
         {
+            if (double.IsNaN(aprBox.Value) || double.IsInfinity(aprBox.Value)
+                || double.IsNaN(stmtBox.Value) || double.IsInfinity(stmtBox.Value)
+                || double.IsNaN(dueBox.Value) || double.IsInfinity(dueBox.Value))
+            {
+                return;
+            }
             limitInput.TryParseMinor(out var limitMinor);
             minPayInput.TryParseMinor(out var minPayMinor);
             var vaultId = string.IsNullOrWhiteSpace(_vaultService.ActiveVaultId) ? "default" : _vaultService.ActiveVaultId;
             await ViewModel.SaveProfileAsync(new UpsertDebtProfileRequest(
                 vaultId, acc.Account.Id,
                 Math.Max(0, limitMinor),
-                (int)Math.Round(stmtBox.Value),
-                (int)Math.Round(dueBox.Value),
-                (decimal)aprBox.Value,
+                Math.Clamp((int)Math.Round(stmtBox.Value), 1, 28),
+                Math.Clamp((int)Math.Round(dueBox.Value), 1, 28),
+                Math.Clamp((decimal)aprBox.Value, 0m, 100m),
                 Math.Max(0, minPayMinor)));
+        }
+    }
+
+    private async void OnEditDebtClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: DebtDisplayItem debt }) return;
+        var isEn = string.Equals(_loc.CurrentLanguage, "en", StringComparison.OrdinalIgnoreCase);
+
+        var limitInput = new Controls.UI.CurrencyInput { Header = _loc.GetString("Debts.Dialog.CreditLimit", "Hạn mức tín dụng"), CurrencyCode = debt.Currency };
+        limitInput.SetMinorValue(debt.RawLimitMinor);
+
+        var aprBox = new NumberBox { Header = _loc.GetString("Debts.Dialog.Apr", "Lãi suất năm (%)"), Minimum = 0, Maximum = 100, Value = (double)debt.RawAprPercent };
+        var minPayInput = new Controls.UI.CurrencyInput { Header = _loc.GetString("Debts.Dialog.MinPayment", "Thanh toán tối thiểu / tháng"), CurrencyCode = debt.Currency };
+        minPayInput.SetMinorValue(debt.RawMinPaymentMinor);
+
+        var stmtBox = new NumberBox { Header = _loc.GetString("Debts.Dialog.StatementDay", "Ngày chốt sao kê (1-28)"), Minimum = 1, Maximum = 28, Value = debt.RawStatementDay };
+        var dueBox = new NumberBox { Header = _loc.GetString("Debts.Dialog.DueDay", "Ngày đến hạn thanh toán (1-28)"), Minimum = 1, Maximum = 28, Value = debt.RawDueDay };
+        var totalInstBox = new NumberBox { Header = _loc.GetString("Debts.Dialog.TotalInstallments", "Tổng số kỳ trả góp (0 = không)"), Minimum = 0, Maximum = 360, Value = debt.RawTotalInstallments };
+        var paidInstBox = new NumberBox { Header = _loc.GetString("Debts.Dialog.PaidInstallments", "Số kỳ đã trả"), Minimum = 0, Maximum = 360, Value = debt.RawPaidInstallments };
+
+        var panel = new StackPanel { Spacing = 8, MinWidth = 360 };
+        panel.Children.Add(limitInput);
+        panel.Children.Add(aprBox);
+        panel.Children.Add(minPayInput);
+        panel.Children.Add(stmtBox);
+        panel.Children.Add(dueBox);
+        panel.Children.Add(totalInstBox);
+        panel.Children.Add(paidInstBox);
+
+        var dlg = new ContentDialog
+        {
+            Title = _loc.Format("Debts.EditTitle", "Sửa cấu hình — {0}", debt.AccountName),
+            Content = panel,
+            PrimaryButtonText = _loc.GetString("Common.Save", isEn ? "Save" : "Lưu"),
+            CloseButtonText = _loc.GetString("Common.Cancel", isEn ? "Cancel" : "Hủy"),
+            DefaultButton = ContentDialogButton.Primary,
+            XamlRoot = XamlRoot
+        };
+        DialogService.ApplyObsidianDialogStyle(dlg);
+
+        if (await dlg.ShowAsync() == ContentDialogResult.Primary)
+        {
+            if (double.IsNaN(aprBox.Value) || double.IsNaN(stmtBox.Value) || double.IsNaN(dueBox.Value)
+                || double.IsNaN(totalInstBox.Value) || double.IsNaN(paidInstBox.Value))
+            {
+                return;
+            }
+            limitInput.TryParseMinor(out var limitMinor);
+            minPayInput.TryParseMinor(out var minPayMinor);
+            var vaultId = string.IsNullOrWhiteSpace(_vaultService.ActiveVaultId) ? "default" : _vaultService.ActiveVaultId;
+            await ViewModel.SaveProfileAsync(new UpsertDebtProfileRequest(
+                vaultId, debt.AccountId,
+                Math.Max(0, limitMinor),
+                Math.Clamp((int)Math.Round(stmtBox.Value), 1, 28),
+                Math.Clamp((int)Math.Round(dueBox.Value), 1, 28),
+                Math.Clamp((decimal)aprBox.Value, 0m, 100m),
+                Math.Max(0, minPayMinor),
+                Math.Max(0, (int)Math.Round(totalInstBox.Value)),
+                Math.Max(0, (int)Math.Round(paidInstBox.Value))));
+        }
+    }
+
+    private async void OnPayDebtClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: DebtDisplayItem debt }) return;
+        var wallets = ViewModel.PaymentAccounts
+            .Where(a => string.Equals(a.Account.Currency, debt.Currency, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        if (wallets.Count == 0)
+        {
+            await _dialogService.ConfirmAsync(
+                XamlRoot,
+                _loc.GetString("Debts.NoPaymentWalletTitle", "Chưa có ví thanh toán"),
+                _loc.Format("Debts.NoPaymentWalletMsg", "Vui lòng tạo ít nhất 1 ví tài sản cùng tiền tệ ({0}).", debt.Currency),
+                DialogVariant.Standard,
+                _loc.GetString("Common.Close", "Đóng"));
+            return;
+        }
+
+        var walletCombo = new ComboBox
+        {
+            Header = _loc.GetString("Debts.PayDialog.FromWallet", "Thanh toán từ ví"),
+            ItemsSource = wallets,
+            DisplayMemberPath = "Account.Name",
+            SelectedIndex = 0,
+            HorizontalAlignment = HorizontalAlignment.Stretch
+        };
+        var principalInput = new Controls.UI.CurrencyInput { Header = _loc.GetString("Debts.PayDialog.Principal", "Số tiền gốc"), CurrencyCode = debt.Currency };
+        principalInput.SetMinorValue(Math.Max(0, Math.Min(debt.RawBalanceMinor, debt.RawMinPaymentMinor > 0 ? debt.RawMinPaymentMinor : debt.RawBalanceMinor)));
+        var interestInput = new Controls.UI.CurrencyInput { Header = _loc.GetString("Debts.PayDialog.Interest", "Lãi / phí (tùy chọn)"), CurrencyCode = debt.Currency };
+        var datePicker = new CalendarDatePicker { Header = _loc.GetString("QuickTx.Date", "Ngày thanh toán"), Date = DateTimeOffset.Now, HorizontalAlignment = HorizontalAlignment.Stretch };
+        var incInstCheck = new CheckBox
+        {
+            Content = _loc.GetString("Debts.PayDialog.IncrementInstallment", "Đánh dấu hoàn thành +1 kỳ trả góp"),
+            IsChecked = debt.RawTotalInstallments > 0 && debt.RawPaidInstallments < debt.RawTotalInstallments,
+            Visibility = debt.RawTotalInstallments > 0 ? Visibility.Visible : Visibility.Collapsed
+        };
+
+        var panel = new StackPanel { Spacing = 8, MinWidth = 360 };
+        panel.Children.Add(walletCombo);
+        panel.Children.Add(principalInput);
+        panel.Children.Add(interestInput);
+        panel.Children.Add(datePicker);
+        panel.Children.Add(incInstCheck);
+
+        var dlg = new ContentDialog
+        {
+            Title = _loc.Format("Debts.PayDialog.Title", "Thanh toán — {0}", debt.AccountName),
+            Content = panel,
+            PrimaryButtonText = _loc.GetString("Debts.PayAction", "Thanh toán"),
+            CloseButtonText = _loc.GetString("Common.Cancel", "Hủy"),
+            DefaultButton = ContentDialogButton.Primary,
+            XamlRoot = XamlRoot
+        };
+        DialogService.ApplyObsidianDialogStyle(dlg);
+
+        if (await dlg.ShowAsync() == ContentDialogResult.Primary
+            && walletCombo.SelectedItem is AccountSummary payWallet
+            && principalInput.TryParseMinor(out var principalMinor) && principalMinor > 0)
+        {
+            interestInput.TryParseMinor(out var interestMinor);
+            var entryDate = (datePicker.Date ?? DateTimeOffset.Now).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+            var vaultId = string.IsNullOrWhiteSpace(_vaultService.ActiveVaultId) ? "default" : _vaultService.ActiveVaultId;
+            await ViewModel.RecordPaymentAsync(new RecordDebtPaymentRequest(
+                VaultId: vaultId,
+                DebtAccountId: debt.AccountId,
+                PaymentAccountId: payWallet.Account.Id,
+                PrincipalMinor: principalMinor,
+                InterestMinor: Math.Max(0, interestMinor),
+                Currency: debt.Currency,
+                EntryDate: entryDate,
+                IncrementInstallment: incInstCheck.IsChecked == true,
+                Notes: _loc.Format("Debts.PayDialog.NotePrefix", "Thanh toán {0}", debt.AccountName)));
         }
     }
 }

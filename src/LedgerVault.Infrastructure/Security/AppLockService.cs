@@ -244,7 +244,7 @@ public sealed class AppLockService(
                 return ErrorCatalog.Fail<Unit>(ErrorCodes.CryptoInvalidPin);
             }
 
-            ClearLockout(vaultId);
+            await ClearLockoutAsync(vaultId, ct).ConfigureAwait(false);
             SetVaultLocked(vaultId, false);
             var hasPin = await secretStore.ExistsAsync(BuildScope(vaultId), PinSecretName, ct).ConfigureAwait(false);
             NotifyStateChanged(vaultId, hasPin);

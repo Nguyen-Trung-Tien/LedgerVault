@@ -220,7 +220,7 @@ public sealed class ReceiptVaultService(
             {
                 _lruList.Remove(node);
                 _lruList.AddFirst(node);
-                return Result<byte[]>.Ok(node.Value.Data);
+                return Result<byte[]>.Ok(node.Value.Data.ToArray());
             }
         }
 
@@ -263,7 +263,7 @@ public sealed class ReceiptVaultService(
             }
 
             PutInLruCache(cacheKey, plain);
-            return Result<byte[]>.Ok(plain);
+            return Result<byte[]>.Ok(plain.ToArray());
         }
         catch (Exception ex)
         {

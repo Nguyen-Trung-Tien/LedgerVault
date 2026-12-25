@@ -138,7 +138,7 @@
                                                                 <ColumnDefinition Width="*" />
                                                                 <ColumnDefinition Width="Auto" />
                                                             </Grid.ColumnDefinitions>
-                                                            <TextBlock Grid.Column="0" FontSize="11" Foreground="{ThemeResource Brush.Text.Secondary}">
+                                                            <TextBlock Grid.Column="0" FontSize="11" Style="{StaticResource TabularValueTextStyle}" Foreground="{ThemeResource Brush.Text.Secondary}">
                                                                 <Run Text="{x:Bind SpentText}" /><Run Text=" / " /><Run Text="{x:Bind AllocatedText}" />
                                                             </TextBlock>
                                                             <TextBlock Grid.Column="1" FontSize="11" Style="{StaticResource TabularValueTextStyle}" Foreground="{ThemeResource Brush.Text.Secondary}">

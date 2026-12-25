@@ -25,7 +25,15 @@ public sealed class ForecastService(
         }
 
         await using var conn = connRes.Value;
-        _ = await EnsureBaselineScenarioAsync(conn, ct).ConfigureAwait(false);
+        await connectionFactory.WriteGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            _ = await EnsureBaselineScenarioAsync(conn, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            connectionFactory.WriteGate.Release();
+        }
 
         var list = new List<ForecastScenarioSummary>();
         await using var cmd = conn.CreateCommand();
@@ -195,8 +203,19 @@ public sealed class ForecastService(
             }
 
             var h = healthRes.Value;
-            var baselineMonthlyIncome = h.MonthlyIncomeMinor;
-            var baselineMonthlyExpense = Math.Max(h.MonthlyExpenseMinor, baselineMonthlyRecurring);
+            // Use trailing completed months average for baseline so early-month days (1–5) don't project 0 income.
+            var currentMk = DateTime.UtcNow.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+            var completedMonths = h.MonthlySeries
+                .Where(p => !string.Equals(p.MonthKey, currentMk, StringComparison.Ordinal) && (p.IncomeMinor > 0 || p.ExpenseMinor > 0))
+                .ToList();
+
+            var baselineMonthlyIncome = completedMonths.Count > 0
+                ? (long)Math.Round(completedMonths.Average(p => (decimal)p.IncomeMinor), 0, MidpointRounding.AwayFromZero)
+                : h.MonthlyIncomeMinor;
+            var historicalAvgExpense = completedMonths.Count > 0
+                ? (long)Math.Round(completedMonths.Average(p => (decimal)p.ExpenseMinor), 0, MidpointRounding.AwayFromZero)
+                : h.MonthlyExpenseMinor;
+            var baselineMonthlyExpense = Math.Max(historicalAvgExpense, baselineMonthlyRecurring);
 
             var startMonthDate = new DateOnly(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1);
             var runningBalance = h.LiquidAssetsMinor;

@@ -16,14 +16,8 @@ public sealed class FinancialHealthService(
         int months = 6,
         CancellationToken ct = default)
     {
+        _ = accountService;
         months = Math.Clamp(months, 3, 12);
-
-        var accountsResult = await accountService.ListAccountsAsync(vaultId, includeArchived: false, ct).ConfigureAwait(false);
-        if (!accountsResult.IsSuccess || accountsResult.Value is null)
-        {
-            return Result<FinancialHealthSnapshot>.Fail(
-                accountsResult.Error ?? new AppError(ErrorCodes.InternalUnexpected, ErrorI18nKeys.InternalUnexpected));
-        }
 
         var connResult = await connectionFactory.OpenVaultConnectionAsync(vaultId, ct).ConfigureAwait(false);
         if (!connResult.IsSuccess || connResult.Value is null)
@@ -91,12 +85,11 @@ public sealed class FinancialHealthService(
                     }
                     else
                     {
-                        totalLiabilities += Math.Abs(baseBal);
+                        totalLiabilities += Math.Max(0L, baseBal);
                     }
                 }
             }
 
-            _ = accountsResult;
             var netWorth = totalAssets - totalLiabilities;
 
             // Build month keys ending at current month
@@ -201,15 +194,53 @@ public sealed class FinancialHealthService(
                 ? Math.Round((monthlyIncome - monthlyExpense) * 100m / monthlyIncome, 1, MidpointRounding.AwayFromZero)
                 : 0m;
 
-            // Monthly debt obligation estimate from debt_profiles
+            // Monthly debt obligation estimate from debt_profiles (converted to baseCurrency)
+            var fxRates = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
+            await using (var fxCmd = conn.CreateCommand())
+            {
+                fxCmd.CommandText = "SELECT currency, exchange_rate_snapshot FROM journal_lines WHERE exchange_rate_snapshot != '1' ORDER BY rowid DESC;";
+                await using var fr = await fxCmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                while (await fr.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    var cur = fr.GetString(0);
+                    if (!fxRates.ContainsKey(cur)
+                        && decimal.TryParse(fr.GetString(1), NumberStyles.Number, CultureInfo.InvariantCulture, out var parsed)
+                        && parsed > 0m)
+                    {
+                        fxRates[cur] = parsed;
+                    }
+                }
+            }
+
             long monthlyDebtMinPayment = 0;
             await using (var debtCmd = conn.CreateCommand())
             {
-                debtCmd.CommandText = "SELECT COALESCE(SUM(minimum_payment_minor), 0) FROM debt_profiles;";
-                var scalar = await debtCmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
-                if (scalar is long l)
+                debtCmd.CommandText = """
+                    SELECT dp.minimum_payment_minor, a.currency
+                    FROM debt_profiles dp
+                    INNER JOIN accounts a ON a.id = dp.account_id
+                    WHERE a.is_archived = 0;
+                    """;
+                await using var dr = await debtCmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                while (await dr.ReadAsync(ct).ConfigureAwait(false))
                 {
-                    monthlyDebtMinPayment = l;
+                    var minPay = dr.GetInt64(0);
+                    var cur = dr.GetString(1);
+                    if (string.Equals(cur, baseCurrency, StringComparison.OrdinalIgnoreCase))
+                    {
+                        monthlyDebtMinPayment += minPay;
+                    }
+                    else if (fxRates.TryGetValue(cur, out var rate) && rate > 0m)
+                    {
+                        monthlyDebtMinPayment += (long)Math.Round(minPay * rate, 0, MidpointRounding.AwayFromZero);
+                    }
+                    else
+                    {
+                        var fallback = string.Equals(cur, "USD", StringComparison.OrdinalIgnoreCase) && string.Equals(baseCurrency, "VND", StringComparison.OrdinalIgnoreCase)
+                            ? 250m
+                            : 1m;
+                        monthlyDebtMinPayment += (long)Math.Round(minPay * fallback, 0, MidpointRounding.AwayFromZero);
+                    }
                 }
             }
 

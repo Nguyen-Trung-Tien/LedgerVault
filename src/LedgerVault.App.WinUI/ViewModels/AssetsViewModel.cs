@@ -17,7 +17,8 @@ public sealed record AssetHoldingDisplayItem(
     string LastValuationDate,
     bool HasCustomValuation,
     string UpdateValuationLabel,
-    bool IsNegativePnl = false);
+    bool IsNegativePnl = false,
+    string Currency = "VND");
 
 public sealed partial class AssetsViewModel : ObservableObject, IDisposable
 {
@@ -121,7 +122,8 @@ public sealed partial class AssetsViewModel : ObservableObject, IDisposable
                     h.LastValuationDate,
                     h.LastValuationDate != "—",
                     _loc.GetString("Assets.UpdateValuationBtn", "Cập nhật giá"),
-                    h.UnrealizedPnlMinor < 0));
+                    h.UnrealizedPnlMinor < 0,
+                    h.Currency));
             }
             Holdings.ReplaceAll(nextHoldings);
 

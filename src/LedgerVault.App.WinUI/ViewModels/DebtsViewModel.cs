@@ -13,7 +13,16 @@ public sealed record DebtDisplayItem(
     string FormattedLimit,
     string AprText,
     string DatesSummary,
-    string InstallmentText);
+    string InstallmentText,
+    string Currency,
+    long RawBalanceMinor,
+    long RawLimitMinor,
+    decimal RawAprPercent,
+    long RawMinPaymentMinor,
+    int RawStatementDay,
+    int RawDueDay,
+    int RawTotalInstallments,
+    int RawPaidInstallments);
 
 public sealed partial class DebtsViewModel : ObservableObject, IDisposable
 {
@@ -27,6 +36,7 @@ public sealed partial class DebtsViewModel : ObservableObject, IDisposable
 
     public BatchObservableCollection<DebtDisplayItem> Debts { get; } = [];
     public BatchObservableCollection<AccountSummary> AllAccounts { get; } = [];
+    public BatchObservableCollection<AccountSummary> PaymentAccounts { get; } = [];
 
     [ObservableProperty] public partial long ExtraMonthlyPaymentMinor { get; set; } = 1_000_000;
     [ObservableProperty] public partial string TotalDebtText { get; set; } = "0 ₫";
@@ -91,10 +101,14 @@ public sealed partial class DebtsViewModel : ObservableObject, IDisposable
             var accRes = await _accountService.ListAccountsAsync(ActiveVaultId);
             if (accRes.IsSuccess && accRes.Value is not null)
             {
-                AllAccounts.ReplaceAll(accRes.Value);
+                PaymentAccounts.ReplaceAll(accRes.Value.Where(a => a.Account.Type == Domain.Enums.AccountType.Asset).ToList());
+                AllAccounts.ReplaceAll(accRes.Value.Where(a =>
+                    a.Account.Type == Domain.Enums.AccountType.Liability
+                    || a.Account.SubType is Domain.Enums.AccountSubType.CreditCard or Domain.Enums.AccountSubType.Loan).ToList());
             }
             else
             {
+                PaymentAccounts.Clear();
                 AllAccounts.Clear();
             }
 
@@ -134,7 +148,16 @@ public sealed partial class DebtsViewModel : ObservableObject, IDisposable
                     d.CreditLimitMinor > 0 ? Fmt(d.CreditLimitMinor, d.Currency) : "—",
                     $"{d.AnnualInterestRatePercent:0.##}{aprLabel}",
                     _loc.Format("Debts.DatesSummary", "Sao kê {0} · Hạn {1}", d.NextStatementDate, d.NextDueDate),
-                    inst));
+                    inst,
+                    d.Currency,
+                    d.CurrentBalanceMinor,
+                    d.CreditLimitMinor,
+                    d.AnnualInterestRatePercent,
+                    d.MinimumPaymentMinor,
+                    d.StatementDay,
+                    d.DueDay,
+                    d.TotalInstallments,
+                    d.PaidInstallments));
             }
             Debts.ReplaceAll(nextDebts);
 
@@ -145,6 +168,20 @@ public sealed partial class DebtsViewModel : ObservableObject, IDisposable
         {
             IsLoading = false;
         }
+    }
+
+    public async Task<bool> RecordPaymentAsync(RecordDebtPaymentRequest req)
+    {
+        var res = await _debtService.RecordDebtPaymentAsync(req);
+        if (res.IsSuccess)
+        {
+            await LoadAsync();
+            return true;
+        }
+        ErrorCode = res.Error?.Code ?? "INTERNAL_UNEXPECTED";
+        ErrorMessage = res.Error is { } e ? _loc.GetErrorMessage(e) : "Failed to record debt payment.";
+        HasError = true;
+        return false;
     }
 
     public async Task SaveProfileAsync(UpsertDebtProfileRequest req)

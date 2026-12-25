@@ -206,41 +206,12 @@ public sealed partial class TransactionsPage : Page, IPageShortcutTarget
             return;
         }
 
-        var dateBox = new TextBox
+        var dlg = Controls.Shared.QuickTransactionDialog.ForEdit(item);
+        dlg.XamlRoot = XamlRoot;
+        await dlg.ShowAsync();
+        if (dlg.HasSavedAny)
         {
-            Header = _loc.GetString("QuickTx.Date", "Ngày (yyyy-MM-dd)"),
-            Text = item.EntryDate
-        };
-        var descBox = new TextBox
-        {
-            Header = _loc.GetString("QuickTx.Description", "Diễn giải"),
-            Text = item.Description
-        };
-        var notesBox = new TextBox
-        {
-            Header = _loc.GetString("QuickTx.Notes", "Ghi chú"),
-            Text = item.Notes ?? string.Empty
-        };
-
-        var panel = new StackPanel { Spacing = 8, MinWidth = 340 };
-        panel.Children.Add(dateBox);
-        panel.Children.Add(descBox);
-        panel.Children.Add(notesBox);
-
-        var dlg = new ContentDialog
-        {
-            Title = _loc.GetString("Transactions.EditTitle", "Sửa bút toán"),
-            Content = panel,
-            PrimaryButtonText = _loc.GetString("Common.Save", "Lưu"),
-            CloseButtonText = _loc.GetString("Common.Cancel", "Hủy"),
-            DefaultButton = ContentDialogButton.Primary,
-            XamlRoot = XamlRoot
-        };
-        DialogService.ApplyObsidianDialogStyle(dlg);
-
-        if (await dlg.ShowAsync() == ContentDialogResult.Primary && !string.IsNullOrWhiteSpace(descBox.Text))
-        {
-            await ViewModel.UpdateEntryHeaderAsync(item, dateBox.Text.Trim(), descBox.Text.Trim(), string.IsNullOrWhiteSpace(notesBox.Text) ? null : notesBox.Text.Trim());
+            await ViewModel.LoadAsync();
         }
     }
 

@@ -131,32 +131,47 @@ public sealed partial class TransactionsViewModel : ObservableObject, IDisposabl
     partial void OnActiveFilterKeyChanged(string value)
     {
         CurrentPage = 1;
-        ApplyFilters();
+        if (_hasLoadedOnce && !_disposed)
+        {
+            _ = LoadAsync();
+        }
     }
 
     partial void OnSelectedDateFilterChanged(string? value)
     {
         CurrentPage = 1;
-        ApplyFilters();
+        if (_hasLoadedOnce && !_disposed)
+        {
+            _ = LoadAsync();
+        }
     }
 
     partial void OnFilterAccountNameChanged(string? value)
     {
         CurrentPage = 1;
-        ApplyFilters();
+        if (_hasLoadedOnce && !_disposed)
+        {
+            _ = LoadAsync();
+        }
     }
 
     public void SetPage(int page)
     {
         CurrentPage = Math.Max(1, page);
-        ApplyFilters();
+        if (!_disposed)
+        {
+            _ = LoadAsync();
+        }
     }
 
     public void SetPageSize(int pageSize)
     {
         PageSize = Math.Max(1, pageSize);
         CurrentPage = 1;
-        ApplyFilters();
+        if (!_disposed)
+        {
+            _ = LoadAsync();
+        }
     }
 
     public void ApplyFilters()
@@ -164,20 +179,6 @@ public sealed partial class TransactionsViewModel : ObservableObject, IDisposabl
         var query = SearchQuery?.Trim() ?? string.Empty;
         var filtered = _allEntries.Where(item =>
         {
-            switch (ActiveFilterKey)
-            {
-                case "STANDARD" when item.EntryType != EntryType.Standard:
-                    return false;
-                case "TRANSFER" when item.EntryType != EntryType.Transfer:
-                    return false;
-                case "RECONCILED" when item.Status != EntryStatus.Reconciled:
-                    return false;
-                case "POSTED" when item.Status != EntryStatus.Posted:
-                    return false;
-                case "VOIDED" when item.Status is not (EntryStatus.Voided or EntryStatus.Reversed):
-                    return false;
-            }
-
             if (!string.IsNullOrWhiteSpace(SelectedDateFilter) &&
                 !string.Equals(item.EntryDate, SelectedDateFilter, StringComparison.Ordinal))
             {
@@ -200,13 +201,7 @@ public sealed partial class TransactionsViewModel : ObservableObject, IDisposabl
             return true;
         }).ToList();
 
-        TotalFilteredCount = filtered.Count;
-        var pageItems = Controls.Shared.PaginationBar.Slice(filtered, CurrentPage, PageSize, out var clampedPage, out _);
-        if (CurrentPage != clampedPage)
-        {
-            CurrentPage = clampedPage;
-        }
-        Entries.ReplaceAll(pageItems);
+        Entries.ReplaceAll(filtered);
         var dominantCurrency = filtered.FirstOrDefault()?.Currency ?? "VND";
         long totalVolume = 0;
         foreach (var item in filtered)
@@ -218,11 +213,16 @@ public sealed partial class TransactionsViewModel : ObservableObject, IDisposabl
             }
         }
 
-        TotalCountText = filtered.Count.ToString(CultureInfo.InvariantCulture);
+        var hasActiveFilter = ActiveFilterKey != "ALL"
+            || !string.IsNullOrWhiteSpace(SelectedDateFilter)
+            || !string.IsNullOrWhiteSpace(FilterAccountName)
+            || !string.IsNullOrEmpty(query);
+
+        TotalCountText = TotalFilteredCount.ToString(CultureInfo.InvariantCulture);
         TotalVolumeText = _privacyMask.Apply(LocaleFormatter.FormatMoney(totalVolume, dominantCurrency, _loc.CurrentLanguage));
 
-        IsEmpty = _allEntries.Count == 0;
-        IsFilteredEmpty = _allEntries.Count > 0 && Entries.Count == 0;
+        IsEmpty = TotalFilteredCount == 0 && !hasActiveFilter;
+        IsFilteredEmpty = Entries.Count == 0 && hasActiveFilter;
         IsPopulated = Entries.Count > 0;
     }
 
@@ -267,17 +267,40 @@ public sealed partial class TransactionsViewModel : ObservableObject, IDisposabl
                 AvailableAccounts.ReplaceAll(accountsRes.Value);
             }
 
-            var listRes = await _ledgerService.ListJournalEntriesAsync(vaultId, SearchQuery, limit: 250, ct);
-            if (!listRes.IsSuccess || listRes.Value is null)
+            string? statusFilter = ActiveFilterKey switch
             {
-                ShowError(listRes.Error ?? ErrorCatalog.Create(ErrorCodes.InternalUnexpected));
+                "RECONCILED" => "RECONCILED",
+                "POSTED" => "POSTED",
+                "VOIDED" => "VOIDED",
+                _ => null
+            };
+            string? entryTypeFilter = ActiveFilterKey switch
+            {
+                "STANDARD" => "STANDARD",
+                "TRANSFER" => "TRANSFER",
+                _ => null
+            };
+
+            var pagedRes = await _ledgerService.ListJournalEntriesPagedAsync(
+                vaultId,
+                SearchQuery,
+                statusFilter,
+                entryTypeFilter,
+                CurrentPage,
+                PageSize,
+                ct);
+            if (!pagedRes.IsSuccess || pagedRes.Value is null)
+            {
+                ShowError(pagedRes.Error ?? ErrorCatalog.Create(ErrorCodes.InternalUnexpected));
                 return;
             }
+
+            TotalFilteredCount = pagedRes.Value.TotalCount;
 
             var lang = _loc.CurrentLanguage;
             _allEntries.Clear();
 
-            foreach (var s in listRes.Value)
+            foreach (var s in pagedRes.Value.Items)
             {
                 var entry = s.Entry;
                 var formatted = _privacyMask.Apply(LocaleFormatter.FormatMoney(s.TotalDebitMinor, s.Currency, lang));

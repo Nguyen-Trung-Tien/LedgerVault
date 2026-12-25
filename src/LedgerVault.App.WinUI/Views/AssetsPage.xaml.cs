@@ -67,9 +67,9 @@ public sealed partial class AssetsPage : Page, IPageShortcutTarget
         var priceInput = new Controls.UI.CurrencyInput
         {
             Header = _loc.GetString("Assets.Dialog.UnitPrice", "Đơn giá thị trường hiện tại"),
-            CurrencyCode = "VND"
+            CurrencyCode = holding.Currency
         };
-        priceInput.SetMinorValue(1_000_000);
+        priceInput.SetMinorValue(string.Equals(holding.Currency, "USD", StringComparison.OrdinalIgnoreCase) ? 100 : 1_000_000);
 
         var panel = new StackPanel { Spacing = 8, MinWidth = 340 };
         panel.Children.Add(qtyBox);
@@ -86,7 +86,9 @@ public sealed partial class AssetsPage : Page, IPageShortcutTarget
         };
         DialogService.ApplyObsidianDialogStyle(dlg);
 
-        if (await dlg.ShowAsync() == ContentDialogResult.Primary && priceInput.TryParseMinor(out var unitPriceMinor) && unitPriceMinor >= 0)
+        if (await dlg.ShowAsync() == ContentDialogResult.Primary
+            && !double.IsNaN(qtyBox.Value) && !double.IsInfinity(qtyBox.Value) && qtyBox.Value > 0
+            && priceInput.TryParseMinor(out var unitPriceMinor) && unitPriceMinor >= 0)
         {
             await ViewModel.UpdateValuationAsync(holding.AccountId, (decimal)qtyBox.Value, unitPriceMinor);
         }

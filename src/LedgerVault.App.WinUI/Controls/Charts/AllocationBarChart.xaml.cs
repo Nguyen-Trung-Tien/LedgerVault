@@ -16,6 +16,7 @@ public sealed partial class AllocationBarChart : UserControl
     public AllocationBarChart()
     {
         InitializeComponent();
+        ActualThemeChanged += (_, _) => Render();
     }
 
     public IReadOnlyList<AllocationSegment>? Segments

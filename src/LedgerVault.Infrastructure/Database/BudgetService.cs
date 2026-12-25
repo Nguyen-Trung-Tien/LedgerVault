@@ -160,6 +160,11 @@ public sealed class BudgetService(
             return Result<Unit>.Fail(ErrorCodes.ValidationInvalidAmount, ErrorI18nKeys.ValidationInvalidAmount);
         }
 
+        if (!DateOnly.TryParseExact(monthKey + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
+        {
+            return Result<Unit>.Fail(ErrorCodes.ValidationInvalidDate, ErrorI18nKeys.ValidationInvalidDate);
+        }
+
         await connectionFactory.WriteGate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
@@ -226,10 +231,12 @@ public sealed class BudgetService(
             }
 
             await using var conn = connRes.Value;
+            await using var tx = (Microsoft.Data.Sqlite.SqliteTransaction)await conn.BeginTransactionAsync(ct).ConfigureAwait(false);
             foreach (var env in overviewRes.Value.Envelopes.Where(e => e.RolloverEnabled))
             {
                 var carry = Math.Max(0L, env.RemainingMinor);
                 await using var cmd = conn.CreateCommand();
+                cmd.Transaction = tx;
                 cmd.CommandText = """
                     INSERT INTO budget_envelopes (id, month_key, category_id, allocated_minor, rollover_enabled, rollover_carry_minor, version)
                     VALUES (@id, @mk, @catId, @alloc, 1, @carry, 1)
@@ -246,6 +253,7 @@ public sealed class BudgetService(
                 rolled++;
             }
 
+            await tx.CommitAsync(ct).ConfigureAwait(false);
             return Result<int>.Ok(rolled);
         }
         finally

@@ -38,10 +38,38 @@ public sealed partial class QuickTransactionDialog : ContentDialog
     private List<AccountSummary> _walletAccounts = [];
     private List<Category> _categories = [];
     private string? _preselectedAccountId;
+    private string? _editingEntryId;
+    private int _editingEntryVersion;
+    private bool _isEditMode;
     private bool _hasSavedAny;
     private bool _suppressAccountSwap;
+    private string _vaultBaseCurrency = "VND";
+    private readonly List<SplitRowControl> _splitRows = [];
+
+    private sealed record SplitRowControl(Grid Root, ComboBox CategoryCombo, Controls.UI.CurrencyInput AmountInput);
 
     public bool HasSavedAny => _hasSavedAny;
+
+    public static QuickTransactionDialog ForEdit(ViewModels.TransactionListItem entry)
+    {
+        var dlg = new QuickTransactionDialog(
+            entry.EntryType == EntryType.Transfer ? QuickTransactionMode.Transfer : QuickTransactionMode.Expense,
+            prefillAmountMinor: entry.TotalDebitMinor,
+            prefillDescription: entry.Description);
+        dlg._isEditMode = true;
+        dlg._editingEntryId = entry.Id;
+        dlg._editingEntryVersion = entry.Version;
+        if (DateTimeOffset.TryParseExact(entry.EntryDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt))
+        {
+            dlg.EntryDatePicker.Date = dt;
+        }
+        if (!string.IsNullOrWhiteSpace(entry.Notes))
+        {
+            dlg.NotesBox.Text = entry.Notes;
+        }
+        dlg.AddAnotherCheckBox.Visibility = Visibility.Collapsed;
+        return dlg;
+    }
 
     public QuickTransactionDialog(
         QuickTransactionMode initialMode = QuickTransactionMode.Expense,
@@ -84,8 +112,125 @@ public sealed partial class QuickTransactionDialog : ContentDialog
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
         DialogService.ApplyObsidianDialogStyle(this);
+        DestAmountInput.AmountMinorChanged += (_, _) => UpdateFxRatePreview();
+        AmountInput.AmountMinorChanged += (_, _) =>
+        {
+            UpdateFxRatePreview();
+            UpdateSplitRemaining();
+        };
+
         await LoadDataAsync();
-        SetMode(_mode);
+        if (_isEditMode && !string.IsNullOrEmpty(_editingEntryId))
+        {
+            Title = _loc.GetString("Transactions.EditTitle", "Sửa bút toán");
+            await LoadExistingEntryForEditAsync(_editingEntryId);
+        }
+        else
+        {
+            SetMode(_mode);
+        }
+    }
+
+    private async Task LoadExistingEntryForEditAsync(string entryId)
+    {
+        var linesRes = await _ledgerService.GetEntryLinesAsync(ActiveVaultId, entryId);
+        if (!linesRes.IsSuccess || linesRes.Value is null || linesRes.Value.Count == 0)
+        {
+            SetMode(_mode);
+            return;
+        }
+
+        var lines = linesRes.Value;
+        var debitLines = lines.Where(l => l.Direction == LineDirection.Debit).ToList();
+        var creditLines = lines.Where(l => l.Direction == LineDirection.Credit).ToList();
+        var accountMap = _allAccounts.ToDictionary(a => a.Account.Id, a => a.Account, StringComparer.Ordinal);
+
+        var isExpense = debitLines.Any(l => accountMap.TryGetValue(l.AccountId, out var a) && a.Type == AccountType.Expense);
+        var isIncome = creditLines.Any(l => accountMap.TryGetValue(l.AccountId, out var a) && a.Type == AccountType.Income);
+
+        if (isExpense)
+        {
+            SetMode(QuickTransactionMode.Expense);
+            var payLine = creditLines.FirstOrDefault();
+            if (payLine is not null)
+            {
+                SelectAccount(PrimaryAccountCombo, payLine.AccountId);
+                AmountInput.CurrencyCode = payLine.Currency;
+                AmountInput.SetMinorValue(payLine.AmountMinor);
+            }
+
+            if (debitLines.Count > 1)
+            {
+                SplitModeCheckBox.IsChecked = true;
+                ClearSplitRows();
+                foreach (var dl in debitLines)
+                {
+                    AddSplitRow(dl.CategoryId, dl.AmountMinor);
+                }
+                UpdateSplitRemaining();
+            }
+            else if (debitLines.Count == 1)
+            {
+                PopulateCategories(debitLines[0].CategoryId);
+            }
+        }
+        else if (isIncome)
+        {
+            SetMode(QuickTransactionMode.Income);
+            var recLine = debitLines.FirstOrDefault();
+            if (recLine is not null)
+            {
+                SelectAccount(PrimaryAccountCombo, recLine.AccountId);
+                AmountInput.CurrencyCode = recLine.Currency;
+                AmountInput.SetMinorValue(recLine.AmountMinor);
+            }
+
+            if (creditLines.Count > 1)
+            {
+                SplitModeCheckBox.IsChecked = true;
+                ClearSplitRows();
+                foreach (var cl in creditLines)
+                {
+                    AddSplitRow(cl.CategoryId, cl.AmountMinor);
+                }
+                UpdateSplitRemaining();
+            }
+            else if (creditLines.Count == 1)
+            {
+                PopulateCategories(creditLines[0].CategoryId);
+            }
+        }
+        else
+        {
+            SetMode(QuickTransactionMode.Transfer);
+            var fromLine = creditLines.FirstOrDefault();
+            var toLine = debitLines.FirstOrDefault();
+            if (fromLine is not null)
+            {
+                SelectAccount(PrimaryAccountCombo, fromLine.AccountId);
+                AmountInput.CurrencyCode = fromLine.Currency;
+                AmountInput.SetMinorValue(fromLine.AmountMinor);
+            }
+            if (toLine is not null)
+            {
+                SelectAccount(DestinationAccountCombo, toLine.AccountId);
+                DestAmountInput.CurrencyCode = toLine.Currency;
+                DestAmountInput.SetMinorValue(toLine.AmountMinor);
+            }
+            UpdateFxTransferVisibility();
+        }
+    }
+
+    private static void SelectAccount(ComboBox combo, string accountId)
+    {
+        if (combo.ItemsSource is IEnumerable<AccountOption> opts)
+        {
+            var match = opts.FirstOrDefault(o => string.Equals(o.Value.Account.Id, accountId, StringComparison.Ordinal));
+            if (match is not null)
+            {
+                combo.SelectedItem = match;
+            }
+        }
     }
 
     private void ApplyLocalizedText()
@@ -99,8 +244,11 @@ public sealed partial class QuickTransactionDialog : ContentDialog
         TransferTabText.Text = _loc.GetString("QuickTx.Transfer", "Chuyển khoản");
 
         AmountInput.Header = _loc.GetString("Transactions.AmountLabel", "Số tiền");
+        DestAmountInput.Header = _loc.GetString("QuickTx.DestAmount", "Số tiền thực nhận (ví đích)");
         EntryDatePicker.Header = _loc.GetString("QuickTx.Date", "Ngày giao dịch");
         CategoryCombo.Header = _loc.GetString("QuickTx.Category", "Danh mục");
+        SplitModeCheckBox.Content = _loc.GetString("QuickTx.SplitMode", "Chia nhiều danh mục (Split)");
+        AddSplitRowText.Text = _loc.GetString("QuickTx.AddSplitLine", "Thêm dòng chia");
         NewCategoryNameBox.PlaceholderText = _loc.GetString("QuickTx.NewCategoryPlaceholder", "Tên danh mục mới...");
         CreateQuickCatBtnText.Text = _loc.GetString("Common.Add", "Thêm");
         DescriptionBox.Header = _loc.GetString("Transactions.DescriptionLabel", "Mô tả");
@@ -248,7 +396,159 @@ public sealed partial class QuickTransactionDialog : ContentDialog
         {
             PopulateCategories();
         }
+        UpdateFxTransferVisibility();
         InlineErrorStrip.IsOpen = false;
+    }
+
+    private void OnSplitModeToggled(object sender, RoutedEventArgs e)
+    {
+        var isSplit = SplitModeCheckBox.IsChecked == true;
+        SingleCategoryRow.Visibility = isSplit ? Visibility.Collapsed : Visibility.Visible;
+        SplitLinesSection.Visibility = isSplit ? Visibility.Visible : Visibility.Collapsed;
+        if (isSplit && _splitRows.Count == 0)
+        {
+            AmountInput.TryParseMinor(out var total);
+            AddSplitRow(null, total > 0 ? total : 0);
+            AddSplitRow(null, 0);
+        }
+        UpdateSplitRemaining();
+    }
+
+    private void OnAddSplitRowClick(object sender, RoutedEventArgs e)
+    {
+        AddSplitRow(null, 0);
+        UpdateSplitRemaining();
+    }
+
+    private void ClearSplitRows()
+    {
+        _splitRows.Clear();
+        SplitRowsPanel.Children.Clear();
+    }
+
+    private void AddSplitRow(string? selectCategoryId, long amountMinor)
+    {
+        var rowGrid = new Grid { ColumnSpacing = 6 };
+        rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.4, GridUnitType.Star) });
+        rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        rowGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var targetKind = _mode == QuickTransactionMode.Income ? CategoryKind.Income : CategoryKind.Expense;
+        var catOpts = _categories
+            .Where(c => c.Kind == targetKind)
+            .Select(c => new CategoryOption(c, c.Name))
+            .ToList();
+
+        var catCombo = new ComboBox
+        {
+            ItemsSource = catOpts,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            Style = Microsoft.UI.Xaml.Application.Current.Resources["LedgerComboBoxStyle"] as Style
+        };
+        if (catOpts.Count > 0)
+        {
+            var idx = !string.IsNullOrEmpty(selectCategoryId)
+                ? catOpts.FindIndex(c => c.Value.Id == selectCategoryId)
+                : 0;
+            catCombo.SelectedIndex = idx >= 0 ? idx : 0;
+        }
+        Grid.SetColumn(catCombo, 0);
+
+        var amtInput = new Controls.UI.CurrencyInput
+        {
+            CurrencyCode = (PrimaryAccountCombo.SelectedItem as AccountOption)?.Value.Account.Currency ?? _vaultBaseCurrency
+        };
+        if (amountMinor > 0)
+        {
+            amtInput.SetMinorValue(amountMinor);
+        }
+        amtInput.AmountMinorChanged += (_, _) => UpdateSplitRemaining();
+        Grid.SetColumn(amtInput, 1);
+
+        var removeBtn = new Button
+        {
+            Style = Microsoft.UI.Xaml.Application.Current.Resources["LedgerButtonStyle"] as Style,
+            MinHeight = 32,
+            Padding = new Thickness(8, 0, 8, 0),
+            Content = new FontIcon { Glyph = "\uE74D", FontSize = 11 }
+        };
+        Grid.SetColumn(removeBtn, 2);
+
+        rowGrid.Children.Add(catCombo);
+        rowGrid.Children.Add(amtInput);
+        rowGrid.Children.Add(removeBtn);
+
+        var row = new SplitRowControl(rowGrid, catCombo, amtInput);
+        removeBtn.Click += (_, _) =>
+        {
+            if (_splitRows.Count <= 2) return;
+            _splitRows.Remove(row);
+            SplitRowsPanel.Children.Remove(rowGrid);
+            UpdateSplitRemaining();
+        };
+
+        _splitRows.Add(row);
+        SplitRowsPanel.Children.Add(rowGrid);
+    }
+
+    private void UpdateSplitRemaining()
+    {
+        if (SplitModeCheckBox.IsChecked != true) return;
+        AmountInput.TryParseMinor(out var total);
+        long allocated = 0;
+        foreach (var r in _splitRows)
+        {
+            if (r.AmountInput.TryParseMinor(out var m) && m > 0) allocated += m;
+        }
+        var remaining = total - allocated;
+        var cur = (PrimaryAccountCombo.SelectedItem as AccountOption)?.Value.Account.Currency ?? _vaultBaseCurrency;
+        var formatted = LocaleFormatter.FormatMoney(Math.Abs(remaining), cur, _loc.CurrentLanguage);
+        SplitRemainingText.Text = remaining == 0
+            ? _loc.GetString("QuickTx.SplitBalanced", "Đã khớp 100%")
+            : remaining > 0
+                ? _loc.Format("QuickTx.SplitRemaining", "Còn lại: {0}", formatted)
+                : _loc.Format("QuickTx.SplitOver", "Vượt: {0}", formatted);
+    }
+
+    private void UpdateFxTransferVisibility()
+    {
+        if (_mode != QuickTransactionMode.Transfer
+            || PrimaryAccountCombo.SelectedItem is not AccountOption fromOpt
+            || DestinationAccountCombo.SelectedItem is not AccountOption destOpt)
+        {
+            FxTransferPanel.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        var isCross = !string.Equals(fromOpt.Value.Account.Currency, destOpt.Value.Account.Currency, StringComparison.OrdinalIgnoreCase);
+        FxTransferPanel.Visibility = isCross ? Visibility.Visible : Visibility.Collapsed;
+        if (isCross)
+        {
+            DestAmountInput.CurrencyCode = destOpt.Value.Account.Currency;
+            UpdateFxRatePreview();
+        }
+    }
+
+    private void UpdateFxRatePreview()
+    {
+        if (FxTransferPanel.Visibility != Visibility.Visible
+            || PrimaryAccountCombo.SelectedItem is not AccountOption fromOpt
+            || DestinationAccountCombo.SelectedItem is not AccountOption destOpt)
+        {
+            return;
+        }
+
+        if (!AmountInput.TryParseMinor(out var fromMinor) || fromMinor <= 0
+            || !DestAmountInput.TryParseMinor(out var toMinor) || toMinor <= 0)
+        {
+            FxRatePreviewText.Text = _loc.GetString("QuickTx.FxHint", "Nhập số tiền thực nhận ở ví đích để tính tỷ giá tự động.");
+            return;
+        }
+
+        var fromMajor = string.Equals(fromOpt.Value.Account.Currency, "USD", StringComparison.OrdinalIgnoreCase) ? fromMinor / 100m : fromMinor;
+        var toMajor = string.Equals(destOpt.Value.Account.Currency, "USD", StringComparison.OrdinalIgnoreCase) ? toMinor / 100m : toMinor;
+        var rate = fromMajor > 0 ? Math.Round(toMajor / fromMajor, 6, MidpointRounding.AwayFromZero) : 0m;
+        FxRatePreviewText.Text = $"1 {fromOpt.Value.Account.Currency} ≈ {rate:0.######} {destOpt.Value.Account.Currency}";
     }
 
     private void StyleTab(ToggleButton btn, bool active, string activeBgKey, string activeFgKey)
@@ -275,6 +575,7 @@ public sealed partial class QuickTransactionDialog : ContentDialog
 
         if (_suppressAccountSwap || _mode != QuickTransactionMode.Transfer || _walletAccounts.Count < 2)
         {
+            UpdateFxTransferVisibility();
             return;
         }
 
@@ -290,12 +591,14 @@ public sealed partial class QuickTransactionDialog : ContentDialog
                 _suppressAccountSwap = false;
             }
         }
+        UpdateFxTransferVisibility();
     }
 
     private void OnDestinationAccountChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_suppressAccountSwap || _mode != QuickTransactionMode.Transfer || _walletAccounts.Count < 2)
         {
+            UpdateFxTransferVisibility();
             return;
         }
 
@@ -439,23 +742,120 @@ public sealed partial class QuickTransactionDialog : ContentDialog
                     return;
                 }
 
-                if (!string.Equals(currency, destOpt.Value.Account.Currency, StringComparison.OrdinalIgnoreCase))
-                {
-                    args.Cancel = true;
-                    ShowError(_loc.GetString("Error.Validation.CurrencyMismatch", "Hai tài khoản khác loại tiền tệ."));
-                    return;
-                }
-
+                var fromCur = currency;
+                var toCur = destOpt.Value.Account.Currency;
                 entryType = EntryType.Transfer;
                 description = string.IsNullOrWhiteSpace(DescriptionBox.Text)
                     ? $"{primaryOpt.Value.Account.Name} → {destOpt.Value.Account.Name}"
                     : DescriptionBox.Text.Trim();
 
-                lines =
-                [
-                    new(destOpt.Value.Account.Id, null, LineDirection.Debit, amountMinor, currency, amountMinor, "1", description),
-                    new(primaryOpt.Value.Account.Id, null, LineDirection.Credit, amountMinor, currency, amountMinor, "1", description)
-                ];
+                if (!string.Equals(fromCur, toCur, StringComparison.OrdinalIgnoreCase))
+                {
+                    if (!DestAmountInput.TryParseMinor(out var destMinor) || destMinor <= 0)
+                    {
+                        args.Cancel = true;
+                        ShowError(_loc.GetString("QuickTx.FxHint", "Nhập số tiền thực nhận ở ví đích để tính tỷ giá tự động."));
+                        return;
+                    }
+
+                    // Determine shared base_amount_minor in vault base currency so double-entry always balances.
+                    long sharedBaseMinor;
+                    string fromRateText;
+                    string toRateText;
+
+                    if (string.Equals(fromCur, _vaultBaseCurrency, StringComparison.OrdinalIgnoreCase))
+                    {
+                        sharedBaseMinor = amountMinor;
+                        fromRateText = "1";
+                        var toRate = Math.Round((decimal)sharedBaseMinor / destMinor, 8, MidpointRounding.AwayFromZero);
+                        toRateText = toRate > 0 ? toRate.ToString(CultureInfo.InvariantCulture) : "1";
+                    }
+                    else if (string.Equals(toCur, _vaultBaseCurrency, StringComparison.OrdinalIgnoreCase))
+                    {
+                        sharedBaseMinor = destMinor;
+                        toRateText = "1";
+                        var fromRate = Math.Round((decimal)sharedBaseMinor / amountMinor, 8, MidpointRounding.AwayFromZero);
+                        fromRateText = fromRate > 0 ? fromRate.ToString(CultureInfo.InvariantCulture) : "1";
+                    }
+                    else
+                    {
+                        sharedBaseMinor = amountMinor;
+                        fromRateText = "1";
+                        var toRate = Math.Round((decimal)sharedBaseMinor / destMinor, 8, MidpointRounding.AwayFromZero);
+                        toRateText = toRate > 0 ? toRate.ToString(CultureInfo.InvariantCulture) : "1";
+                    }
+
+                    lines =
+                    [
+                        new(destOpt.Value.Account.Id, null, LineDirection.Debit, destMinor, toCur, sharedBaseMinor, toRateText, description),
+                        new(primaryOpt.Value.Account.Id, null, LineDirection.Credit, amountMinor, fromCur, sharedBaseMinor, fromRateText, description)
+                    ];
+                }
+                else
+                {
+                    lines =
+                    [
+                        new(destOpt.Value.Account.Id, null, LineDirection.Debit, amountMinor, currency, amountMinor, "1", description),
+                        new(primaryOpt.Value.Account.Id, null, LineDirection.Credit, amountMinor, currency, amountMinor, "1", description)
+                    ];
+                }
+            }
+            else if (SplitModeCheckBox.IsChecked == true)
+            {
+                var targetType = _mode == QuickTransactionMode.Income ? AccountType.Income : AccountType.Expense;
+                var offsetAccount = await EnsureSystemOffsetAccountAsync(targetType, currency);
+                if (offsetAccount is null)
+                {
+                    args.Cancel = true;
+                    ShowError(_loc.GetString("Error.Internal.Unexpected", "Không thể tạo tài khoản đối ứng."));
+                    return;
+                }
+
+                long sumSplits = 0;
+                var splitInputs = new List<(string? CatId, long Minor)>();
+                foreach (var sr in _splitRows)
+                {
+                    if (!sr.AmountInput.TryParseMinor(out var sm) || sm <= 0)
+                    {
+                        args.Cancel = true;
+                        ShowError(_loc.GetString("Error.Validation.InvalidAmount", "Số tiền không hợp lệ."));
+                        return;
+                    }
+                    sumSplits += sm;
+                    splitInputs.Add(((sr.CategoryCombo.SelectedItem as CategoryOption)?.Value.Id, sm));
+                }
+
+                if (sumSplits != amountMinor)
+                {
+                    args.Cancel = true;
+                    ShowError(_loc.GetString("QuickTx.SplitUnbalancedError", "Tổng các dòng chia phải bằng đúng tổng số tiền giao dịch."));
+                    return;
+                }
+
+                entryType = EntryType.Split;
+                description = string.IsNullOrWhiteSpace(DescriptionBox.Text)
+                    ? (_mode == QuickTransactionMode.Income
+                        ? _loc.GetString("QuickTx.Income", "Thu nhập")
+                        : _loc.GetString("QuickTx.Expense", "Chi tiêu"))
+                    : DescriptionBox.Text.Trim();
+
+                lines = [];
+                if (_mode == QuickTransactionMode.Expense)
+                {
+                    foreach (var s in splitInputs)
+                    {
+                        lines.Add(new(offsetAccount.Id, s.CatId, LineDirection.Debit, s.Minor, currency, s.Minor, "1", description));
+                    }
+                    lines.Add(new(primaryOpt.Value.Account.Id, null, LineDirection.Credit, amountMinor, currency, amountMinor, "1", description));
+                }
+                else
+                {
+                    lines.Add(new(primaryOpt.Value.Account.Id, null, LineDirection.Debit, amountMinor, currency, amountMinor, "1", description));
+                    foreach (var s in splitInputs)
+                    {
+                        lines.Add(new(offsetAccount.Id, s.CatId, LineDirection.Credit, s.Minor, currency, s.Minor, "1", description));
+                    }
+                }
             }
             else
             {
@@ -492,6 +892,32 @@ public sealed partial class QuickTransactionDialog : ContentDialog
                         new(offsetAccount.Id, catOpt?.Value.Id, LineDirection.Credit, amountMinor, currency, amountMinor, "1", description)
                     ];
                 }
+            }
+
+            if (_isEditMode && !string.IsNullOrEmpty(_editingEntryId))
+            {
+                var updateRes = await _ledgerService.UpdateJournalEntryAsync(new UpdateJournalEntryRequest(
+                    VaultId: ActiveVaultId,
+                    EntryId: _editingEntryId,
+                    ExpectedVersion: _editingEntryVersion,
+                    EntryDate: entryDate,
+                    Description: description,
+                    Notes: notes,
+                    Lines: lines));
+
+                if (!updateRes.IsSuccess)
+                {
+                    args.Cancel = true;
+                    ShowError(updateRes.Error is { } err
+                        ? _loc.GetErrorMessage(err)
+                        : _loc.GetString("Error.Internal.Unexpected", "Lỗi không xác định."));
+                    return;
+                }
+
+                _hasSavedAny = true;
+                var updMsg = $"{description} · {LocaleFormatter.FormatMoney(amountMinor, currency, _loc.CurrentLanguage)}";
+                _toast.ShowSuccess(_loc.GetString("Transactions.UpdatedSuccess", "Đã cập nhật bút toán."), updMsg);
+                return;
             }
 
             var postRes = await _ledgerService.PostJournalEntryAsync(new PostJournalEntryRequest(

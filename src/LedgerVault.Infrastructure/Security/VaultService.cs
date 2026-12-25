@@ -340,6 +340,7 @@ public sealed class VaultService(
             await SaveRegistryAsync(entries, ct).ConfigureAwait(false);
 
             _ = await secretStore.DeleteSecretAsync($"applock::{vaultId}", "pin.v1", ct).ConfigureAwait(false);
+            _ = await secretStore.DeleteSecretAsync($"applock::{vaultId}", "pin.lockout.v1", ct).ConfigureAwait(false);
 
             // Checkpoint WAL and clear SQLite pools before removing vault files from disk.
             await CheckpointAndCloseVaultAsync(vaultId, ct).ConfigureAwait(false);
@@ -374,6 +375,7 @@ public sealed class VaultService(
         try
         {
             _ = await secretStore.DeleteSecretAsync($"applock::{vaultId}", "pin.v1", ct).ConfigureAwait(false);
+            _ = await secretStore.DeleteSecretAsync($"applock::{vaultId}", "pin.lockout.v1", ct).ConfigureAwait(false);
             await CheckpointAndCloseVaultAsync(vaultId, ct).ConfigureAwait(false);
             await DeleteDirectoryWithRetryAsync(vaultDir, ct).ConfigureAwait(false);
         }

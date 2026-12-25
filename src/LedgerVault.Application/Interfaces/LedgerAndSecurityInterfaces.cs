@@ -146,6 +146,15 @@ public sealed record JournalEntrySummary(
     string AccountsSummary);
 
 /// <summary>
+/// Server-side (SQL) paged result envelope for large ledgers.
+/// </summary>
+public sealed record PagedResult<T>(
+    IReadOnlyList<T> Items,
+    int TotalCount,
+    int Page,
+    int PageSize);
+
+/// <summary>
 /// Core transactional double-entry ledger write/query contract with Optimistic Locking.
 /// </summary>
 public interface ILedgerService
@@ -156,6 +165,15 @@ public interface ILedgerService
         int limit = 200,
         CancellationToken ct = default,
         int offset = 0);
+
+    Task<Result<PagedResult<JournalEntrySummary>>> ListJournalEntriesPagedAsync(
+        string vaultId,
+        string? searchQuery = null,
+        string? statusFilter = null,
+        string? entryTypeFilter = null,
+        int page = 1,
+        int pageSize = 20,
+        CancellationToken ct = default);
 
     Task<Result<JournalEntry>> PostJournalEntryAsync(
         PostJournalEntryRequest request,

@@ -55,6 +55,16 @@ Khi người dùng báo giao diện bị cắt không cuộn được, cuộn ch
     - Triệu chứng: không có phân tách hàng nghìn trực tiếp khi gõ (`10000000`), khó đọc và vi phạm lệnh đỏ cấm `double` cho tiền tệ.
     - Cách sửa: mọi ô nhập tiền bắt buộc dùng `ui:CurrencyInput` + backing field `long` (`*Minor`); chỉ dùng `NumberBox` cho số nguyên nhỏ/%, ngày 1–28, số tháng, chỉ số cột, phút tự khóa.
 
+12. **Crash `OverflowException` khi đọc `NumberBox.Value` bị xóa trống (`double.NaN`):**
+    - Triệu chứng: người dùng xóa trắng ô `NumberBox` (APR, số lượng, số tháng) rồi bấm Lưu gây crash khi ép kiểu `(decimal)box.Value` hoặc `(int)Math.Round(box.Value)`.
+    - Cách sửa: luôn kiểm tra `double.IsNaN(box.Value) || double.IsInfinity(box.Value)` trước khi ép kiểu và hiển thị lỗi validation gọn.
+
+13. **Biểu đồ Native Canvas không đổi màu khi chuyển Light ↔ Dark tại runtime:**
+    - Cách sửa: mọi control trong `Controls/Charts/` phải đăng ký `ActualThemeChanged` và gọi vẽ lại (`Redraw()`) ngay khi theme thay đổi.
+
+14. **Trang cached quên reload khi đổi Vault (`ActiveVaultChanged`):**
+    - Cách sửa: mọi ViewModel gắn với trang được cache theo Navigation phải đăng ký `_vaultService.ActiveVaultChanged` (và hủy đăng ký trong `Dispose`) để xóa dữ liệu/trạng thái của Vault cũ.
+
 ## Lệnh PowerShell rà soát nhanh (chạy từ repo root)
 
 ```powershell

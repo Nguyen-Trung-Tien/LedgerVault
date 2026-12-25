@@ -332,6 +332,20 @@ public sealed class AccountService(
                 return ErrorCatalog.Fail<AccountSummary>(ErrorCodes.IoFileNotFound);
             }
 
+            await using (var dupCmd = connection.CreateCommand())
+            {
+                dupCmd.Transaction = tx;
+                dupCmd.CommandText = "SELECT COUNT(*) FROM accounts WHERE LOWER(name) = LOWER(@name) AND id != @id;";
+                dupCmd.Parameters.AddWithValue("@name", trimmedName);
+                dupCmd.Parameters.AddWithValue("@id", request.AccountId);
+                var dupCount = Convert.ToInt32(await dupCmd.ExecuteScalarAsync(ct).ConfigureAwait(false), System.Globalization.CultureInfo.InvariantCulture);
+                if (dupCount > 0)
+                {
+                    await tx.RollbackAsync(ct).ConfigureAwait(false);
+                    return ErrorCatalog.Fail<AccountSummary>(ErrorCodes.ConflictDuplicateName);
+                }
+            }
+
             var subTypeText = ToDbSubType(request.SubType);
             await using (var cmd = connection.CreateCommand())
             {

@@ -71,7 +71,13 @@
                                                     <Button Style="{StaticResource LedgerButtonStyle}" MinHeight="30" Height="30" Padding="10,0" Tag="{x:Bind RuleId}" Click="OnSkipClick">
                                                         <TextBlock Text="{x:Bind SkipLabel}" FontSize="12" />
                                                     </Button>
-                                                    <Button Style="{StaticResource LedgerDangerButtonStyle}" MinHeight="30" Height="30" MinWidth="32" Padding="0" Tag="{x:Bind RuleId}" Click="OnDeleteClick" ToolTipService.ToolTip="Xóa lịch định kỳ">
+                                                    <Button Style="{StaticResource LedgerButtonStyle}" MinHeight="30" Height="30" MinWidth="32" Padding="0" Tag="{x:Bind}" Click="OnToggleActiveClick" ToolTipService.ToolTip="{x:Bind ToggleActiveToolTip}">
+                                                        <FontIcon Glyph="{x:Bind ToggleActiveGlyph}" FontSize="12" />
+                                                    </Button>
+                                                    <Button Style="{StaticResource LedgerButtonStyle}" MinHeight="30" Height="30" MinWidth="32" Padding="0" Tag="{x:Bind}" Click="OnEditRuleClick">
+                                                        <FontIcon Glyph="&#xE70F;" FontSize="12" />
+                                                    </Button>
+                                                    <Button Style="{StaticResource LedgerDangerButtonStyle}" MinHeight="30" Height="30" MinWidth="32" Padding="0" Tag="{x:Bind RuleId}" Click="OnDeleteClick">
                                                         <FontIcon Glyph="&#xE74D;" FontSize="12" />
                                                     </Button>
                                                 </StackPanel>

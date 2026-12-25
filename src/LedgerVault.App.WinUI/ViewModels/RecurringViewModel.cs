@@ -17,7 +17,18 @@ public sealed record RecurringDisplayItem(
     bool IsActive,
     string PostNowLabel,
     string SkipLabel,
-    string DueBucketCode = "Active");
+    string DueBucketCode = "Active",
+    RecurringFrequency Frequency = RecurringFrequency.Monthly,
+    int IntervalCount = 1,
+    int DayOfMonth = 1,
+    int RemindDaysBefore = 3,
+    long AmountMinor = 0,
+    string Currency = "VND",
+    string FromAccountId = "",
+    string ToAccountId = "",
+    string? CategoryId = null,
+    string ToggleActiveGlyph = "\uE769",
+    string ToggleActiveToolTip = "Tạm dừng");
 
 public sealed partial class RecurringViewModel : ObservableObject, IDisposable
 {
@@ -36,6 +47,7 @@ public sealed partial class RecurringViewModel : ObservableObject, IDisposable
     public IReadOnlyList<RecurringDisplayItem> AllRules => _allRules;
     public BatchObservableCollection<RecurringDisplayItem> Rules { get; } = [];
     public BatchObservableCollection<AccountSummary> Accounts { get; } = [];
+    public BatchObservableCollection<Domain.Entities.Category> Categories { get; } = [];
 
     [ObservableProperty] public partial string MonthlyTotalText { get; set; } = "0 ₫";
     [ObservableProperty] public partial string YearlyTotalText { get; set; } = "0 ₫";
@@ -119,6 +131,15 @@ public sealed partial class RecurringViewModel : ObservableObject, IDisposable
                 Accounts.ReplaceAll(accRes.Value);
             }
 
+            if (App.Services.GetService(typeof(ICategoryService)) is ICategoryService catSvc)
+            {
+                var catRes = await catSvc.ListCategoriesAsync(vaultId);
+                if (catRes.IsSuccess && catRes.Value is not null)
+                {
+                    Categories.ReplaceAll(catRes.Value);
+                }
+            }
+
             var res = await _recurringService.GetSummaryAsync(vaultId);
             if (!res.IsSuccess || res.Value is null)
             {
@@ -165,7 +186,20 @@ public sealed partial class RecurringViewModel : ObservableObject, IDisposable
                     r.Rule.IsActive,
                     _loc.GetString("Recurring.PostNowBtn", "Ghi sổ"),
                     _loc.GetString("Recurring.SkipBtn", "Bỏ qua"),
-                    r.DueBucket));
+                    r.DueBucket,
+                    r.Rule.Frequency,
+                    r.Rule.IntervalCount,
+                    r.Rule.DayOfMonth,
+                    r.Rule.RemindDaysBefore,
+                    r.AmountMinor,
+                    r.Currency,
+                    r.FromAccountId,
+                    r.ToAccountId,
+                    r.CategoryId,
+                    r.Rule.IsActive ? "\uE769" : "\uE768",
+                    r.Rule.IsActive
+                        ? _loc.GetString("Recurring.PauseBtn", "Tạm dừng")
+                        : _loc.GetString("Recurring.ResumeBtn", "Tiếp tục")));
             }
 
             _allRules = items;
@@ -177,6 +211,25 @@ public sealed partial class RecurringViewModel : ObservableObject, IDisposable
         {
             IsLoading = false;
         }
+    }
+
+    public async Task<bool> ToggleActiveAsync(RecurringDisplayItem item)
+    {
+        return await SaveRuleAsync(new SaveRecurringRuleRequest(
+            ActiveVaultId,
+            item.RuleId,
+            item.Name,
+            item.Frequency,
+            item.IntervalCount,
+            item.DayOfMonth,
+            item.NextDueDate,
+            item.RemindDaysBefore,
+            item.AmountMinor,
+            item.Currency,
+            item.FromAccountId,
+            item.ToAccountId,
+            item.CategoryId,
+            !item.IsActive));
     }
 
     public void SetPage(int page)

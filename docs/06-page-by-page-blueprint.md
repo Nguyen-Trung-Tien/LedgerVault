@@ -83,10 +83,15 @@
 - **Responsive:** `Compact` chuyển bảng chẩn đoán lên đầu dạng Accordion thu gọn.
 - **5 States:** Đầy đủ (`Empty` khi chưa có log cảnh báo/lỗi).
 
-## 14. About & Updates (`AboutUpdatesPage`)
-- **Mục tiêu:** Minh bạch phiên bản ứng dụng, phiên bản runtime `.NET 10 LTS` đóng gói kèm theo chiến lược `Self-Contained + MSIX App Installer`, và nhắc cập nhật bản vá bảo mật.
-- **Bố cục:** 2 vùng `60:40` — trái là thông tin sản phẩm (Logo Obsidian Vault, Version, Commit/Build date, Runtime `.NET 10.x LTS`, Windows App SDK, SQLCipher, `LiveCharts2`/`SkiaSharp` licenses); phải là thẻ **Cập nhật ứng dụng** (trạng thái mới nhất / có bản cập nhật mới, nút **"Kiểm tra cập nhật"**, ghi chú thay đổi Release Notes và liên kết `Privacy Promise: 100% Local-First`).
+## 14. About & Updates (`AboutPage`)
+- **Mục tiêu:** Minh bạch phiên bản ứng dụng, phiên bản runtime `.NET 10 LTS` đóng gói kèm theo chiến lược `Unpackaged Self-Contained + Inno Setup (win-x64) + GitHub Releases Auto-Updater`, và nhắc cập nhật bản vá bảo mật.
+- **Bố cục:** 2 vùng `60:40` — trái là thông tin sản phẩm (Logo Obsidian Vault, Version, Commit/Build date, Runtime `.NET 10.x LTS`, Windows App SDK, SQLCipher, **Native WinUI 3 `Canvas` Charts**); phải là thẻ **Cập nhật ứng dụng** (trạng thái mới nhất / có bản cập nhật mới, nút **"Kiểm tra cập nhật"**, ghi chú thay đổi Release Notes và liên kết `Privacy Promise: 100% Local-First`).
 - **5 States:** `Loading` khi kiểm tra cập nhật, `Error` (InfoBar nhẹ nếu không có Internet — không chặn app offline), `Populated` với trạng thái hiện tại.
+
+## 16. Categories (`CategoriesPage`)
+- **Mục tiêu:** Quản lý danh mục **Thu nhập** và **Chi tiêu** phân cấp, phục vụ gán danh mục trong `QuickTransactionDialog`, `Auto-Rules`, `Budget Envelopes` và `Recurring Rules`.
+- **Bố cục:** Chia 2 cột bất đối xứng (`Chi tiêu` / `Thu nhập`), hỗ trợ tạo/sửa/xóa kèm bảo vệ ràng buộc khi danh mục đang được tham chiếu bởi giao dịch hoặc quy tắc tự động.
+- **5 States:** `Loading`, `Empty`, `Error`, `Populated`, `Filtered-Empty`.
 
 ## 15. Error / Permission Fallback (`ErrorFallbackPage`)
 - **Mục tiêu:** Màn hình an toàn khi gặp lỗi nghiêm trọng lúc khởi động hoặc mất quyền truy cập trước khi vào được Dashboard (ví dụ: `CRYPTO_KEY_UNAVAILABLE`, `DB_CORRUPT`, `DB_MIGRATION_FAILED`, `OS_PERM_DENIED`, `IO_DISK_FULL`).

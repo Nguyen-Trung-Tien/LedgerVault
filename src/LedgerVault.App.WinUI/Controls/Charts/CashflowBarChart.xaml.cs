@@ -20,6 +20,7 @@ public sealed partial class CashflowBarChart : UserControl
     public CashflowBarChart()
     {
         InitializeComponent();
+        ActualThemeChanged += (_, _) => Render();
     }
 
     public IReadOnlyList<CashflowChartPoint>? Points

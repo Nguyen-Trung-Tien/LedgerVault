@@ -36,19 +36,25 @@
         </layout:AdaptivePageShell.HeaderActions>
 
         <layout:AdaptivePageShell.Banners>
-            <Border Visibility="{x:Bind ViewModel.IsBusy, Mode=OneWay}"
-                    Style="{StaticResource ObsidianCardStyle}" Padding="12">
-                <Grid ColumnSpacing="12">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <ProgressBar Grid.Column="0" Value="{x:Bind ViewModel.ProgressPercent, Mode=OneWay}" Maximum="100" VerticalAlignment="Center" />
-                    <Button Grid.Column="1" Style="{StaticResource LedgerDangerButtonStyle}" MinHeight="28" Padding="10,2" Command="{x:Bind ViewModel.CancelImportCommand}">
-                        <TextBlock x:Name="CancelBtnText" FontSize="12" />
-                    </Button>
-                </Grid>
-            </Border>
+            <StackPanel Spacing="8">
+                <shared:NoticeStrip Severity="Error"
+                                    IsOpen="{x:Bind ViewModel.HasError, Mode=OneWay}"
+                                    Message="{x:Bind ViewModel.ErrorMessage, Mode=OneWay}"
+                                    IsClosable="False" />
+                <Border Visibility="{x:Bind ViewModel.IsBusy, Mode=OneWay}"
+                        Style="{StaticResource ObsidianCardStyle}" Padding="12">
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <ProgressBar Grid.Column="0" Value="{x:Bind ViewModel.ProgressPercent, Mode=OneWay}" Maximum="100" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Style="{StaticResource LedgerDangerButtonStyle}" MinHeight="28" Padding="10,2" Command="{x:Bind ViewModel.CancelImportCommand}">
+                            <TextBlock x:Name="CancelBtnText" FontSize="12" />
+                        </Button>
+                    </Grid>
+                </Border>
+            </StackPanel>
         </layout:AdaptivePageShell.Banners>
 
         <layout:AsymmetricSplitView PrimaryStar="65" SecondaryStar="35" CollapseWidth="940" CompactMode="StackVertically">

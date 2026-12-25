@@ -54,6 +54,18 @@ public sealed record UpsertDebtProfileRequest(
     int PaidInstallments = 0,
     string? MaturityDate = null);
 
+public sealed record RecordDebtPaymentRequest(
+    string VaultId,
+    string DebtAccountId,
+    string PaymentAccountId,
+    long PrincipalMinor,
+    long InterestMinor,
+    string Currency,
+    string EntryDate,
+    string? InterestExpenseAccountId = null,
+    bool IncrementInstallment = false,
+    string? Notes = null);
+
 public interface IDebtService
 {
     Task<Result<DebtDashboardOverview>> GetOverviewAsync(
@@ -68,6 +80,10 @@ public interface IDebtService
     Task<Result<Unit>> DeleteDebtProfileAsync(
         string vaultId,
         string accountId,
+        CancellationToken ct = default);
+
+    Task<Result<JournalEntry>> RecordDebtPaymentAsync(
+        RecordDebtPaymentRequest request,
         CancellationToken ct = default);
 }
 

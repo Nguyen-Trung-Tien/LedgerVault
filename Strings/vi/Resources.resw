@@ -833,4 +833,142 @@
   <data name="Password.MatchMismatch" xml:space="preserve">
     <value>Chưa khớp</value>
   </data>
+  <data name="QuickTx.DestAmount" xml:space="preserve">
+    <value>Số tiền thực nhận (ví đích)</value>
+  </data>
+  <data name="QuickTx.SplitMode" xml:space="preserve">
+    <value>Chia nhiều danh mục (Split)</value>
+  </data>
+  <data name="QuickTx.AddSplitLine" xml:space="preserve">
+    <value>Thêm dòng chia</value>
+  </data>
+  <data name="QuickTx.SplitBalanced" xml:space="preserve">
+    <value>Đã khớp 100%</value>
+  </data>
+  <data name="QuickTx.SplitRemaining" xml:space="preserve">
+    <value>Còn lại: {0}</value>
+  </data>
+  <data name="QuickTx.SplitOver" xml:space="preserve">
+    <value>Vượt: {0}</value>
+  </data>
+  <data name="QuickTx.SplitUnbalancedError" xml:space="preserve">
+    <value>Tổng các dòng chia phải bằng đúng tổng số tiền giao dịch.</value>
+  </data>
+  <data name="QuickTx.FxHint" xml:space="preserve">
+    <value>Nhập số tiền thực nhận ở ví đích để tính tỷ giá tự động.</value>
+  </data>
+  <data name="Debts.Dialog.CreditLimit" xml:space="preserve">
+    <value>Hạn mức tín dụng</value>
+  </data>
+  <data name="Debts.Dialog.Apr" xml:space="preserve">
+    <value>Lãi suất năm (%)</value>
+  </data>
+  <data name="Debts.Dialog.MinPayment" xml:space="preserve">
+    <value>Thanh toán tối thiểu / tháng</value>
+  </data>
+  <data name="Debts.Dialog.StatementDay" xml:space="preserve">
+    <value>Ngày chốt sao kê (1-28)</value>
+  </data>
+  <data name="Debts.Dialog.DueDay" xml:space="preserve">
+    <value>Ngày đến hạn thanh toán (1-28)</value>
+  </data>
+  <data name="Debts.Dialog.TotalInstallments" xml:space="preserve">
+    <value>Tổng số kỳ trả góp (0 = không)</value>
+  </data>
+  <data name="Debts.Dialog.PaidInstallments" xml:space="preserve">
+    <value>Số kỳ đã trả</value>
+  </data>
+  <data name="Debts.EditTitle" xml:space="preserve">
+    <value>Sửa cấu hình — {0}</value>
+  </data>
+  <data name="Debts.NoPaymentWalletTitle" xml:space="preserve">
+    <value>Chưa có ví thanh toán</value>
+  </data>
+  <data name="Debts.NoPaymentWalletMsg" xml:space="preserve">
+    <value>Vui lòng tạo ít nhất 1 ví tài sản cùng tiền tệ ({0}).</value>
+  </data>
+  <data name="Debts.PayDialog.FromWallet" xml:space="preserve">
+    <value>Thanh toán từ ví</value>
+  </data>
+  <data name="Debts.PayDialog.Principal" xml:space="preserve">
+    <value>Số tiền gốc</value>
+  </data>
+  <data name="Debts.PayDialog.Interest" xml:space="preserve">
+    <value>Lãi / phí (tùy chọn)</value>
+  </data>
+  <data name="Debts.PayDialog.IncrementInstallment" xml:space="preserve">
+    <value>Đánh dấu hoàn thành +1 kỳ trả góp</value>
+  </data>
+  <data name="Debts.PayDialog.Title" xml:space="preserve">
+    <value>Thanh toán — {0}</value>
+  </data>
+  <data name="Debts.PayAction" xml:space="preserve">
+    <value>Thanh toán</value>
+  </data>
+  <data name="Debts.PayDialog.NotePrefix" xml:space="preserve">
+    <value>Thanh toán {0}</value>
+  </data>
+  <data name="Forecast.DeleteScenarioTitle" xml:space="preserve">
+    <value>Xóa kịch bản?</value>
+  </data>
+  <data name="Forecast.DeleteScenarioMsg" xml:space="preserve">
+    <value>Thao tác này sẽ xóa vĩnh viễn kịch bản giả định đang chọn.</value>
+  </data>
+  <data name="Forecast.Dialog.StartMonth" xml:space="preserve">
+    <value>Tháng bắt đầu (YYYY-MM)</value>
+  </data>
+  <data name="Receipts.OpenPdfTitle" xml:space="preserve">
+    <value>Mở hóa đơn PDF</value>
+  </data>
+  <data name="Receipts.OpenPdfMessage" xml:space="preserve">
+    <value>Tài liệu PDF đã được giải mã an toàn. Bạn có muốn mở bằng trình đọc PDF mặc định của Windows không?</value>
+  </data>
+  <data name="Receipts.OpenPdfAction" xml:space="preserve">
+    <value>Mở PDF</value>
+  </data>
+  <data name="Receipts.NoEntriesTitle" xml:space="preserve">
+    <value>Chưa có giao dịch</value>
+  </data>
+  <data name="Receipts.NoEntriesMsg" xml:space="preserve">
+    <value>Vui lòng ghi nhận ít nhất 1 giao dịch trong Sổ cái trước khi đính kèm hóa đơn.</value>
+  </data>
+  <data name="Import.Error.ColumnOutOfRange" xml:space="preserve">
+    <value>Chỉ số cột nằm ngoài phạm vi dòng dữ liệu.</value>
+  </data>
+  <data name="Recurring.PauseBtn" xml:space="preserve">
+    <value>Tạm dừng</value>
+  </data>
+  <data name="Recurring.ResumeBtn" xml:space="preserve">
+    <value>Tiếp tục</value>
+  </data>
+  <data name="Recurring.EditRule" xml:space="preserve">
+    <value>Sửa lịch định kỳ</value>
+  </data>
+  <data name="Recurring.Dialog.Name" xml:space="preserve">
+    <value>Tên khoản định kỳ</value>
+  </data>
+  <data name="Recurring.Dialog.NamePlaceholder" xml:space="preserve">
+    <value>Tiền nhà / Internet / Netflix...</value>
+  </data>
+  <data name="Recurring.Dialog.Frequency" xml:space="preserve">
+    <value>Chu kỳ lặp</value>
+  </data>
+  <data name="Recurring.Dialog.NextDue" xml:space="preserve">
+    <value>Ngày đến hạn tiếp theo</value>
+  </data>
+  <data name="Recurring.Dialog.FromAccount" xml:space="preserve">
+    <value>Thanh toán từ tài khoản</value>
+  </data>
+  <data name="Recurring.Dialog.AutoExpenseOffset" xml:space="preserve">
+    <value>Tự động ghi vào Chi tiêu (mặc định)</value>
+  </data>
+  <data name="Recurring.Dialog.ToAccount" xml:space="preserve">
+    <value>Tài khoản nhận / đối ứng</value>
+  </data>
+  <data name="Recurring.Dialog.NoCategory" xml:space="preserve">
+    <value>Không gắn danh mục</value>
+  </data>
+  <data name="Recurring.Err.NameRequired" xml:space="preserve">
+    <value>Vui lòng nhập tên khoản định kỳ.</value>
+  </data>
 </root>

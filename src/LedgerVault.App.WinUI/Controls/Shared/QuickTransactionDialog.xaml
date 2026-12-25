@@ -80,6 +80,15 @@
                       Visibility="Collapsed"
                       SelectionChanged="OnDestinationAccountChanged" />
 
+            <!-- Cross-Currency Transfer Amount (only shown when From.Currency != To.Currency) -->
+            <StackPanel x:Name="FxTransferPanel" Spacing="4" Visibility="Collapsed">
+                <ui:CurrencyInput x:Name="DestAmountInput" CurrencyCode="USD" />
+                <TextBlock x:Name="FxRatePreviewText"
+                           Style="{StaticResource TabularValueTextStyle}"
+                           FontSize="11.5"
+                           Foreground="{ThemeResource Brush.Text.Secondary}" />
+            </StackPanel>
+
             <!-- Friendly guard when Transfer mode has < 2 wallet accounts -->
             <StackPanel x:Name="TransferNeedTwoWalletsPanel" Spacing="6" Visibility="Collapsed">
                 <shared:NoticeStrip x:Name="NeedTwoWalletsStrip"
@@ -122,42 +131,77 @@
 
             <!-- Category (Expense/Income mode only) + Quick-create inline -->
             <StackPanel x:Name="CategorySection" Spacing="6">
-                <Grid ColumnSpacing="6">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <ComboBox x:Name="CategoryCombo"
-                              Grid.Column="0"
-                              Style="{StaticResource LedgerComboBoxStyle}"
-                              HorizontalAlignment="Stretch" />
-                    <Button x:Name="QuickAddCategoryButton"
-                            Grid.Column="1"
-                            Style="{StaticResource LedgerButtonStyle}"
-                            VerticalAlignment="Bottom"
-                            MinHeight="34"
-                            Padding="10,0"
-                            Click="OnToggleQuickCategoryClick">
-                        <FontIcon Glyph="&#xE710;" FontSize="12" />
-                    </Button>
-                </Grid>
+                <CheckBox x:Name="SplitModeCheckBox"
+                          Checked="OnSplitModeToggled"
+                          Unchecked="OnSplitModeToggled" />
 
-                <Grid x:Name="QuickCategoryRow" Visibility="Collapsed" ColumnSpacing="6">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <TextBox x:Name="NewCategoryNameBox"
-                             Grid.Column="0"
-                             Style="{StaticResource LedgerTextBoxStyle}" />
-                    <Button Grid.Column="1"
-                            Style="{StaticResource LedgerPrimaryButtonStyle}"
-                            MinHeight="34"
-                            Padding="12,0"
-                            Click="OnCreateQuickCategoryClick">
-                        <TextBlock x:Name="CreateQuickCatBtnText" FontSize="12" />
-                    </Button>
-                </Grid>
+                <StackPanel x:Name="SingleCategoryRow" Spacing="6">
+                    <Grid ColumnSpacing="6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <ComboBox x:Name="CategoryCombo"
+                                  Grid.Column="0"
+                                  Style="{StaticResource LedgerComboBoxStyle}"
+                                  HorizontalAlignment="Stretch" />
+                        <Button x:Name="QuickAddCategoryButton"
+                                Grid.Column="1"
+                                Style="{StaticResource LedgerButtonStyle}"
+                                VerticalAlignment="Bottom"
+                                MinHeight="34"
+                                Padding="10,0"
+                                Click="OnToggleQuickCategoryClick">
+                            <FontIcon Glyph="&#xE710;" FontSize="12" />
+                        </Button>
+                    </Grid>
+
+                    <Grid x:Name="QuickCategoryRow" Visibility="Collapsed" ColumnSpacing="6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox x:Name="NewCategoryNameBox"
+                                 Grid.Column="0"
+                                 Style="{StaticResource LedgerTextBoxStyle}" />
+                        <Button Grid.Column="1"
+                                Style="{StaticResource LedgerPrimaryButtonStyle}"
+                                MinHeight="34"
+                                Padding="12,0"
+                                Click="OnCreateQuickCategoryClick">
+                            <TextBlock x:Name="CreateQuickCatBtnText" FontSize="12" />
+                        </Button>
+                    </Grid>
+                </StackPanel>
+
+                <!-- Split Transaction Lines (shown when SplitModeCheckBox is checked) -->
+                <StackPanel x:Name="SplitLinesSection" Spacing="6" Visibility="Collapsed">
+                    <StackPanel x:Name="SplitRowsPanel" Spacing="6" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Button x:Name="AddSplitRowBtn"
+                                Grid.Column="0"
+                                Style="{StaticResource LedgerButtonStyle}"
+                                MinHeight="30"
+                                Padding="10,0"
+                                Click="OnAddSplitRowClick">
+                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                <FontIcon Glyph="&#xE710;" FontSize="11" />
+                                <TextBlock x:Name="AddSplitRowText" FontSize="12" />
+                            </StackPanel>
+                        </Button>
+                        <TextBlock x:Name="SplitRemainingText"
+                                   Grid.Column="1"
+                                   Style="{StaticResource TabularValueTextStyle}"
+                                   FontSize="12"
+                                   VerticalAlignment="Center"
+                                   HorizontalAlignment="Right"
+                                   Foreground="{ThemeResource Brush.Text.Secondary}" />
+                    </Grid>
+                </StackPanel>
             </StackPanel>
 
             <!-- Description & Notes -->

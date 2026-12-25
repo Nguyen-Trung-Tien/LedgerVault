@@ -14,7 +14,7 @@ public sealed record ImportPreviewRowDisplay(
     string FormattedAmount,
     string? ErrorReason);
 
-public sealed partial class ImportWizardViewModel : ObservableObject
+public sealed partial class ImportWizardViewModel : ObservableObject, IDisposable
 {
     private readonly IStatementImportService _importService;
     private readonly IAccountService _accountService;
@@ -71,6 +71,23 @@ public sealed partial class ImportWizardViewModel : ObservableObject
         _taskRunner = taskRunner;
         _loc = loc;
         _toast = toast;
+        _vaultService.ActiveVaultChanged += OnActiveVaultChanged;
+    }
+
+    private void OnActiveVaultChanged(object? sender, string vaultId)
+    {
+        _lastPreview = null;
+        _allPreviewRows.Clear();
+        PreviewRows.Clear();
+        HasPreview = false;
+        TotalPreviewCount = 0;
+        SummaryText = string.Empty;
+        _ = LoadMetadataAsync();
+    }
+
+    public void Dispose()
+    {
+        _vaultService.ActiveVaultChanged -= OnActiveVaultChanged;
     }
 
     private string ActiveVaultId => string.IsNullOrWhiteSpace(_vaultService.ActiveVaultId) ? "default" : _vaultService.ActiveVaultId;

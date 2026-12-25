@@ -78,6 +78,22 @@
                                                                 <Run Text="{x:Bind FormattedLimit}" />
                                                             </TextBlock>
                                                         </StackPanel>
+                                                        <Button Style="{StaticResource LedgerPrimaryButtonStyle}"
+                                                                MinHeight="30" Height="30" MinWidth="32" Padding="8,0"
+                                                                VerticalAlignment="Center"
+                                                                Tag="{x:Bind}"
+                                                                Click="OnPayDebtClick"
+                                                                ToolTipService.ToolTip="Thanh toán">
+                                                            <FontIcon Glyph="&#xE8C7;" FontSize="12" />
+                                                        </Button>
+                                                        <Button Style="{StaticResource LedgerButtonStyle}"
+                                                                MinHeight="30" Height="30" MinWidth="32" Padding="0"
+                                                                VerticalAlignment="Center"
+                                                                Tag="{x:Bind}"
+                                                                Click="OnEditDebtClick"
+                                                                ToolTipService.ToolTip="Sửa">
+                                                            <FontIcon Glyph="&#xE70F;" FontSize="12" />
+                                                        </Button>
                                                         <Button Style="{StaticResource LedgerDangerButtonStyle}"
                                                                 MinHeight="30" Height="30" MinWidth="32" Padding="0"
                                                                 VerticalAlignment="Center"

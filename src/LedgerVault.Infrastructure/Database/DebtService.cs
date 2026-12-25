@@ -1,6 +1,7 @@
 using System.Globalization;
 using LedgerVault.Application.Common;
 using LedgerVault.Application.Interfaces;
+using LedgerVault.Domain.Entities;
 using LedgerVault.Domain.Enums;
 using Microsoft.Extensions.Logging;
 
@@ -65,13 +66,14 @@ public sealed class DebtService(
 
             foreach (var acc in liabilityAccounts)
             {
-                var bal = Math.Abs(acc.CurrentBalanceMinor);
+                var bal = Math.Max(0L, acc.CurrentBalanceMinor);
                 var hasProf = profiles.TryGetValue(acc.Account.Id, out var prof);
                 var limit = hasProf ? prof.Limit : 0L;
                 var stmtDay = hasProf ? prof.StmtDay : 20;
                 var dueDay = hasProf ? prof.DueDay : 5;
                 var apr = hasProf ? prof.Apr : 18m;
-                var minPay = hasProf && prof.MinPay > 0 ? prof.MinPay : Math.Max(100_000L, bal / 20);
+                var minFloor = string.Equals(acc.Account.Currency, "USD", StringComparison.OrdinalIgnoreCase) ? 2_500L : 100_000L;
+                var minPay = hasProf && prof.MinPay > 0 ? prof.MinPay : Math.Max(minFloor, bal / 20);
 
                 debts.Add(new DebtItemOverview(
                     AccountId: acc.Account.Id,
@@ -108,7 +110,16 @@ public sealed class DebtService(
                 }
             }
 
-            var comparison = SimulatePayoffComparison(debts, Math.Max(0L, extraMonthlyPaymentMinor));
+            var debtsInBase = debts
+                .Select(d => d with
+                {
+                    CurrentBalanceMinor = ConvertToBaseMinor(d.CurrentBalanceMinor, d.Currency, baseCurrency, fxRates),
+                    MinimumPaymentMinor = ConvertToBaseMinor(d.MinimumPaymentMinor, d.Currency, baseCurrency, fxRates),
+                    Currency = baseCurrency
+                })
+                .ToList();
+
+            var comparison = SimulatePayoffComparison(debtsInBase, Math.Max(0L, extraMonthlyPaymentMinor));
             return Result<DebtDashboardOverview>.Ok(new DebtDashboardOverview(
                 BaseCurrency: baseCurrency,
                 TotalDebtMinor: debts.Sum(d => ConvertToBaseMinor(d.CurrentBalanceMinor, d.Currency, baseCurrency, fxRates)),
@@ -198,6 +209,156 @@ public sealed class DebtService(
             await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
 
             return Result<Unit>.Ok(Unit.Value);
+        }
+        finally
+        {
+            connectionFactory.WriteGate.Release();
+        }
+    }
+
+    public async Task<Result<JournalEntry>> RecordDebtPaymentAsync(
+        RecordDebtPaymentRequest request,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(request.VaultId)
+            || string.IsNullOrWhiteSpace(request.DebtAccountId)
+            || string.IsNullOrWhiteSpace(request.PaymentAccountId))
+        {
+            return Result<JournalEntry>.Fail(ErrorCodes.ValidationRequired, ErrorI18nKeys.ValidationRequired);
+        }
+
+        if (string.Equals(request.DebtAccountId, request.PaymentAccountId, StringComparison.Ordinal))
+        {
+            return Result<JournalEntry>.Fail(ErrorCodes.ValidationRequired, ErrorI18nKeys.ValidationRequired);
+        }
+
+        if (request.PrincipalMinor <= 0 || request.InterestMinor < 0)
+        {
+            return Result<JournalEntry>.Fail(ErrorCodes.ValidationInvalidAmount, ErrorI18nKeys.ValidationInvalidAmount);
+        }
+
+        var totalPayment = checked(request.PrincipalMinor + request.InterestMinor);
+        var now = DateTimeOffset.UtcNow.ToString("O");
+        var entryId = $"je_{Guid.NewGuid():N}";
+        var desc = string.IsNullOrWhiteSpace(request.Notes) ? "Debt / Card Payment" : request.Notes.Trim();
+
+        await connectionFactory.WriteGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var connRes = await connectionFactory.OpenVaultConnectionAsync(request.VaultId, ct).ConfigureAwait(false);
+            if (!connRes.IsSuccess || connRes.Value is null)
+            {
+                return Result<JournalEntry>.Fail(
+                    connRes.Error ?? new AppError(ErrorCodes.InternalUnexpected, ErrorI18nKeys.InternalUnexpected));
+            }
+
+            await using var conn = connRes.Value;
+            await using var tx = (Microsoft.Data.Sqlite.SqliteTransaction)await conn.BeginTransactionAsync(ct).ConfigureAwait(false);
+
+            var lines = new List<(string AccountId, string Direction, long AmountMinor, string Memo)>
+            {
+                (request.DebtAccountId, "DEBIT", request.PrincipalMinor, "Principal payment"),
+                (request.PaymentAccountId, "CREDIT", totalPayment, "Debt payment outflow")
+            };
+
+            if (request.InterestMinor > 0)
+            {
+                string? interestAccountId = request.InterestExpenseAccountId;
+                if (string.IsNullOrWhiteSpace(interestAccountId))
+                {
+                    await using var findExp = conn.CreateCommand();
+                    findExp.Transaction = tx;
+                    findExp.CommandText = "SELECT id FROM accounts WHERE type = 'EXPENSE' AND UPPER(currency) = UPPER(@cur) LIMIT 1;";
+                    findExp.Parameters.AddWithValue("@cur", request.Currency);
+                    interestAccountId = await findExp.ExecuteScalarAsync(ct).ConfigureAwait(false) as string;
+                }
+
+                if (string.IsNullOrWhiteSpace(interestAccountId))
+                {
+                    await tx.RollbackAsync(ct).ConfigureAwait(false);
+                    return Result<JournalEntry>.Fail(ErrorCodes.ValidationRequired, ErrorI18nKeys.ValidationRequired);
+                }
+
+                lines.Add((interestAccountId, "DEBIT", request.InterestMinor, "Interest / Fee"));
+            }
+
+            await using (var jeCmd = conn.CreateCommand())
+            {
+                jeCmd.Transaction = tx;
+                jeCmd.CommandText = """
+                    INSERT INTO journal_entries (
+                        id, entry_date, description, status, entry_type,
+                        notes, version, created_at, updated_at
+                    ) VALUES (
+                        @id, @date, @desc, 'POSTED', @type,
+                        @notes, 1, @now, @now
+                    );
+                    """;
+                jeCmd.Parameters.AddWithValue("@id", entryId);
+                jeCmd.Parameters.AddWithValue("@date", request.EntryDate);
+                jeCmd.Parameters.AddWithValue("@desc", desc);
+                jeCmd.Parameters.AddWithValue("@type", lines.Count > 2 ? "SPLIT" : "TRANSFER");
+                jeCmd.Parameters.AddWithValue("@notes", (object?)request.Notes ?? DBNull.Value);
+                jeCmd.Parameters.AddWithValue("@now", now);
+                await jeCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+
+            foreach (var line in lines)
+            {
+                await using var jlCmd = conn.CreateCommand();
+                jlCmd.Transaction = tx;
+                jlCmd.CommandText = """
+                    INSERT INTO journal_lines (
+                        id, entry_id, account_id, category_id, direction,
+                        amount_minor, currency, base_amount_minor, exchange_rate_snapshot, memo
+                    ) VALUES (
+                        @id, @eid, @aid, NULL, @dir,
+                        @amt, @cur, @amt, '1', @memo
+                    );
+                    """;
+                jlCmd.Parameters.AddWithValue("@id", $"jl_{Guid.NewGuid():N}");
+                jlCmd.Parameters.AddWithValue("@eid", entryId);
+                jlCmd.Parameters.AddWithValue("@aid", line.AccountId);
+                jlCmd.Parameters.AddWithValue("@dir", line.Direction);
+                jlCmd.Parameters.AddWithValue("@amt", line.AmountMinor);
+                jlCmd.Parameters.AddWithValue("@cur", request.Currency.ToUpperInvariant());
+                jlCmd.Parameters.AddWithValue("@memo", line.Memo);
+                await jlCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+
+            if (request.IncrementInstallment)
+            {
+                await using var incCmd = conn.CreateCommand();
+                incCmd.Transaction = tx;
+                incCmd.CommandText = """
+                    UPDATE debt_profiles
+                    SET paid_installments = CASE
+                        WHEN total_installments > 0 AND paid_installments < total_installments THEN paid_installments + 1
+                        ELSE paid_installments
+                    END
+                    WHERE account_id = @aid;
+                    """;
+                incCmd.Parameters.AddWithValue("@aid", request.DebtAccountId);
+                await incCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+
+            await tx.CommitAsync(ct).ConfigureAwait(false);
+            return Result<JournalEntry>.Ok(new JournalEntry(
+                entryId,
+                request.EntryDate,
+                desc,
+                EntryStatus.Posted,
+                lines.Count > 2 ? EntryType.Split : EntryType.Transfer,
+                null, null, null, null,
+                request.Notes,
+                1,
+                now,
+                now));
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Failed to record debt payment for {AccountId}.", request.DebtAccountId);
+            return Result<JournalEntry>.Fail(ErrorCodes.InternalUnexpected, ErrorI18nKeys.InternalUnexpected);
         }
         finally
         {
