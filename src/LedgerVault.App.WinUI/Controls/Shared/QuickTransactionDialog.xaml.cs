@@ -60,7 +60,7 @@ public sealed partial class QuickTransactionDialog : ContentDialog
         dlg._isEditMode = true;
         dlg._editingEntryId = entry.Id;
         dlg._editingEntryVersion = entry.Version;
-        if (DateTimeOffset.TryParseExact(entry.EntryDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt))
+        if (DateOnly.TryParseExact(entry.EntryDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt))
         {
             dlg.EntryDatePicker.Date = dt;
         }
@@ -91,7 +91,7 @@ public sealed partial class QuickTransactionDialog : ContentDialog
 
         InitializeComponent();
         ApplyLocalizedText();
-        EntryDatePicker.Date = DateTimeOffset.Now;
+        EntryDatePicker.Date = DateOnly.FromDateTime(DateTime.Now);
 
         if (!string.IsNullOrWhiteSpace(prefillDescription))
         {
@@ -262,8 +262,6 @@ public sealed partial class QuickTransactionDialog : ContentDialog
         AddSplitRowText.Text = _loc.GetString("QuickTx.AddSplitLine", "Thêm dòng chia");
         NewCategoryNameBox.PlaceholderText = _loc.GetString("QuickTx.NewCategoryPlaceholder", "Tên danh mục mới...");
         CreateQuickCatBtnText.Text = _loc.GetString("Common.Add", "Thêm");
-        QuickTodayBtn.Content = _loc.GetString("QuickTx.Today", "Hôm nay");
-        QuickYesterdayBtn.Content = _loc.GetString("QuickTx.Yesterday", "Hôm qua");
         DescriptionBox.Header = _loc.GetString("Transactions.DescriptionLabel", "Mô tả");
         DescriptionBox.PlaceholderText = _loc.GetString("QuickTx.DescriptionPlaceholder", "Ví dụ: Ăn trưa, Lương tháng...");
         NotesBox.Header = _loc.GetString("QuickTx.Notes", "Ghi chú (tùy chọn)");
@@ -385,10 +383,6 @@ public sealed partial class QuickTransactionDialog : ContentDialog
             CategoryCombo.SelectedIndex = idx >= 0 ? idx : 0;
         }
     }
-
-    private void OnQuickTodayClick(object sender, RoutedEventArgs e) => EntryDatePicker.Date = DateTimeOffset.Now;
-
-    private void OnQuickYesterdayClick(object sender, RoutedEventArgs e) => EntryDatePicker.Date = DateTimeOffset.Now.AddDays(-1);
 
     private void OnDescriptionTextChanged(AutoSuggestBox sender, AutoSuggestBoxTextChangedEventArgs args)
     {
@@ -786,7 +780,7 @@ public sealed partial class QuickTransactionDialog : ContentDialog
         }
 
         var currency = primaryOpt.Value.Account.Currency;
-        var entryDate = (EntryDatePicker.Date ?? DateTimeOffset.Now).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var entryDate = EntryDatePicker.IsoDate;
         var notes = string.IsNullOrWhiteSpace(NotesBox.Text) ? null : NotesBox.Text.Trim();
 
         var deferral = args.GetDeferral();

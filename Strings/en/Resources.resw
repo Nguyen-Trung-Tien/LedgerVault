@@ -1091,4 +1091,16 @@
   <data name="Accounts.Batch.PartialReport" xml:space="preserve">
     <value>Created {0}/{1} wallets · Skipped {2} duplicate or invalid rows.</value>
   </data>
+  <data name="Date.Today" xml:space="preserve">
+    <value>Today</value>
+  </data>
+  <data name="Date.Yesterday" xml:space="preserve">
+    <value>Yesterday</value>
+  </data>
+  <data name="Date.LastWeek" xml:space="preserve">
+    <value>-7d</value>
+  </data>
+  <data name="Date.MonthStart" xml:space="preserve">
+    <value>Month start</value>
+  </data>
 </root>

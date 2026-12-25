@@ -243,7 +243,7 @@ public sealed partial class DebtsPage : Page, IPageShortcutTarget
         var principalInput = new Controls.UI.CurrencyInput { Header = _loc.GetString("Debts.PayDialog.Principal", "Số tiền gốc"), CurrencyCode = debt.Currency };
         principalInput.SetMinorValue(Math.Max(0, Math.Min(debt.RawBalanceMinor, debt.RawMinPaymentMinor > 0 ? debt.RawMinPaymentMinor : debt.RawBalanceMinor)));
         var interestInput = new Controls.UI.CurrencyInput { Header = _loc.GetString("Debts.PayDialog.Interest", "Lãi / phí (tùy chọn)"), CurrencyCode = debt.Currency };
-        var datePicker = new CalendarDatePicker { Header = _loc.GetString("QuickTx.Date", "Ngày thanh toán"), Date = DateTimeOffset.Now, HorizontalAlignment = HorizontalAlignment.Stretch };
+        var datePicker = new Controls.UI.SmartDateInput { Header = _loc.GetString("QuickTx.Date", "Ngày thanh toán"), Date = DateOnly.FromDateTime(DateTime.Now) };
         var incInstCheck = new CheckBox
         {
             Content = _loc.GetString("Debts.PayDialog.IncrementInstallment", "Đánh dấu hoàn thành +1 kỳ trả góp"),
@@ -274,7 +274,7 @@ public sealed partial class DebtsPage : Page, IPageShortcutTarget
             && principalInput.TryParseMinor(out var principalMinor) && principalMinor > 0)
         {
             interestInput.TryParseMinor(out var interestMinor);
-            var entryDate = (datePicker.Date ?? DateTimeOffset.Now).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+            var entryDate = datePicker.IsoDate;
             var vaultId = string.IsNullOrWhiteSpace(_vaultService.ActiveVaultId) ? "default" : _vaultService.ActiveVaultId;
             await ViewModel.RecordPaymentAsync(new RecordDebtPaymentRequest(
                 VaultId: vaultId,

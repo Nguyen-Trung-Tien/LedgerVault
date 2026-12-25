@@ -192,14 +192,13 @@ public sealed partial class RecurringPage : Page, IPageShortcutTarget
             HorizontalAlignment = HorizontalAlignment.Stretch
         };
 
-        var initialDate = editing is not null && DateTimeOffset.TryParseExact(editing.NextDueDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsedDue)
+        var initialDate = editing is not null && DateOnly.TryParseExact(editing.NextDueDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsedDue)
             ? parsedDue
-            : DateTimeOffset.Now;
-        var duePicker = new CalendarDatePicker
+            : DateOnly.FromDateTime(DateTime.Now);
+        var duePicker = new SmartDateInput
         {
             Header = _loc.GetString("Recurring.Dialog.NextDue", "Ngày đến hạn tiếp theo"),
-            Date = initialDate,
-            HorizontalAlignment = HorizontalAlignment.Stretch
+            Date = initialDate
         };
 
         var fromIdx = editing is not null
@@ -332,7 +331,7 @@ public sealed partial class RecurringPage : Page, IPageShortcutTarget
                     return;
                 }
 
-                var dueDate = DateOnly.FromDateTime((duePicker.Date ?? DateTimeOffset.Now).DateTime);
+                var dueDate = duePicker.Date;
                 var freq = (freqCombo.SelectedItem as FreqOption)?.Value ?? RecurringFrequency.Monthly;
                 var selectedCatId = (categoryCombo.SelectedItem as CategoryChoice)?.Id;
                 var vaultId = string.IsNullOrWhiteSpace(_vaultService.ActiveVaultId) ? "default" : _vaultService.ActiveVaultId;

@@ -132,11 +132,10 @@ public sealed partial class AssetsPage : Page, IPageShortcutTarget
         rateBox.SetPresets(4.5m, 5.5m, 6m, 7m);
         var termBox = new Controls.UI.SmartNumberInput { Header = _loc.GetString("Savings.Dialog.TermMonths", "Kỳ hạn (tháng, 0 = không kỳ hạn)"), Minimum = 0, Maximum = 120, DefaultValue = 6, IsInteger = true, Value = sp?.TermMonths ?? 6, Suffix = "T" };
         termBox.SetPresets(1, 3, 6, 12, 24);
-        var startPicker = new CalendarDatePicker
+        var startPicker = new Controls.UI.SmartDateInput
         {
             Header = _loc.GetString("Savings.Dialog.StartDate", "Ngày gửi"),
-            Date = sp is not null && DateTimeOffset.TryParseExact(sp.StartDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var sd) ? sd : DateTimeOffset.Now,
-            HorizontalAlignment = HorizontalAlignment.Stretch
+            Date = sp is not null && DateOnly.TryParseExact(sp.StartDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var sd) ? sd : DateOnly.FromDateTime(DateTime.Now)
         };
         var rolloverCombo = new ComboBox
         {
@@ -179,7 +178,7 @@ public sealed partial class AssetsPage : Page, IPageShortcutTarget
         {
             var vaultSvc = App.Services.GetRequiredService<IVaultService>();
             var vaultId = string.IsNullOrWhiteSpace(vaultSvc.ActiveVaultId) ? "default" : vaultSvc.ActiveVaultId;
-            var startDate = (startPicker.Date ?? DateTimeOffset.Now).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            var startDate = startPicker.IsoDate;
             var rollover = rolloverCombo.SelectedIndex switch
             {
                 1 => SavingsRolloverMode.PrincipalOnly,
@@ -242,11 +241,10 @@ public sealed partial class AssetsPage : Page, IPageShortcutTarget
             HorizontalAlignment = HorizontalAlignment.Stretch
         };
 
-        var datePicker = new CalendarDatePicker
+        var datePicker = new Controls.UI.SmartDateInput
         {
             Header = _loc.GetString("Savings.Settle.Date", "Ngày thực hiện"),
-            Date = DateTimeOffset.Now,
-            HorizontalAlignment = HorizontalAlignment.Stretch
+            Date = DateOnly.FromDateTime(DateTime.Now)
         };
 
         var interestInput = new Controls.UI.CurrencyInput
@@ -261,7 +259,7 @@ public sealed partial class AssetsPage : Page, IPageShortcutTarget
             payoutCombo.Visibility = isRolloverBoth ? Visibility.Collapsed : Visibility.Visible;
             if (sp is null) return;
             var principal = sp.PrincipalMinor > 0 ? sp.PrincipalMinor : Math.Max(0L, holding.RawBookValueMinor);
-            var settleDate = DateOnly.FromDateTime((datePicker.Date ?? DateTimeOffset.Now).DateTime);
+            var settleDate = datePicker.Date;
             if (modeCombo.SelectedIndex == 3 && DateOnly.TryParseExact(sp.StartDate, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var sd))
             {
                 var elapsedDays = Math.Max(0, settleDate.DayNumber - sd.DayNumber);
@@ -312,7 +310,7 @@ public sealed partial class AssetsPage : Page, IPageShortcutTarget
                 return;
             }
             interestInput.TryParseMinor(out var actualInterest);
-            var settleDate = (datePicker.Date ?? DateTimeOffset.Now).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            var settleDate = datePicker.IsoDate;
 
             await ViewModel.SettleSavingsAsync(new SettleSavingsRequest(
                 vaultId,

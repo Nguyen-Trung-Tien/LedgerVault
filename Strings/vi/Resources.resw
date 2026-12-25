@@ -1091,4 +1091,16 @@
   <data name="Accounts.Batch.PartialReport" xml:space="preserve">
     <value>Đã tạo {0}/{1} ví thành công · Bỏ qua {2} ví trùng hoặc lỗi.</value>
   </data>
+  <data name="Date.Today" xml:space="preserve">
+    <value>Hôm nay</value>
+  </data>
+  <data name="Date.Yesterday" xml:space="preserve">
+    <value>Hôm qua</value>
+  </data>
+  <data name="Date.LastWeek" xml:space="preserve">
+    <value>-7N</value>
+  </data>
+  <data name="Date.MonthStart" xml:space="preserve">
+    <value>Đầu tháng</value>
+  </data>
 </root>

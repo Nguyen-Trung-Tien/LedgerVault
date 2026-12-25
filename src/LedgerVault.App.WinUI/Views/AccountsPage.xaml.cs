@@ -335,11 +335,10 @@ public sealed partial class AccountsPage : Page, IPageShortcutTarget
             Suffix = "T"
         };
         savTermBox.SetPresets(1, 3, 6, 12, 24);
-        var savStartPicker = new CalendarDatePicker
+        var savStartPicker = new Controls.UI.SmartDateInput
         {
             Header = _loc.GetString("Savings.Dialog.StartDate", "Ngày gửi"),
-            Date = DateTimeOffset.Now,
-            HorizontalAlignment = HorizontalAlignment.Stretch
+            Date = DateOnly.FromDateTime(DateTime.Now)
         };
         var savRolloverCombo = new ComboBox
         {
@@ -582,7 +581,7 @@ public sealed partial class AccountsPage : Page, IPageShortcutTarget
                     var annualRate = savRateBox.Value;
                     var earlyRate = savEarlyRateBox.Value;
                     var termMonths = Math.Max(0, savTermBox.IntValue);
-                    var startDate = (savStartPicker.Date ?? DateTimeOffset.Now).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                    var startDate = savStartPicker.IsoDate;
                     var rollover = savRolloverCombo.SelectedIndex switch
                     {
                         1 => SavingsRolloverMode.PrincipalOnly,

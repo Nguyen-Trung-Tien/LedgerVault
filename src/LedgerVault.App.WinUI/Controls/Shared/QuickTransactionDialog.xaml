@@ -64,19 +64,12 @@
             <ui:CurrencyInput x:Name="AmountInput" CurrencyCode="VND" ShowQuickChips="True" />
 
             <!-- Accounts & Date -->
-            <layout:ResponsiveFormGrid Columns="2" CollapseWidth="380" ColumnSpacing="10" RowSpacing="10">
+            <layout:ResponsiveFormGrid Columns="2" CollapseWidth="420" ColumnSpacing="10" RowSpacing="10">
                 <ComboBox x:Name="PrimaryAccountCombo"
                           Style="{StaticResource LedgerComboBoxStyle}"
                           HorizontalAlignment="Stretch"
                           SelectionChanged="OnPrimaryAccountChanged" />
-                <StackPanel Spacing="4">
-                    <CalendarDatePicker x:Name="EntryDatePicker"
-                                        HorizontalAlignment="Stretch" />
-                    <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right">
-                        <Button x:Name="QuickTodayBtn" Style="{StaticResource LedgerButtonStyle}" MinHeight="22" Height="22" Padding="7,0" FontSize="11" CornerRadius="4" BorderThickness="1" Click="OnQuickTodayClick" />
-                        <Button x:Name="QuickYesterdayBtn" Style="{StaticResource LedgerButtonStyle}" MinHeight="22" Height="22" Padding="7,0" FontSize="11" CornerRadius="4" BorderThickness="1" Click="OnQuickYesterdayClick" />
-                    </StackPanel>
-                </StackPanel>
+                <ui:SmartDateInput x:Name="EntryDatePicker" ShowQuickChips="True" />
             </layout:ResponsiveFormGrid>
 
             <!-- Destination Account (Transfer mode only) -->
