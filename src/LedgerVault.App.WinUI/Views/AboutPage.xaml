@@ -17,33 +17,25 @@
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
 
-                    <!-- Logo 64x64 with subtle ambient halo -->
-                    <Grid Grid.Column="0" Width="80" Height="80" VerticalAlignment="Center">
-                        <Ellipse Width="80"
-                                 Height="80"
+                    <!-- Logo 72x72 supersampled (192px decode) with subtle ambient halo, no clipping double-border -->
+                    <Grid Grid.Column="0" Width="88" Height="88" VerticalAlignment="Center">
+                        <Ellipse Width="88"
+                                 Height="88"
                                  Fill="{ThemeResource Brush.Glow.EmeraldHalo}" />
-                        <Border Width="68"
-                                Height="68"
-                                CornerRadius="{StaticResource Radius.LG}"
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Center"
-                                Background="{ThemeResource Brush.Surface.L3}"
-                                BorderBrush="{ThemeResource Brush.Border.Hairline}"
-                                BorderThickness="1"
-                                Padding="2">
-                            <Image Width="64"
-                                   Height="64"
-                                   Stretch="Uniform"
-                                   UseLayoutRounding="True"
-                                   AutomationProperties.Name="LedgerVault Logo">
-                                <Image.Source>
-                                    <BitmapImage UriSource="ms-appx:///Assets/logo-mark-512.png"
-                                                 DecodePixelType="Logical"
-                                                 DecodePixelWidth="64"
-                                                 DecodePixelHeight="64" />
-                                </Image.Source>
-                            </Image>
-                        </Border>
+                        <Image Width="72"
+                               Height="72"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center"
+                               Stretch="Uniform"
+                               UseLayoutRounding="True"
+                               AutomationProperties.Name="LedgerVault Logo">
+                            <Image.Source>
+                                <BitmapImage UriSource="ms-appx:///Assets/logo-mark-512.png"
+                                             DecodePixelType="Physical"
+                                             DecodePixelWidth="192"
+                                             DecodePixelHeight="192" />
+                            </Image.Source>
+                        </Image>
                     </Grid>
 
                     <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Center">

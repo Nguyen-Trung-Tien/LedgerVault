@@ -37,7 +37,7 @@
                           Grid.Row="1"
                           VerticalScrollBarVisibility="Auto"
                           HorizontalScrollBarVisibility="Disabled">
-                <StackPanel Spacing="12" Margin="0,0,4,12" MaxWidth="860" HorizontalAlignment="Left">
+                <StackPanel Spacing="12" Margin="0,0,4,12" MaxWidth="920" HorizontalAlignment="Stretch">
                     <!-- Group 1: Display & Language -->
                     <Border Style="{StaticResource ObsidianCardStyle}" Padding="16,14">
                         <StackPanel Spacing="0">

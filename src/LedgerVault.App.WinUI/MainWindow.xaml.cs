@@ -1118,9 +1118,19 @@ public sealed partial class MainWindow : Window
         _ = _privacyMask.Toggle();
     }
 
+    private bool _isCommandPaletteOpen;
+
     private async Task ShowCommandPaletteAsync()
     {
-        var localizedItems = CommandItems
+        if (_isCommandPaletteOpen || _appLockService.IsLocked || RootGrid.XamlRoot is null)
+        {
+            return;
+        }
+
+        _isCommandPaletteOpen = true;
+        try
+        {
+            var localizedItems = CommandItems
             .Select(i => (i.Tag, Title: _loc.GetString(i.I18nKey, i.FallbackTitle)))
             .ToList();
 
@@ -1179,6 +1189,11 @@ public sealed partial class MainWindow : Window
             {
                 await TryNavigateToAsync(match.Tag);
             }
+        }
+        }
+        finally
+        {
+            _isCommandPaletteOpen = false;
         }
     }
 }

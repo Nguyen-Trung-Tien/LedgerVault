@@ -84,6 +84,8 @@
             <Button x:Name="CommandPaletteTrigger"
                     Grid.Column="1"
                     Style="{StaticResource LedgerButtonStyle}"
+                    IsTabStop="False"
+                    KeyboardAcceleratorPlacementMode="Hidden"
                     HorizontalAlignment="Center"
                     VerticalAlignment="Center"
                     Height="28"
