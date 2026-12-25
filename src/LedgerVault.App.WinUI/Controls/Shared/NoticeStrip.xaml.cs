@@ -66,6 +66,7 @@ public sealed partial class NoticeStrip : UserControl
     public NoticeStrip()
     {
         InitializeComponent();
+        Loaded += (_, _) => ApplyVisualState();
         ActualThemeChanged += (_, _) => ApplyVisualState();
         ApplyVisualState();
     }

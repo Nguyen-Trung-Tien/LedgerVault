@@ -103,30 +103,21 @@ public sealed partial class TransactionsViewModel : ObservableObject, IDisposabl
     private string ActiveVaultId =>
         string.IsNullOrWhiteSpace(_vaultService.ActiveVaultId) ? "default" : _vaultService.ActiveVaultId;
 
-    private void OnActiveVaultChanged(object? sender, string vaultId)
-    {
-        if (!_disposed)
+    private void OnActiveVaultChanged(object? sender, string vaultId) =>
+        UiThread.Run(() =>
         {
-            _bootstrappedVaultId = null;
-            _ = LoadAsync();
-        }
-    }
+            if (!_disposed)
+            {
+                _bootstrappedVaultId = null;
+                _ = LoadAsync();
+            }
+        });
 
-    private void OnLanguageChanged(object? sender, string lang)
-    {
-        if (!_disposed)
-        {
-            _ = LoadAsync();
-        }
-    }
+    private void OnLanguageChanged(object? sender, string lang) =>
+        UiThread.Run(() => { if (!_disposed) _ = LoadAsync(); });
 
-    private void OnMaskChanged(object? sender, bool isMasked)
-    {
-        if (!_disposed)
-        {
-            _ = LoadAsync();
-        }
-    }
+    private void OnMaskChanged(object? sender, bool isMasked) =>
+        UiThread.Run(() => { if (!_disposed) _ = LoadAsync(); });
 
     partial void OnActiveFilterKeyChanged(string value)
     {

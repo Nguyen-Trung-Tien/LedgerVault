@@ -80,22 +80,27 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
     private string ResolveVaultId() =>
         string.IsNullOrWhiteSpace(_vaultService.ActiveVaultId) ? "default" : _vaultService.ActiveVaultId;
 
-    private void OnActiveVaultChanged(object? sender, string vaultId)
-    {
-        _hasLoadedOnce = false;
-        TriggerReload();
-    }
+    private void OnActiveVaultChanged(object? sender, string vaultId) =>
+        UiThread.Run(() =>
+        {
+            if (!_disposed)
+            {
+                _hasLoadedOnce = false;
+                _ = InitializeAsync();
+            }
+        });
 
     private void OnExternalRefreshTrigger(object? sender, string value) => TriggerReload();
     private void OnMaskChanged(object? sender, bool isMasked) => TriggerReload();
 
-    private void TriggerReload()
-    {
-        if (!_disposed)
+    private void TriggerReload() =>
+        UiThread.Run(() =>
         {
-            _ = InitializeAsync();
-        }
-    }
+            if (!_disposed)
+            {
+                _ = InitializeAsync();
+            }
+        });
 
     [RelayCommand]
     public async Task InitializeAsync()

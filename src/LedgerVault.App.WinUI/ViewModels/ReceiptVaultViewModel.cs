@@ -53,12 +53,17 @@ public sealed partial class ReceiptVaultViewModel : ObservableObject, IDisposabl
         _vaultService.ActiveVaultChanged += OnActiveVaultChanged;
     }
 
-    private void OnExternalChanged(object? sender, string value) => _ = LoadAsync();
-    private void OnActiveVaultChanged(object? sender, string vaultId)
-    {
-        _hasLoadedOnce = false;
-        _ = LoadAsync();
-    }
+    private void OnExternalChanged(object? sender, string value) =>
+        UiThread.Run(() => { if (!_disposed) _ = LoadAsync(); });
+    private void OnActiveVaultChanged(object? sender, string vaultId) =>
+        UiThread.Run(() =>
+        {
+            if (!_disposed)
+            {
+                _hasLoadedOnce = false;
+                _ = LoadAsync();
+            }
+        });
 
     public void Dispose()
     {

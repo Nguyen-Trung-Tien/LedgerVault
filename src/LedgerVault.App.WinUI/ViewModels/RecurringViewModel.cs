@@ -84,8 +84,10 @@ public sealed partial class RecurringViewModel : ObservableObject, IDisposable
         _vaultService.ActiveVaultChanged += OnExternalChanged;
     }
 
-    private void OnMaskChanged(object? sender, bool isMasked) => _ = LoadAsync();
-    private void OnExternalChanged(object? sender, string value) => _ = LoadAsync();
+    private void OnMaskChanged(object? sender, bool isMasked) =>
+        UiThread.Run(() => { if (!_disposed) _ = LoadAsync(); });
+    private void OnExternalChanged(object? sender, string value) =>
+        UiThread.Run(() => { if (!_disposed) _ = LoadAsync(); });
 
     public void Dispose()
     {

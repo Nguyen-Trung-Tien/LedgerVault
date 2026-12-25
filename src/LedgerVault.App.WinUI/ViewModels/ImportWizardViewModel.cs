@@ -74,16 +74,17 @@ public sealed partial class ImportWizardViewModel : ObservableObject, IDisposabl
         _vaultService.ActiveVaultChanged += OnActiveVaultChanged;
     }
 
-    private void OnActiveVaultChanged(object? sender, string vaultId)
-    {
-        _lastPreview = null;
-        _allPreviewRows.Clear();
-        PreviewRows.Clear();
-        HasPreview = false;
-        TotalPreviewCount = 0;
-        SummaryText = string.Empty;
-        _ = LoadMetadataAsync();
-    }
+    private void OnActiveVaultChanged(object? sender, string vaultId) =>
+        UiThread.Run(() =>
+        {
+            _lastPreview = null;
+            _allPreviewRows.Clear();
+            PreviewRows.Clear();
+            HasPreview = false;
+            TotalPreviewCount = 0;
+            SummaryText = string.Empty;
+            _ = LoadMetadataAsync();
+        });
 
     public void Dispose()
     {

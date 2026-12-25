@@ -504,11 +504,16 @@ public sealed partial class MainWindow : Window
 
     private void OnThemeApplied(object? sender, ElementTheme theme)
     {
-        DispatcherQueue.TryEnqueue(() => SyncTitleBarTheme(_isWindowActive));
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            ClearPageCache();
+            SyncTitleBarTheme(_isWindowActive);
+        });
     }
 
     private void OnRootActualThemeChanged(FrameworkElement sender, object args)
     {
+        ClearPageCache();
         SyncTitleBarTheme(_isWindowActive);
     }
 

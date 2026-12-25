@@ -70,13 +70,19 @@ public sealed partial class ForecastViewModel : ObservableObject, IDisposable
         _vaultService.ActiveVaultChanged += OnActiveVaultChanged;
     }
 
-    private void OnMaskChanged(object? sender, bool isMasked) => _ = SimulateAsync();
-    private void OnExternalChanged(object? sender, string value) => _ = SimulateAsync();
-    private void OnActiveVaultChanged(object? sender, string vaultId)
-    {
-        _hasLoadedOnce = false;
-        _ = SimulateAsync();
-    }
+    private void OnMaskChanged(object? sender, bool isMasked) =>
+        UiThread.Run(() => { if (!_disposed) _ = SimulateAsync(); });
+    private void OnExternalChanged(object? sender, string value) =>
+        UiThread.Run(() => { if (!_disposed) _ = SimulateAsync(); });
+    private void OnActiveVaultChanged(object? sender, string vaultId) =>
+        UiThread.Run(() =>
+        {
+            if (!_disposed)
+            {
+                _hasLoadedOnce = false;
+                _ = SimulateAsync();
+            }
+        });
 
     public void Dispose()
     {

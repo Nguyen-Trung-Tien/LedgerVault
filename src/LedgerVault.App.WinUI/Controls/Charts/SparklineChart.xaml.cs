@@ -23,6 +23,7 @@ public sealed partial class SparklineChart : UserControl
     public SparklineChart()
     {
         InitializeComponent();
+        ActualThemeChanged += OnThemeChanged;
     }
 
     public IReadOnlyList<decimal>? Values

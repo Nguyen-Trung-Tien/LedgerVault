@@ -69,22 +69,18 @@ public sealed partial class CategoriesViewModel : ObservableObject, IDisposable
     partial void OnSearchQueryChanged(string value) => ApplyFilter();
     partial void OnFilterModeChanged(string value) => ApplyFilter();
 
-    private void OnActiveVaultChanged(object? sender, string vaultId)
-    {
-        if (!_disposed)
+    private void OnActiveVaultChanged(object? sender, string vaultId) =>
+        UiThread.Run(() =>
         {
-            _bootstrappedVaultId = null;
-            _ = LoadAsync();
-        }
-    }
+            if (!_disposed)
+            {
+                _bootstrappedVaultId = null;
+                _ = LoadAsync();
+            }
+        });
 
-    private void OnLanguageChanged(object? sender, string lang)
-    {
-        if (!_disposed)
-        {
-            ApplyFilter();
-        }
-    }
+    private void OnLanguageChanged(object? sender, string lang) =>
+        UiThread.Run(() => { if (!_disposed) ApplyFilter(); });
 
     [RelayCommand]
     public async Task LoadAsync()
