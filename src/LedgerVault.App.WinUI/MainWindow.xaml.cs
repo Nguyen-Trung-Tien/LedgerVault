@@ -289,6 +289,7 @@ public sealed partial class MainWindow : Window
     private void UpdateLockChrome(bool isLocked)
     {
         CommandPaletteTrigger.IsEnabled = !isLocked;
+        LockVaultTitleBarButton.IsEnabled = !isLocked;
         QuickAddTitleBarButton.IsEnabled = !isLocked;
         VaultBadgeButton.IsEnabled = !isLocked;
         NavView.IsPaneToggleButtonVisible = !isLocked;
@@ -736,6 +737,7 @@ public sealed partial class MainWindow : Window
         QuickAddTitleBarText.Text = _loc.GetString("QuickTx.ShortAdd", "Thêm");
         ToolTipService.SetToolTip(QuickAddTitleBarButton, _loc.GetString("QuickTx.Title", "Thêm giao dịch mới (Ctrl+N)"));
         ToolTipService.SetToolTip(VaultBadgeButton, _loc.GetString("TitleBar.SwitchVaultTooltip", "Chuyển đổi hoặc quản lý Két"));
+        ToolTipService.SetToolTip(LockVaultTitleBarButton, _loc.GetString("Settings.LockNow", "Khóa két (Ctrl+L)"));
         UpdatePrivacyMaskButtonState(_privacyMask.IsMasked);
 
         NavHeaderDaily.Content = _loc.GetString("Nav.Group.Daily", "Hằng ngày");
@@ -1100,9 +1102,16 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private async void OnLockVaultTitleBarClick(object sender, RoutedEventArgs e) => await LockActiveVaultAsync();
+
     private async void OnLockShortcut(KeyboardAccelerator sender, KeyboardAcceleratorInvokedEventArgs args)
     {
         args.Handled = true;
+        await LockActiveVaultAsync();
+    }
+
+    private async Task LockActiveVaultAsync()
+    {
         var activeVaultId = string.IsNullOrWhiteSpace(_vaultService.ActiveVaultId) ? "default" : _vaultService.ActiveVaultId;
         var state = await _appLockService.GetStateAsync(activeVaultId);
         if (state.HasPinConfigured)

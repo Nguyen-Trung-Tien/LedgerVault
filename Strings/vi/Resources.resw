@@ -1133,4 +1133,43 @@
   <data name="Settings.AskVaultOnStartupDesc" xml:space="preserve">
     <value>Hiển thị danh sách két mỗi lần mở app thay vì vào thẳng két gần nhất.</value>
   </data>
+  <data name="Dashboard.Action.ReconcileTitle" xml:space="preserve">
+    <value>{0} giao dịch chưa đối soát</value>
+  </data>
+  <data name="Dashboard.Action.ReconcileSubtitle" xml:space="preserve">
+    <value>Kiểm tra và khóa sổ các giao dịch trong Sổ cái.</value>
+  </data>
+  <data name="Dashboard.Action.RecurringSubtitle" xml:space="preserve">
+    <value>Đến hạn {0}</value>
+  </data>
+  <data name="Dashboard.Action.BudgetSubtitle" xml:space="preserve">
+    <value>Đã dùng {0}% ngân sách tháng</value>
+  </data>
+  <data name="Dashboard.IntegrityOk" xml:space="preserve">
+    <value>Toàn vẹn</value>
+  </data>
+  <data name="Dashboard.IntegrityError" xml:space="preserve">
+    <value>Cần kiểm tra</value>
+  </data>
+  <data name="Dashboard.IntegrityOkTitle" xml:space="preserve">
+    <value>Cơ sở dữ liệu toàn vẹn</value>
+  </data>
+  <data name="Dashboard.IntegrityOkDesc" xml:space="preserve">
+    <value>PRAGMA integrity_check hoàn tất — không phát hiện lỗi.</value>
+  </data>
+  <data name="Settings.ResetDefaultsLabel" xml:space="preserve">
+    <value>Đặt lại tùy chọn mặc định</value>
+  </data>
+  <data name="Settings.ResetDefaultsDesc" xml:space="preserve">
+    <value>Khôi phục Ngôn ngữ, Giao diện, Tự khóa (3 phút) và các công tắc về mặc định. Không xóa dữ liệu két.</value>
+  </data>
+  <data name="Settings.ResetDefaultsBtn" xml:space="preserve">
+    <value>Đặt lại mặc định</value>
+  </data>
+  <data name="Settings.ResetDefaultsConfirmTitle" xml:space="preserve">
+    <value>Đặt lại tùy chọn mặc định?</value>
+  </data>
+  <data name="Settings.ResetDefaultsConfirmMsg" xml:space="preserve">
+    <value>Toàn bộ tùy chọn chung sẽ trở về mặc định (Ngôn ngữ: Tiếng Việt, Giao diện: Hệ thống, Tự khóa: 3 phút, Ẩn số tiền: Tắt, Hỏi chọn két: Tắt). Dữ liệu két của bạn vẫn được giữ nguyên.</value>
+  </data>
 </root>

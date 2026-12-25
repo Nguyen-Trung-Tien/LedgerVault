@@ -10,17 +10,14 @@ public sealed partial class DashboardPage : Page, IPageShortcutTarget
 {
     public DashboardViewModel ViewModel { get; }
     private readonly LocalizationService _loc;
-    private readonly PrivacyMaskService _privacyMask;
 
     public DashboardPage()
     {
         NavigationCacheMode = Microsoft.UI.Xaml.Navigation.NavigationCacheMode.Enabled;
         ViewModel = App.Services.GetRequiredService<DashboardViewModel>();
         _loc = App.Services.GetRequiredService<LocalizationService>();
-        _privacyMask = App.Services.GetRequiredService<PrivacyMaskService>();
         InitializeComponent();
         ApplyLocalizedText();
-        SyncPrivacyMaskButton(_privacyMask.IsMasked);
 
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
@@ -44,31 +41,13 @@ public sealed partial class DashboardPage : Page, IPageShortcutTarget
     {
         _loc.LanguageChanged -= OnLanguageChanged;
         _loc.LanguageChanged += OnLanguageChanged;
-        _privacyMask.MaskChanged -= OnPrivacyMaskChanged;
-        _privacyMask.MaskChanged += OnPrivacyMaskChanged;
         ApplyLocalizedText();
-        SyncPrivacyMaskButton(_privacyMask.IsMasked);
         await ViewModel.InitializeAsync();
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
         _loc.LanguageChanged -= OnLanguageChanged;
-        _privacyMask.MaskChanged -= OnPrivacyMaskChanged;
-    }
-
-    private void OnPrivacyMaskChanged(object? sender, bool isMasked)
-    {
-        DispatcherQueue.TryEnqueue(() => SyncPrivacyMaskButton(isMasked));
-    }
-
-    private void SyncPrivacyMaskButton(bool isMasked)
-    {
-        PrivacyMaskButton.IsChecked = isMasked;
-        PrivacyMaskIcon.Glyph = isMasked ? "\uED1A" : "\uE7B3";
-        ToolTipService.SetToolTip(
-            PrivacyMaskButton,
-            _loc.GetString("TitleBar.PrivacyMaskTooltip", "Ẩn/Hiện số tiền (Ctrl+Shift+M)"));
     }
 
     private void ApplyLocalizedText()
@@ -81,7 +60,6 @@ public sealed partial class DashboardPage : Page, IPageShortcutTarget
         QuickIncomeText.Text = _loc.GetString("QuickTx.Income", "Thu nhập");
         QuickTransferText.Text = _loc.GetString("QuickTx.Transfer", "Chuyển khoản");
         QuickWalletText.Text = _loc.GetString("Dashboard.QuickWallet", "Ví mới");
-        SyncPrivacyMaskButton(_privacyMask.IsMasked);
         RecoveredNoticeStrip.Title = _loc.GetString("Dashboard.SettingsRecoveredTitle", "Settings Recovered");
         RecoveredNoticeStrip.Message = _loc.GetString("Dashboard.SettingsRecoveredMessage", "Corrupt settings.json was backed up and defaults restored.");
 
@@ -101,11 +79,6 @@ public sealed partial class DashboardPage : Page, IPageShortcutTarget
         ActionRailTitle.Text = _loc.GetString("Dashboard.ActionRail", "Action Rail");
         IntegrityCheckText.Text = _loc.GetString("Dashboard.IntegrityCheck", "Verify DB");
         ActionRailEmptyText.Text = _loc.GetString("Dashboard.ActionRailEmpty", "All caught up — no overdue bills, budget overruns, or unreconciled entries.");
-    }
-
-    private void OnPrivacyMaskClick(object sender, RoutedEventArgs e)
-    {
-        _privacyMask.SetMasked(PrivacyMaskButton.IsChecked ?? false);
     }
 
     private async void OnQuickTransactionClick(object sender, RoutedEventArgs e)

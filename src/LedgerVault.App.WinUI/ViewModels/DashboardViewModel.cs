@@ -184,7 +184,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
                 Expense: m.ExpenseMinor / divisor,
                 TooltipText: $"{m.MonthKey} — +{(masked ? "•••" : Fmt(m.IncomeMinor))} / -{(masked ? "•••" : Fmt(m.ExpenseMinor))}")).ToList();
 
-            var nextActionItems = h.ActionItems.ToList();
+            var nextActionItems = h.ActionItems.Select(LocalizeActionItem).ToList();
             ActionItems = nextActionItems;
             HasActionItems = nextActionItems.Count > 0;
             _hasLoadedOnce = true;
@@ -206,11 +206,58 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
         }
     }
 
+    private ActionRailItem LocalizeActionItem(ActionRailItem item)
+    {
+        return item.Kind switch
+        {
+            "RECONCILE" => item with
+            {
+                Title = _loc.Format("Dashboard.Action.ReconcileTitle", "{0} giao dịch chưa đối soát", ExtractLeadingNumber(item.Title)),
+                Detail = _loc.GetString("Dashboard.Action.ReconcileSubtitle", "Kiểm tra và khóa sổ các giao dịch trong Sổ cái.")
+            },
+            "RECURRING" => item with
+            {
+                Detail = _loc.Format("Dashboard.Action.RecurringSubtitle", "Đến hạn {0}", item.Detail.Replace("Due ", string.Empty, StringComparison.Ordinal))
+            },
+            "BUDGET" => item with
+            {
+                Detail = _loc.Format("Dashboard.Action.BudgetSubtitle", "Đã dùng {0}% ngân sách tháng", ExtractLeadingNumber(item.Detail))
+            },
+            _ => item
+        };
+    }
+
+    private static string ExtractLeadingNumber(string text)
+    {
+        if (string.IsNullOrEmpty(text)) return "0";
+        var chars = text.TakeWhile(c => char.IsDigit(c) || c == '.' || c == ',').ToArray();
+        return chars.Length > 0 ? new string(chars) : "0";
+    }
+
     [RelayCommand]
     public async Task RunIntegrityCheckAsync(CancellationToken ct = default)
     {
         var result = await _bootstrapper.RunIntegrityCheckAsync(ResolveVaultId(), ct);
-        IntegrityStatus = result.IsSuccess ? (result.Value ?? "ok") : (result.Error?.Code ?? "FAILED");
+        var isHealthy = result.IsSuccess && string.Equals(result.Value, "ok", StringComparison.OrdinalIgnoreCase);
+        IntegrityStatus = isHealthy
+            ? _loc.GetString("Dashboard.IntegrityOk", "Toàn vẹn")
+            : _loc.GetString("Dashboard.IntegrityError", "Cần kiểm tra");
+
+        if (App.Services.GetService(typeof(ToastNotificationService)) is ToastNotificationService toast)
+        {
+            if (isHealthy)
+            {
+                toast.ShowSuccess(
+                    _loc.GetString("Dashboard.IntegrityOkTitle", "Cơ sở dữ liệu toàn vẹn"),
+                    _loc.GetString("Dashboard.IntegrityOkDesc", "PRAGMA integrity_check hoàn tất — không phát hiện lỗi."));
+            }
+            else
+            {
+                toast.ShowError(
+                    _loc.GetString("Dashboard.IntegrityError", "Cần kiểm tra"),
+                    result.Error is { } err ? _loc.GetErrorMessage(err) : (result.Value ?? "FAILED"));
+            }
+        }
     }
 
     public void Dispose()

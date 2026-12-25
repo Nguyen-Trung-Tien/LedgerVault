@@ -253,7 +253,7 @@ public sealed class FinancialHealthService(
             var unreconciledCount = 0;
             await using (var unrecCmd = conn.CreateCommand())
             {
-                unrecCmd.CommandText = "SELECT COUNT(*) FROM journal_entries WHERE status = 'POSTED';";
+                unrecCmd.CommandText = "SELECT COUNT(*) FROM journal_entries WHERE status = 'POSTED' AND entry_type != 'OPENING';";
                 var obj = await unrecCmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
                 unreconciledCount = obj is long c ? (int)c : 0;
             }

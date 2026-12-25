@@ -126,6 +126,7 @@
                 </Button>
                 <Button x:Name="PrivacyMaskTitleBarButton"
                         Style="{StaticResource LedgerButtonStyle}"
+                        IsTabStop="False"
                         Height="28"
                         MinHeight="28"
                         MinWidth="30"
@@ -134,6 +135,18 @@
                         AutomationProperties.Name="Toggle Privacy Mask"
                         Click="OnPrivacyMaskButtonClick">
                     <FontIcon x:Name="PrivacyMaskTitleBarIcon" Glyph="&#xE7B3;" FontSize="12" />
+                </Button>
+                <Button x:Name="LockVaultTitleBarButton"
+                        Style="{StaticResource LedgerButtonStyle}"
+                        IsTabStop="False"
+                        Height="28"
+                        MinHeight="28"
+                        MinWidth="30"
+                        Padding="6,0"
+                        VerticalAlignment="Center"
+                        AutomationProperties.Name="Lock Vault"
+                        Click="OnLockVaultTitleBarClick">
+                    <FontIcon Glyph="&#xE72E;" FontSize="12" />
                 </Button>
                 <Button x:Name="QuickAddTitleBarButton"
                         Style="{StaticResource LedgerPrimaryButtonStyle}"

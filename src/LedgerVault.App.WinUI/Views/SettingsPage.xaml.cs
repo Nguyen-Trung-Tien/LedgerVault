@@ -213,6 +213,10 @@ public sealed partial class SettingsPage : Page
         AskVaultOnStartupToggle.OnContent = onLabel;
         AskVaultOnStartupToggle.OffContent = offLabel;
 
+        ResetDefaultsLabel.Text = _loc.GetString("Settings.ResetDefaultsLabel", "Đặt lại tùy chọn mặc định");
+        ResetDefaultsDesc.Text = _loc.GetString("Settings.ResetDefaultsDesc", "Khôi phục Ngôn ngữ, Giao diện, Tự khóa (3 phút) và các công tắc về mặc định. Không xóa dữ liệu két.");
+        ResetDefaultsBtnText.Text = _loc.GetString("Settings.ResetDefaultsBtn", "Đặt lại mặc định");
+
         VaultsHeading.Text = _loc.GetString("Settings.MultiVault", "Danh sách Két (Vaults)");
         OpenFolderText.Text = _loc.GetString("ErrorFallback.OpenDataFolder", "Mở thư mục");
         CreateVaultText.Text = _loc.GetString("Settings.CreateVault", "Tạo két mới");
@@ -322,6 +326,47 @@ public sealed partial class SettingsPage : Page
 
     private void OnPrivacyToggled(object sender, RoutedEventArgs e) => EvaluateDirtyState();
     private void OnAskVaultOnStartupToggled(object sender, RoutedEventArgs e) => EvaluateDirtyState();
+
+    private async void OnResetDefaultsClick(object sender, RoutedEventArgs e)
+    {
+        var confirmed = await _dialogService.ConfirmAsync(
+            XamlRoot,
+            _loc.GetString("Settings.ResetDefaultsConfirmTitle", "Đặt lại tùy chọn mặc định?"),
+            _loc.GetString("Settings.ResetDefaultsConfirmMsg", "Toàn bộ tùy chọn chung sẽ trở về mặc định (Ngôn ngữ: Tiếng Việt, Giao diện: Hệ thống, Tự khóa: 3 phút, Ẩn số tiền: Tắt, Hỏi chọn két: Tắt). Dữ liệu két của bạn vẫn được giữ nguyên."),
+            DialogVariant.Standard,
+            _loc.GetString("Settings.ResetDefaultsBtn", "Đặt lại mặc định"));
+
+        if (!confirmed)
+        {
+            return;
+        }
+
+        _isInitializing = true;
+        try
+        {
+            ViewModel.SelectedLanguage = "vi";
+            ViewModel.SelectedThemeMode = "System";
+            ViewModel.AutoLockMinutes = 3;
+            ViewModel.DefaultPrivacyMask = false;
+            ViewModel.AskVaultOnStartup = false;
+
+            SelectComboByTag(LanguageCombo, "vi");
+            SelectComboByTag(ThemeCombo, "System");
+            AutoLockBox.Value = 3m;
+            PrivacyDefaultToggle.IsOn = false;
+            AskVaultOnStartupToggle.IsOn = false;
+        }
+        finally
+        {
+            _isInitializing = false;
+        }
+
+        if (await ViewModel.SaveGeneralSettingsAsync(XamlRoot?.Content as FrameworkElement))
+        {
+            CaptureSavedSnapshot();
+            _dirtyStateService.Clear(DirtyKey);
+        }
+    }
 
     private async void OnSaveGeneralClick(object sender, RoutedEventArgs e)
     {

@@ -18,16 +18,6 @@
                         <TextBlock x:Name="RefreshText" />
                     </StackPanel>
                 </Button>
-                <ToggleButton x:Name="PrivacyMaskButton"
-                              Style="{StaticResource LedgerToggleButtonStyle}"
-                              Height="34"
-                              MinWidth="38"
-                              Padding="10,0"
-                              CornerRadius="{StaticResource Radius.SM}"
-                              AutomationProperties.Name="Toggle Privacy Mask"
-                              Click="OnPrivacyMaskClick">
-                    <FontIcon x:Name="PrivacyMaskIcon" Glyph="&#xE7B3;" FontSize="14" />
-                </ToggleButton>
                 <Button Style="{StaticResource LedgerButtonStyle}" Click="OnQuickExpenseClick">
                     <StackPanel Orientation="Horizontal" Spacing="5">
                         <FontIcon Glyph="&#xE74B;" FontSize="12" Foreground="{ThemeResource Brush.Status.Expense}" />

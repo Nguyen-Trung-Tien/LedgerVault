@@ -162,6 +162,32 @@
                                               IsOn="{x:Bind ViewModel.AskVaultOnStartup, Mode=TwoWay}"
                                               Toggled="OnAskVaultOnStartupToggled" />
                             </Grid>
+
+                            <Border Height="1" Background="{ThemeResource Brush.Border.Hairline}" Margin="0,4" />
+
+                            <!-- Reset General Settings to Default Row -->
+                            <Grid ColumnSpacing="16" Padding="0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <FontIcon Grid.Column="0" Glyph="&#xE72C;" FontSize="16" Foreground="{ThemeResource Brush.Status.Warning}" VerticalAlignment="Center" />
+                                <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                                    <TextBlock x:Name="ResetDefaultsLabel" FontSize="13.5" FontWeight="SemiBold" />
+                                    <TextBlock x:Name="ResetDefaultsDesc" FontSize="11.5" Foreground="{ThemeResource Brush.Text.Secondary}" TextWrapping="Wrap" />
+                                </StackPanel>
+                                <Button x:Name="ResetDefaultsButton"
+                                        Grid.Column="2"
+                                        Style="{StaticResource LedgerButtonStyle}"
+                                        VerticalAlignment="Center"
+                                        Click="OnResetDefaultsClick">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <FontIcon Glyph="&#xE72C;" FontSize="12" />
+                                        <TextBlock x:Name="ResetDefaultsBtnText" />
+                                    </StackPanel>
+                                </Button>
+                            </Grid>
                         </StackPanel>
                     </Border>
                 </StackPanel>

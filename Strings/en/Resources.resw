@@ -1133,4 +1133,43 @@
   <data name="Settings.AskVaultOnStartupDesc" xml:space="preserve">
     <value>Show the vault picker on every launch instead of opening the last vault.</value>
   </data>
+  <data name="Dashboard.Action.ReconcileTitle" xml:space="preserve">
+    <value>{0} unreconciled transactions</value>
+  </data>
+  <data name="Dashboard.Action.ReconcileSubtitle" xml:space="preserve">
+    <value>Review and lock transactions in the Ledger.</value>
+  </data>
+  <data name="Dashboard.Action.RecurringSubtitle" xml:space="preserve">
+    <value>Due {0}</value>
+  </data>
+  <data name="Dashboard.Action.BudgetSubtitle" xml:space="preserve">
+    <value>{0}% of monthly budget used</value>
+  </data>
+  <data name="Dashboard.IntegrityOk" xml:space="preserve">
+    <value>Healthy</value>
+  </data>
+  <data name="Dashboard.IntegrityError" xml:space="preserve">
+    <value>Check needed</value>
+  </data>
+  <data name="Dashboard.IntegrityOkTitle" xml:space="preserve">
+    <value>Database healthy</value>
+  </data>
+  <data name="Dashboard.IntegrityOkDesc" xml:space="preserve">
+    <value>PRAGMA integrity_check completed — no issues found.</value>
+  </data>
+  <data name="Settings.ResetDefaultsLabel" xml:space="preserve">
+    <value>Reset preferences to default</value>
+  </data>
+  <data name="Settings.ResetDefaultsDesc" xml:space="preserve">
+    <value>Restore Language, Theme, Auto-lock (3 min), and toggles to defaults. Does not delete vault data.</value>
+  </data>
+  <data name="Settings.ResetDefaultsBtn" xml:space="preserve">
+    <value>Reset to default</value>
+  </data>
+  <data name="Settings.ResetDefaultsConfirmTitle" xml:space="preserve">
+    <value>Reset preferences to default?</value>
+  </data>
+  <data name="Settings.ResetDefaultsConfirmMsg" xml:space="preserve">
+    <value>All general preferences will return to defaults (Language: Vietnamese, Theme: System, Auto-lock: 3 min, Privacy mask: Off, Ask vault on startup: Off). Your vault data will not be deleted.</value>
+  </data>
 </root>
