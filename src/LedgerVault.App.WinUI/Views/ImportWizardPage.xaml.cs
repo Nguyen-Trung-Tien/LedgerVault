@@ -24,11 +24,60 @@ public sealed partial class ImportWizardPage : Page, IPageShortcutTarget
         _loc = App.Services.GetRequiredService<LocalizationService>();
         _vaultService = App.Services.GetRequiredService<IVaultService>();
         InitializeComponent();
+        ConfigureColumnInputs();
         ApplyLocalizedText();
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
         EncodingCombo.SelectedIndex = 0;
         DecimalSepCombo.SelectedIndex = 0;
+    }
+
+    private bool _syncingColumns;
+
+    private void ConfigureColumnInputs()
+    {
+        DateColBox.Minimum = 0;
+        DateColBox.Maximum = 20;
+        DateColBox.Step = 1;
+        DescColBox.Minimum = 0;
+        DescColBox.Maximum = 20;
+        DescColBox.Step = 1;
+        AmtColBox.Minimum = 0;
+        AmtColBox.Maximum = 20;
+        AmtColBox.Step = 1;
+        SkipRowsBox.Minimum = 0;
+        SkipRowsBox.Maximum = 10;
+        SkipRowsBox.Step = 1;
+        SyncColumnInputsFromViewModel();
+    }
+
+    private void SyncColumnInputsFromViewModel()
+    {
+        _syncingColumns = true;
+        try
+        {
+            DateColBox.Value = ViewModel.DateColumnIndex;
+            DescColBox.Value = ViewModel.DescriptionColumnIndex;
+            AmtColBox.Value = ViewModel.AmountColumnIndex;
+            SkipRowsBox.Value = ViewModel.SkipHeaderRows;
+        }
+        finally
+        {
+            _syncingColumns = false;
+        }
+    }
+
+    private void OnColumnMappingChanged(object? sender, decimal _)
+    {
+        if (_syncingColumns)
+        {
+            return;
+        }
+
+        ViewModel.DateColumnIndex = DateColBox.IntValue;
+        ViewModel.DescriptionColumnIndex = DescColBox.IntValue;
+        ViewModel.AmountColumnIndex = AmtColBox.IntValue;
+        ViewModel.SkipHeaderRows = SkipRowsBox.IntValue;
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
@@ -130,6 +179,7 @@ public sealed partial class ImportWizardPage : Page, IPageShortcutTarget
         }
 
         ViewModel.ApplyTemplate(selected);
+        SyncColumnInputsFromViewModel();
         EncodingCombo.SelectedIndex = string.Equals(selected.Encoding, "windows-1258", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
         DecimalSepCombo.SelectedIndex = selected.DecimalSeparator == "," ? 1 : 0;
     }

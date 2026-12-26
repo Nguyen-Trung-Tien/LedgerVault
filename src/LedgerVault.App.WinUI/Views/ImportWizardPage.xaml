@@ -6,6 +6,7 @@
     xmlns:iface="using:LedgerVault.Application.Interfaces"
     xmlns:layout="using:LedgerVault.App.WinUI.Controls.Layout"
     xmlns:shared="using:LedgerVault.App.WinUI.Controls.Shared"
+    xmlns:ui="using:LedgerVault.App.WinUI.Controls.UI"
     xmlns:vm="using:LedgerVault.App.WinUI.ViewModels"
     Background="{ThemeResource Brush.Canvas}">
 
@@ -126,14 +127,10 @@
                             <layout:ResponsiveFormGrid Columns="3" CollapseWidth="460" ColumnSpacing="10" RowSpacing="10">
                                 <TextBox x:Name="DelimiterBox" Style="{StaticResource LedgerTextBoxStyle}"
                                          Text="{x:Bind ViewModel.Delimiter, Mode=TwoWay}" />
-                                <NumberBox x:Name="DateColBox" Style="{StaticResource LedgerNumberBoxStyle}" Minimum="0" Maximum="20"
-                                           Value="{x:Bind ViewModel.DateColumnIndex, Mode=TwoWay}" />
-                                <NumberBox x:Name="DescColBox" Style="{StaticResource LedgerNumberBoxStyle}" Minimum="0" Maximum="20"
-                                           Value="{x:Bind ViewModel.DescriptionColumnIndex, Mode=TwoWay}" />
-                                <NumberBox x:Name="AmtColBox" Style="{StaticResource LedgerNumberBoxStyle}" Minimum="0" Maximum="20"
-                                           Value="{x:Bind ViewModel.AmountColumnIndex, Mode=TwoWay}" />
-                                <NumberBox x:Name="SkipRowsBox" Style="{StaticResource LedgerNumberBoxStyle}" Minimum="0" Maximum="10"
-                                           Value="{x:Bind ViewModel.SkipHeaderRows, Mode=TwoWay}" />
+                                <ui:SmartNumberInput x:Name="DateColBox" IsInteger="True" ValueChanged="OnColumnMappingChanged" />
+                                <ui:SmartNumberInput x:Name="DescColBox" IsInteger="True" ValueChanged="OnColumnMappingChanged" />
+                                <ui:SmartNumberInput x:Name="AmtColBox" IsInteger="True" ValueChanged="OnColumnMappingChanged" />
+                                <ui:SmartNumberInput x:Name="SkipRowsBox" IsInteger="True" ValueChanged="OnColumnMappingChanged" />
                                 <ComboBox x:Name="EncodingCombo"
                                           Style="{StaticResource LedgerComboBoxStyle}"
                                           HorizontalAlignment="Stretch"

@@ -412,17 +412,6 @@
         <Setter Property="FontFamily" Value="{StaticResource Font.UI}" />
     </Style>
 
-    <!-- Standard NumberBox (delegate chrome to inner TextBox to avoid double border / clipped focus line) -->
-    <Style x:Key="LedgerNumberBoxStyle" TargetType="NumberBox">
-        <Setter Property="MinHeight" Value="32" />
-        <Setter Property="BorderThickness" Value="0" />
-        <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{ThemeResource Brush.Text.Primary}" />
-        <Setter Property="CornerRadius" Value="{StaticResource Radius.SM}" />
-        <Setter Property="FontSize" Value="13" />
-        <Setter Property="FontFamily" Value="{StaticResource Font.UI}" />
-    </Style>
-
     <!-- Synchronized ContentDialog Style (Light/Dark L3 surface, 1px hairline border, Radius.LG 12px) -->
     <Style x:Key="ObsidianContentDialogStyle" TargetType="ContentDialog">
         <Setter Property="Background" Value="{ThemeResource Brush.Surface.L2}" />
