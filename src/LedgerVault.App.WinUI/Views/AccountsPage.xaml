@@ -6,7 +6,8 @@
     xmlns:shared="using:LedgerVault.App.WinUI.Controls.Shared"
     xmlns:ui="using:LedgerVault.App.WinUI.Controls.UI"
     xmlns:vm="using:LedgerVault.App.WinUI.ViewModels"
-    Background="{ThemeResource Brush.Canvas}">
+    Background="{ThemeResource Brush.Canvas}"
+    KeyboardAcceleratorPlacementMode="Hidden">
 
     <Page.KeyboardAccelerators>
         <KeyboardAccelerator Key="N" Modifiers="Control" Invoked="OnCreateAccountShortcut" />

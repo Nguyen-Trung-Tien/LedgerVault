@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Xml.Linq;
 using LedgerVault.Application.Common;
 using LedgerVault.Domain.Primitives;
 using Xunit;
@@ -79,6 +80,51 @@ public sealed class LayerDependencyTests
                     content.Contains("SqliteConnection", StringComparison.Ordinal))
                 {
                     offending.Add(file);
+                }
+            }
+        }
+
+        Assert.Empty(offending);
+    }
+
+    [Fact]
+    public void WinUi_Xaml_Containers_WithKeyboardAccelerators_MustHideAutoTooltip()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "LedgerVault.sln")))
+        {
+            dir = dir.Parent;
+        }
+
+        Assert.NotNull(dir);
+        var uiRoot = Path.Combine(dir.FullName, "src", "LedgerVault.App.WinUI");
+        Assert.True(Directory.Exists(uiRoot));
+
+        var offending = new List<string>();
+        foreach (var file in Directory.GetFiles(uiRoot, "*.xaml", SearchOption.AllDirectories))
+        {
+            var normalized = file.Replace('\\', '/');
+            if (normalized.Contains("/obj/", StringComparison.OrdinalIgnoreCase) ||
+                normalized.Contains("/bin/", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var doc = XDocument.Load(file);
+            foreach (var element in doc.Descendants())
+            {
+                var hasAccelerators = element.Elements().Any(e =>
+                    e.Name.LocalName.EndsWith(".KeyboardAccelerators", StringComparison.Ordinal));
+                if (!hasAccelerators)
+                {
+                    continue;
+                }
+
+                var placementMode = element.Attribute("KeyboardAcceleratorPlacementMode")?.Value;
+                if (!string.Equals(placementMode, "Hidden", StringComparison.Ordinal))
+                {
+                    var relativePath = Path.GetRelativePath(dir.FullName, file);
+                    offending.Add($"{relativePath}: <{element.Name.LocalName}> missing KeyboardAcceleratorPlacementMode=\"Hidden\"");
                 }
             }
         }

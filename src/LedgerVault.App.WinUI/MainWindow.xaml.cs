@@ -738,7 +738,9 @@ public sealed partial class MainWindow : Window
 
     private void ApplyLocalizedLabels()
     {
-        CommandPaletteTriggerText.Text = _loc.GetString("TitleBar.QuickSearch", "Tìm nhanh (Ctrl+K)");
+        var quickSearchLabel = _loc.GetString("TitleBar.QuickSearch", "Tìm nhanh (Ctrl+K)");
+        CommandPaletteTriggerText.Text = quickSearchLabel;
+        ToolTipService.SetToolTip(CommandPaletteTrigger, quickSearchLabel);
         QuickAddTitleBarText.Text = _loc.GetString("QuickTx.ShortAdd", "Thêm");
         ToolTipService.SetToolTip(QuickAddTitleBarButton, _loc.GetString("QuickTx.Title", "Thêm giao dịch mới (Ctrl+N)"));
         ToolTipService.SetToolTip(VaultBadgeButton, _loc.GetString("TitleBar.SwitchVaultTooltip", "Chuyển đổi hoặc quản lý Két"));
