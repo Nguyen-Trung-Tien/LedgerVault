@@ -99,12 +99,13 @@
                                                                 AutomationProperties.Name="{x:Bind AccountName}">
                                                             <FontIcon Glyph="&#xE70F;" FontSize="12" />
                                                         </Button>
-                                                        <Button Style="{StaticResource LedgerButtonStyle}" MinHeight="30" Height="30" Padding="10,0" VerticalAlignment="Center" Tag="{x:Bind}" Click="OnUpdateValuationClick">
+                                                        <Button Style="{StaticResource LedgerButtonStyle}" MinHeight="30" Height="30" Padding="10,0" VerticalAlignment="Center" Visibility="{x:Bind SupportsMarketValuation}" Tag="{x:Bind}" Click="OnUpdateValuationClick">
                                                             <TextBlock Text="{x:Bind UpdateValuationLabel}" FontSize="12" />
                                                         </Button>
                                                         <Button Style="{StaticResource LedgerDangerButtonStyle}"
                                                                 MinHeight="30" Height="30" MinWidth="32" Padding="0"
                                                                 VerticalAlignment="Center"
+                                                                Visibility="{x:Bind SupportsMarketValuation}"
                                                                 IsEnabled="{x:Bind HasCustomValuation}"
                                                                 Tag="{x:Bind}"
                                                                 Click="OnDeleteValuationClick"

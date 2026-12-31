@@ -30,12 +30,13 @@ public sealed partial class ForecastViewModel : ObservableObject, IDisposable
     private readonly IVaultService _vaultService;
     private readonly LocalizationService _loc;
     private readonly PrivacyMaskService _privacyMask;
+    private readonly ToastNotificationService _toast;
     private readonly HashSet<string> _disabledIds = new(StringComparer.Ordinal);
     private bool _hasLoadedOnce;
     private bool _disposed;
 
     public bool IsSimulating { get; private set; }
-    public string BaseCurrency { get; private set; } = "VND";
+    [ObservableProperty] public partial string BaseCurrency { get; set; } = "VND";
 
     public BatchObservableCollection<ForecastScenarioSummary> Scenarios { get; } = [];
     public BatchObservableCollection<ForecastItemToggle> WhatIfItems { get; } = [];
@@ -59,12 +60,14 @@ public sealed partial class ForecastViewModel : ObservableObject, IDisposable
         IForecastService forecastService,
         IVaultService vaultService,
         LocalizationService loc,
-        PrivacyMaskService privacyMask)
+        PrivacyMaskService privacyMask,
+        ToastNotificationService toast)
     {
         _forecastService = forecastService;
         _vaultService = vaultService;
         _loc = loc;
         _privacyMask = privacyMask;
+        _toast = toast;
         _privacyMask.MaskChanged += OnMaskChanged;
         _loc.LanguageChanged += OnExternalChanged;
         _vaultService.ActiveVaultChanged += OnActiveVaultChanged;
@@ -80,6 +83,8 @@ public sealed partial class ForecastViewModel : ObservableObject, IDisposable
             if (!_disposed)
             {
                 _hasLoadedOnce = false;
+                SelectedScenario = null;
+                _disabledIds.Clear();
                 _ = SimulateAsync();
             }
         });
@@ -212,13 +217,14 @@ public sealed partial class ForecastViewModel : ObservableObject, IDisposable
         var res = await _forecastService.AddScenarioItemAsync(ActiveVaultId, name, kind, amountMinor, startMonth, durationMonths, scenarioId: SelectedScenario?.Id);
         if (res.IsSuccess)
         {
+            _toast.ShowSuccess(_loc.GetString("Common.Add", "Đã thêm mục giả định."), name);
             await SimulateAsync();
         }
         else if (res.Error is { } err)
         {
             ErrorCode = err.Code;
             ErrorMessage = _loc.GetErrorMessage(err);
-            HasError = true;
+            _toast.ShowError(_loc.GetString("Common.ErrorTitle", "Đã xảy ra lỗi"), ErrorMessage);
         }
     }
 
@@ -228,13 +234,14 @@ public sealed partial class ForecastViewModel : ObservableObject, IDisposable
         if (res.IsSuccess && res.Value is not null)
         {
             SelectedScenario = res.Value;
+            _toast.ShowSuccess(_loc.GetString("Forecast.NewScenarioTitle", "Đã tạo kịch bản dự báo."), name);
             await SimulateAsync();
         }
         else if (res.Error is { } err)
         {
             ErrorCode = err.Code;
             ErrorMessage = _loc.GetErrorMessage(err);
-            HasError = true;
+            _toast.ShowError(_loc.GetString("Common.ErrorTitle", "Đã xảy ra lỗi"), ErrorMessage);
         }
     }
 
@@ -249,13 +256,14 @@ public sealed partial class ForecastViewModel : ObservableObject, IDisposable
         if (res.IsSuccess)
         {
             SelectedScenario = null;
+            _toast.ShowSuccess(_loc.GetString("Common.Delete", "Đã xóa kịch bản dự báo."));
             await SimulateAsync();
         }
         else if (res.Error is { } err)
         {
             ErrorCode = err.Code;
             ErrorMessage = _loc.GetErrorMessage(err);
-            HasError = true;
+            _toast.ShowError(_loc.GetString("Common.ErrorTitle", "Đã xảy ra lỗi"), ErrorMessage);
         }
     }
 
@@ -264,13 +272,14 @@ public sealed partial class ForecastViewModel : ObservableObject, IDisposable
         var res = await _forecastService.DeleteScenarioItemAsync(ActiveVaultId, itemId);
         if (res.IsSuccess)
         {
+            _toast.ShowSuccess(_loc.GetString("Common.Delete", "Đã xóa mục giả định."));
             await SimulateAsync();
         }
         else if (res.Error is { } err)
         {
             ErrorCode = err.Code;
             ErrorMessage = _loc.GetErrorMessage(err);
-            HasError = true;
+            _toast.ShowError(_loc.GetString("Common.ErrorTitle", "Đã xảy ra lỗi"), ErrorMessage);
         }
     }
 }

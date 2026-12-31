@@ -62,14 +62,16 @@ public sealed partial class AssetsPage : Page, IPageShortcutTarget
     private async void OnUpdateValuationClick(object sender, RoutedEventArgs e)
     {
         if (sender is not Button { Tag: AssetHoldingDisplayItem holding }) return;
+        // UI-P0-08: Prefill existing Quantity & UnitPrice so updating price never resets quantity back to 1
+        var initialQty = holding.RawQuantity > 0m ? holding.RawQuantity : 1m;
         var qtyBox = new Controls.UI.SmartNumberInput
         {
             Header = _loc.GetString("Assets.Dialog.Quantity", "Số lượng nắm giữ"),
             Minimum = 0.0001m,
             Maximum = 1_000_000m,
             Step = 1m,
-            DefaultValue = 1m,
-            Value = 1m
+            DefaultValue = initialQty,
+            Value = initialQty
         };
         var priceInput = new Controls.UI.CurrencyInput
         {
@@ -77,7 +79,8 @@ public sealed partial class AssetsPage : Page, IPageShortcutTarget
             CurrencyCode = holding.Currency,
             ShowQuickChips = true
         };
-        priceInput.SetMinorValue(string.Equals(holding.Currency, "USD", StringComparison.OrdinalIgnoreCase) ? 100 : 1_000_000);
+        var defaultPrice = string.Equals(holding.Currency, "USD", StringComparison.OrdinalIgnoreCase) ? 100_00L : 1_000_000L;
+        priceInput.SetMinorValue(holding.RawUnitPriceMinor > 0 ? holding.RawUnitPriceMinor : defaultPrice);
 
         var panel = new StackPanel { Spacing = 8, MinWidth = 340 };
         panel.Children.Add(qtyBox);

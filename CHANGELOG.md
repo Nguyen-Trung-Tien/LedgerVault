@@ -3,6 +3,21 @@
 All notable changes to **LedgerVault** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.2] - 2026-12-31
+
+### Vault Creation, UI/UX Stability & In-App Release Notes
+- **Full Create Vault Flow in Settings & TitleBar:** Upgraded `SettingsPage` Vault Management dialog to support base currency (`VND`/`USD`), bilingual starter wallet templates (Personal / Family / Empty), mandatory 6-digit PIN + confirmation with shake validation, inline `NoticeStrip` errors, one-time Recovery Key modal with `Clipboard.Flush()` + save acknowledgment, and immediate vault switching; added quick **Create New Vault...** entry to the TitleBar vault switcher menu.
+- **UI/UX Stability & Security Fixes (12 P0 items):**
+  - Added shared `DialogService` `SemaphoreSlim` mutex (`ShowExclusiveAsync`/`TryShowExclusiveAsync`) eliminating dual-`ContentDialog` `COMException` crashes on rapid `Ctrl+N`/`Ctrl+K`.
+  - Guarded `CurrencyInput` quick-chip arithmetic against `long` `OverflowException`.
+  - Fixed `Ctrl+K` Command Palette keyboard flow (auto-focus `searchBox`, `SelectedIndex = 0`, `Up`/`Down`/`Enter` navigation, focus restoration).
+  - Tracked and disposed evicted cached page ViewModels in `MainWindow.ClearPageCache()`, and fixed `OnAppWindowClosing` async bounds persistence race.
+  - Rendered PDF receipt previews in-memory via `Windows.Data.Pdf.PdfDocument` and scrubbed `%TEMP%\LedgerVaultPdfPreview\` on lock, vault switch, startup, and window close.
+  - Moved `TransactionsPage` Date, Account, and debounced (`250ms`) Search filtering into SQL (`ListJournalEntriesPagedAsync` with `WITH paged` CTE) and synced Inspector lines on mutations/Privacy Mask/vault switch.
+  - Isolated action/mutation errors to `ToastNotificationService` across `Categories`, `Budgets`, `ReceiptVault`, `Debts`, `Assets`, and `Forecast` so single-action failures never wipe loaded pages behind full-screen `ErrorState`.
+  - Fixed data-loss & hardcoded VND bugs on `DebtsPage` (prefill existing profile & preserve installments), `AssetsPage` (prefill `Quantity`/`UnitPrice` & hide valuation actions on Cash/Bank/Savings), and `ForecastPage` (load persisted `HorizonMonths`/`SafetyBufferMinor`, bind `BaseCurrency`, style negative ending balances).
+- **End-User Release Notes & Single-Latest AboutPage:** Rewrote `releases/v1.3.2.md`, `releases/v1.3.1.md`, and `releases/releases.json` in plain end-user language; simplified `AboutPage` to display only the single latest release version with live `ActualThemeChanged` and cached-frame lifecycle fixes; codified both rules via `/learn` in `version-release-templates/SKILL.md` and `04-git-quality-gates.md`.
+
 ## [1.3.1] - 2026-12-31
 
 ### Critical Financial, Integrity & Security Hardening (Hotfix)

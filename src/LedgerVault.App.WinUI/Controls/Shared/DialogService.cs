@@ -22,6 +22,46 @@ public enum DialogVariant
 /// </summary>
 public sealed class DialogService(LocalizationService loc)
 {
+    private static readonly SemaphoreSlim DialogGate = new(1, 1);
+
+    /// <summary>
+    /// Displays a <see cref="ContentDialog"/> exclusively, waiting if another modal is currently closing.
+    /// Prevents WinUI 3 COMException ("Only a single ContentDialog can be open at any time").
+    /// </summary>
+    public static async Task<ContentDialogResult> ShowExclusiveAsync(ContentDialog dialog)
+    {
+        await DialogGate.WaitAsync();
+        try
+        {
+            return await dialog.ShowAsync();
+        }
+        finally
+        {
+            DialogGate.Release();
+        }
+    }
+
+    /// <summary>
+    /// Attempts to show a <see cref="ContentDialog"/> only if no other modal is currently open.
+    /// Ideal for keyboard shortcuts (Ctrl+N, Ctrl+K) to avoid queuing or crashing on rapid double-presses.
+    /// </summary>
+    public static async Task<ContentDialogResult?> TryShowExclusiveAsync(ContentDialog dialog)
+    {
+        if (!await DialogGate.WaitAsync(0))
+        {
+            return null;
+        }
+
+        try
+        {
+            return await dialog.ShowAsync();
+        }
+        finally
+        {
+            DialogGate.Release();
+        }
+    }
+
     public static void ApplyObsidianDialogStyle(ContentDialog dialog)
     {
         if (dialog.XamlRoot?.Content is FrameworkElement rootElement)
@@ -86,7 +126,7 @@ public sealed class DialogService(LocalizationService loc)
             dialog.PrimaryButtonStyle = dangerStyle;
         }
 
-        return await dialog.ShowAsync() == ContentDialogResult.Primary;
+        return await ShowExclusiveAsync(dialog) == ContentDialogResult.Primary;
     }
 
     public async Task AlertAsync(
@@ -105,7 +145,7 @@ public sealed class DialogService(LocalizationService loc)
         };
 
         ApplyObsidianDialogStyle(dialog);
-        await dialog.ShowAsync();
+        await ShowExclusiveAsync(dialog);
     }
 
     public async Task ShowSuccessAsync(
@@ -124,7 +164,7 @@ public sealed class DialogService(LocalizationService loc)
         };
 
         ApplyObsidianDialogStyle(dialog);
-        await dialog.ShowAsync();
+        await ShowExclusiveAsync(dialog);
     }
 
     public static void ShowInfoBar(

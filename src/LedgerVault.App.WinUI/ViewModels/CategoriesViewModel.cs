@@ -185,7 +185,7 @@ public sealed partial class CategoriesViewModel : ObservableObject, IDisposable
         var res = await _categoryService.CreateCategoryAsync(ActiveVaultId, name, kind, isEssential, iconKey, parentId: parentId);
         if (!res.IsSuccess)
         {
-            ShowError(res.Error ?? ErrorCatalog.Create(ErrorCodes.InternalUnexpected));
+            ShowActionError(res.Error ?? ErrorCatalog.Create(ErrorCodes.InternalUnexpected));
             return false;
         }
 
@@ -196,11 +196,10 @@ public sealed partial class CategoriesViewModel : ObservableObject, IDisposable
 
     public async Task<bool> UpdateAsync(string id, string name, CategoryKind kind, bool isEssential, string? iconKey, string? parentId = null)
     {
-        HasError = false;
         var res = await _categoryService.UpdateCategoryAsync(ActiveVaultId, id, name, kind, isEssential, iconKey, parentId: parentId);
         if (!res.IsSuccess)
         {
-            ShowError(res.Error ?? ErrorCatalog.Create(ErrorCodes.InternalUnexpected));
+            ShowActionError(res.Error ?? ErrorCatalog.Create(ErrorCodes.InternalUnexpected));
             return false;
         }
 
@@ -221,7 +220,7 @@ public sealed partial class CategoriesViewModel : ObservableObject, IDisposable
             ActiveVaultId, item.Id, item.Name, item.Kind, nextVal, item.Entity.IconKey, parentId: item.Entity.ParentId);
         if (!res.IsSuccess)
         {
-            ShowError(res.Error ?? ErrorCatalog.Create(ErrorCodes.InternalUnexpected));
+            ShowActionError(res.Error ?? ErrorCatalog.Create(ErrorCodes.InternalUnexpected));
             return false;
         }
 
@@ -231,17 +230,23 @@ public sealed partial class CategoriesViewModel : ObservableObject, IDisposable
 
     public async Task<bool> DeleteAsync(string id)
     {
-        HasError = false;
         var res = await _categoryService.DeleteCategoryAsync(ActiveVaultId, id);
         if (!res.IsSuccess)
         {
-            ShowError(res.Error ?? ErrorCatalog.Create(ErrorCodes.InternalUnexpected));
+            ShowActionError(res.Error ?? ErrorCatalog.Create(ErrorCodes.InternalUnexpected));
             return false;
         }
 
         _toast.ShowSuccess(_loc.GetString("Categories.DeletedSuccess", "Đã xóa danh mục."));
         await LoadAsync();
         return true;
+    }
+
+    private void ShowActionError(AppError err)
+    {
+        ErrorCode = err.Code;
+        ErrorMessage = _loc.GetErrorMessage(err);
+        _toast.ShowError(_loc.GetString("Common.ErrorTitle", "Đã xảy ra lỗi"), ErrorMessage);
     }
 
     private void ShowError(AppError err)

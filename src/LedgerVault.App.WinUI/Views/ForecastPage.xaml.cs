@@ -82,6 +82,22 @@ public sealed partial class ForecastPage : Page, IPageShortcutTarget
         {
             ViewModel.SelectedScenario = selected;
             ViewModel.CanDeleteSelectedScenario = !selected.IsBaseline;
+
+            // UI-P0-09: Load persisted HorizonMonths & SafetyBufferMinor of the selected scenario
+            ViewModel.HorizonMonths = Math.Clamp(selected.HorizonMonths, 3, 12);
+            ViewModel.SafetyBufferMinor = Math.Max(0L, selected.SafetyBufferMinor);
+            BufferBox.SetMinorValue(ViewModel.SafetyBufferMinor);
+
+            var targetHorizonTag = ViewModel.HorizonMonths.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            for (var i = 0; i < HorizonCombo.Items.Count; i++)
+            {
+                if (HorizonCombo.Items[i] is ComboBoxItem cbi && string.Equals(cbi.Tag as string, targetHorizonTag, StringComparison.Ordinal))
+                {
+                    HorizonCombo.SelectedIndex = i;
+                    break;
+                }
+            }
+
             await ViewModel.SimulateAsync();
         }
     }

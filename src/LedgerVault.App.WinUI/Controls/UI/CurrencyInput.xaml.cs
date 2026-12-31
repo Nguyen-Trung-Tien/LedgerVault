@@ -353,9 +353,22 @@ public sealed partial class CurrencyInput : UserControl
                 }
 
                 TryParseMinor(out var cur);
-                long next = captured.IsMultiply
-                    ? (cur > 0 ? checked(cur * captured.DeltaMinor) : captured.DeltaMinor)
-                    : checked(Math.Max(0L, cur) + captured.DeltaMinor);
+                const long maxSafeMinor = 999_999_999_999_999L;
+                long next;
+                try
+                {
+                    next = captured.IsMultiply
+                        ? (cur > 0 ? checked(cur * captured.DeltaMinor) : captured.DeltaMinor)
+                        : checked(Math.Max(0L, cur) + captured.DeltaMinor);
+                    if (next > maxSafeMinor)
+                    {
+                        next = maxSafeMinor;
+                    }
+                }
+                catch (OverflowException)
+                {
+                    next = maxSafeMinor;
+                }
                 SetMinorValue(next);
                 AmountMinorChanged?.Invoke(this, next);
             };

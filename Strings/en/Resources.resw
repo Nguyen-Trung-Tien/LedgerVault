@@ -85,6 +85,16 @@
   <data name="Vault.SavedRecoveryConfirm" xml:space="preserve"><value>I have saved this Recovery Key in a safe place outside this computer.</value></data>
   <data name="Vault.DeleteTitle" xml:space="preserve"><value>Delete Vault</value></data>
   <data name="Vault.DeleteMessage" xml:space="preserve"><value>Permanently delete this vault and all local encrypted data?</value></data>
+  <data name="Vault.Template.Personal" xml:space="preserve"><value>Personal Default (Cash + Bank)</value></data>
+  <data name="Vault.Template.Family" xml:space="preserve"><value>Family (Cash + Shared Bank + Emergency Fund)</value></data>
+  <data name="Vault.Template.Empty" xml:space="preserve"><value>Empty (Create wallets later)</value></data>
+  <data name="Vault.SwitchAfterCreate" xml:space="preserve"><value>Switch to the new vault immediately</value></data>
+  <data name="Vault.Seed.Cash" xml:space="preserve"><value>Cash</value></data>
+  <data name="Vault.Seed.MainBank" xml:space="preserve"><value>Main Bank</value></data>
+  <data name="Vault.Seed.FamilyCash" xml:space="preserve"><value>Family Cash</value></data>
+  <data name="Vault.Seed.SharedBank" xml:space="preserve"><value>Shared Bank</value></data>
+  <data name="Vault.Seed.EmergencyFund" xml:space="preserve"><value>Emergency Fund</value></data>
+  <data name="TitleBar.CreateVault" xml:space="preserve"><value>Create New Vault...</value></data>
 
   <data name="Error.IO.FileNotFound" xml:space="preserve"><value>The requested file could not be found.</value></data>
   <data name="Error.IO.FileLocked" xml:space="preserve"><value>The file is locked by another application. Close it and retry.</value></data>
@@ -303,7 +313,7 @@
   <data name="Recurring.NeedAccountMessage" xml:space="preserve"><value>Please create at least one account in Accounts &amp; Wallets before adding a recurring rule.</value></data>
 
   <data name="About.NoReleaseNotes" xml:space="preserve"><value>No release notes available yet.</value></data>
-  <data name="About.ReleaseNotesHeading" xml:space="preserve"><value>Release History</value></data>
+  <data name="About.ReleaseNotesHeading" xml:space="preserve"><value>What's new in the latest release</value></data>
   <data name="About.CurrentVersionBadge" xml:space="preserve"><value>Installed</value></data>
   <data name="About.OpenReleasePage" xml:space="preserve"><value>Open Releases Page</value></data>
   <data name="About.NoChecksumTitle" xml:space="preserve"><value>Release missing SHA-256 checksum</value></data>

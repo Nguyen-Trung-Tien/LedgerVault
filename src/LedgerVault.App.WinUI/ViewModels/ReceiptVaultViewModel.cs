@@ -130,7 +130,6 @@ public sealed partial class ReceiptVaultViewModel : ObservableObject, IDisposabl
         {
             ErrorCode = res.Error?.Code ?? "CRYPTO_DECRYPT_FAILED";
             ErrorMessage = res.Error is { } err ? _loc.GetErrorMessage(err) : "Decrypt failed.";
-            HasError = true;
             _toast.ShowError(_loc.GetString("Common.ErrorTitle", "Đã xảy ra lỗi"), ErrorMessage);
             return null;
         }
@@ -145,7 +144,6 @@ public sealed partial class ReceiptVaultViewModel : ObservableObject, IDisposabl
         {
             ErrorCode = res.Error?.Code ?? "IO_IMAGE_DECODE_FAILED";
             ErrorMessage = res.Error is { } err ? _loc.GetErrorMessage(err) : "Store failed.";
-            HasError = true;
             _toast.ShowError(_loc.GetString("Common.ErrorTitle", "Đã xảy ra lỗi"), ErrorMessage);
             return;
         }
@@ -164,7 +162,6 @@ public sealed partial class ReceiptVaultViewModel : ObservableObject, IDisposabl
         {
             ErrorCode = res.Error?.Code ?? "INTERNAL_UNEXPECTED";
             ErrorMessage = res.Error is { } err ? _loc.GetErrorMessage(err) : _loc.GetErrorMessage("Error.Internal.Unexpected", "Delete failed.");
-            HasError = true;
             _toast.ShowError(_loc.GetString("Common.ErrorTitle", "Đã xảy ra lỗi"), ErrorMessage);
             return;
         }

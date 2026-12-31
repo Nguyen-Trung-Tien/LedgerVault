@@ -79,7 +79,8 @@ public sealed partial class ReceiptVaultPage : Page, IPageShortcutTarget
             return;
         }
 
-        PreviewMetaText.Text = _loc.Format("Receipts.PreviewMeta", "Bút toán: {0} · {1} · {2:N0} B · SHA256: {3}…", rcpt.EntryId, rcpt.OriginalMime, rcpt.OriginalSizeBytes, rcpt.Sha256[..12]);
+        var shortSha = rcpt.Sha256.Length >= 12 ? rcpt.Sha256[..12] : rcpt.Sha256;
+        PreviewMetaText.Text = _loc.Format("Receipts.PreviewMeta", "Bút toán: {0} · {1} · {2:N0} B · SHA256: {3}…", rcpt.EntryId, rcpt.OriginalMime, rcpt.OriginalSizeBytes, shortSha);
 
         if (rcpt.OriginalMime.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
         {
@@ -97,6 +98,34 @@ public sealed partial class ReceiptVaultPage : Page, IPageShortcutTarget
         }
         else if (string.Equals(rcpt.OriginalMime, "application/pdf", StringComparison.OrdinalIgnoreCase))
         {
+            // UI-P0-10: Render first page purely in RAM so decrypted PDF never touches disk for preview
+            try
+            {
+                using var pdfRas = new InMemoryRandomAccessStream();
+                using (var writer = new DataWriter(pdfRas.GetOutputStreamAt(0)))
+                {
+                    writer.WriteBytes(bytes);
+                    await writer.StoreAsync();
+                    writer.DetachStream();
+                }
+                pdfRas.Seek(0);
+                var pdfDoc = await Windows.Data.Pdf.PdfDocument.LoadFromStreamAsync(pdfRas);
+                if (pdfDoc.PageCount > 0)
+                {
+                    using var page = pdfDoc.GetPage(0);
+                    using var imgRas = new InMemoryRandomAccessStream();
+                    await page.RenderToStreamAsync(imgRas);
+                    imgRas.Seek(0);
+                    var bmp = new BitmapImage { DecodePixelWidth = 640 };
+                    await bmp.SetSourceAsync(imgRas);
+                    PreviewImage.Source = bmp;
+                }
+            }
+            catch
+            {
+                // Fallback if Windows.Data.Pdf cannot render a non-standard PDF
+            }
+
             var openPdf = await _dialogService.ConfirmAsync(
                 XamlRoot,
                 _loc.GetString("Receipts.OpenPdfTitle", "Mở hóa đơn PDF"),
@@ -105,13 +134,61 @@ public sealed partial class ReceiptVaultPage : Page, IPageShortcutTarget
                 _loc.GetString("Receipts.OpenPdfAction", "Mở PDF"));
             if (openPdf)
             {
-                var safeDir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "LedgerVaultPdfPreview");
+                var safeDir = GetTempPdfPreviewDir();
                 System.IO.Directory.CreateDirectory(safeDir);
                 var tmpPath = System.IO.Path.Combine(safeDir, $"receipt_{rcpt.Id}.pdf");
                 await System.IO.File.WriteAllBytesAsync(tmpPath, bytes);
                 var file = await Windows.Storage.StorageFile.GetFileFromPathAsync(tmpPath);
                 await Windows.System.Launcher.LaunchFileAsync(file);
             }
+        }
+    }
+
+    private static string GetTempPdfPreviewDir() =>
+        System.IO.Path.Combine(System.IO.Path.GetTempPath(), "LedgerVaultPdfPreview");
+
+    /// <summary>
+    /// Overwrites and deletes any temporary decrypted PDF preview files on lock, vault switch, unload, or app exit.
+    /// </summary>
+    public static void ScrubTempPdfPreviews()
+    {
+        try
+        {
+            var dir = GetTempPdfPreviewDir();
+            if (!System.IO.Directory.Exists(dir))
+            {
+                return;
+            }
+
+            foreach (var file in System.IO.Directory.EnumerateFiles(dir, "*", System.IO.SearchOption.AllDirectories))
+            {
+                try
+                {
+                    var len = new System.IO.FileInfo(file).Length;
+                    if (len > 0 && len <= 50 * 1024 * 1024)
+                    {
+                        using var fs = new System.IO.FileStream(file, System.IO.FileMode.Open, System.IO.FileAccess.Write, System.IO.FileShare.None);
+                        var zeros = new byte[Math.Min(len, 65536)];
+                        long remaining = len;
+                        while (remaining > 0)
+                        {
+                            var chunk = (int)Math.Min(remaining, zeros.Length);
+                            fs.Write(zeros, 0, chunk);
+                            remaining -= chunk;
+                        }
+                        fs.Flush();
+                    }
+                    System.IO.File.Delete(file);
+                }
+                catch
+                {
+                    // File may still be open in external PDF viewer; will be scrubbed on next lock/exit/startup.
+                }
+            }
+        }
+        catch
+        {
+            // Ignore cleanup errors.
         }
     }
 

@@ -1,71 +1,105 @@
 [
   {
-    "version": "1.3.1",
+    "version": "1.3.2",
     "date": "2026-12-31",
     "tag": {
-      "vi": "Bản vá ổn định & bảo mật",
-      "en": "Stability & Security Hotfix"
+      "vi": "Cập nhật trải nghiệm & ổn định",
+      "en": "Experience & Reliability Update"
     },
     "title": {
-      "vi": "Chuẩn hóa tỷ giá FX, Mark-to-Market Net Worth & Khôi phục Atomic",
-      "en": "Canonical FX Engine, Mark-to-Market Net Worth & Atomic Restore"
+      "vi": "Tạo két mới dễ dàng hơn, tìm kiếm mượt mà & dữ liệu an toàn tuyệt đối",
+      "en": "Easier Vault Creation, Faster Search & Safer Financial Tracking"
     },
     "summary": {
-      "vi": "Bản vá v1.3.1 xử lý triệt để 13 nhóm lỗi trọng yếu (P0) từ kiểm toán production: chuẩn hóa tỷ giá đa tiền tệ, chặn tất toán trùng sổ tiết kiệm, chống mất giao dịch trùng ngày khi nhập sao kê, khôi phục sao lưu có rollback và gia cố chống vượt khóa PIN.",
-      "en": "LedgerVault v1.3.1 resolves 13 critical production findings: unified major-per-major FX conversion with Mark-to-Market Net Worth, idempotent savings settlement, same-day import deduplication, atomic backup restore with rollback, and anti-tamper PIN lockout."
+      "vi": "Bản cập nhật v1.3.2 giúp bạn tạo và quản lý nhiều két ngay trong Cài đặt, tìm kiếm giao dịch nhanh và chính xác trên toàn bộ lịch sử, đồng thời nâng cao độ an toàn khi sao lưu và xem hóa đơn.",
+      "en": "LedgerVault v1.3.2 lets you create and manage vaults right inside Settings, makes transaction search and filtering accurate across your entire history, and strengthens backup and receipt safety."
     },
     "sections": [
       {
         "heading": {
-          "vi": "Đa tiền tệ chuẩn hóa & Net Worth Mark-to-Market",
-          "en": "Canonical FX & Mark-to-Market Net Worth"
+          "vi": "Tạo & quản lý nhiều két tiện lợi hơn",
+          "en": "Easier Multi-Vault Creation"
         },
         "items": {
           "vi": [
-            "Thêm bảng tỷ giá exchange_rates (Migration 0003) và FxRateService dùng duy nhất quy ước major/major trên toàn hệ thống, loại bỏ hoàn toàn lỗi lệch quy đổi 100x–250x.",
-            "Tính Net Worth và Tài sản thanh khoản theo Mark-to-Market (số dư gốc nhân tỷ giá hiện hành), chấm dứt tình trạng số dư ma trên tài khoản ngoại tệ đã về 0.",
-            "Đọc đúng tiền tệ gốc của két trên hộp thoại thêm/sửa giao dịch và màn hình nhập sao kê thay vì mặc định cứng VND."
+            "Tạo két mới trực tiếp ngay trong Cài đặt → Đa két hoặc từ menu Két trên thanh tiêu đề mà không cần khóa ứng dụng.",
+            "Hỗ trợ chọn tiền tệ gốc (VND / USD), chọn sẵn mẫu ví khởi tạo (Cá nhân, Gia đình hoặc Trống), đặt mã PIN 6 số, sao chép khóa khôi phục và chuyển ngay sang két mới."
           ],
           "en": [
-            "Added exchange_rates table (Migration 0003) and FxRateService enforcing a single major-per-major FX convention across all services, eliminating 100x–250x conversion errors.",
-            "Switched Net Worth and Liquid Assets to Mark-to-Market (native balance times latest FX rate), removing permanent ghost balances on zeroed foreign-currency accounts.",
-            "Loaded actual vault base currency dynamically in QuickTransactionDialog and Statement Import instead of hardcoding VND."
+            "Create a new vault directly from Settings → Multi-Vault or the TitleBar vault menu without locking the app.",
+            "Choose your base currency (VND / USD), pick a starter wallet template (Personal, Family, or Empty), set a 6-digit PIN, copy your recovery key, and switch right away."
           ]
         }
       },
       {
         "heading": {
-          "vi": "Toàn vẹn kế toán kép, Sổ tiết kiệm & Nhập sao kê",
-          "en": "Double-Entry, Savings & Statement Import Integrity"
+          "vi": "Tìm kiếm, nhập liệu & theo dõi mượt mà hơn",
+          "en": "Smoother Search, Entry & Tracking"
         },
         "items": {
           "vi": [
-            "Chặn tất toán trùng sổ tiết kiệm (SAVINGS_ALREADY_SETTLED), kiểm tra khớp tiền tệ tài khoản nhận ở tầng SQL và vô hiệu hóa nút tất toán trên sổ đã đóng.",
-            "Bảo toàn dòng tiền gốc khi mở sửa giao dịch trả nợ có lãi; chặn lưu trữ (Archive) tài khoản còn số dư khác 0 để không làm lệch Net Worth.",
-            "Nguyên tử hóa ghi sổ định kỳ + cập nhật ngày đến hạn trong 1 transaction; cải tiến SHA-256 nhập sao kê giữ nguyên 2 giao dịch giống nhau cùng ngày, commit 1 transaction và hỗ trợ hoàn tác trọn lô."
+            "Tìm nhanh trang bằng Ctrl+K hỗ trợ trọn vẹn phím mũi tên Lên/Xuống và Enter; lọc sổ giao dịch theo ngày, tài khoản hoặc từ khóa trả kết quả chính xác trên toàn bộ lịch sử.",
+            "Giữ nguyên thông số trước đó khi cập nhật giá tài sản, chỉnh sửa thẻ/khoản vay hoặc đổi kịch bản dự báo (không còn bị đặt lại số lượng nắm giữ, số kỳ trả góp hay quỹ đệm an toàn).",
+            "Ổn định hơn khi bấm nhanh nhiều phím tắt hoặc cộng dồn số tiền lớn; lỗi thao tác riêng lẻ chỉ hiện thông báo góc màn hình mà không làm mất trang bạn đang xem."
           ],
           "en": [
-            "Blocked duplicate savings settlements (SAVINGS_ALREADY_SETTLED), validated payout currency in SQL, and disabled Settle for already-settled books.",
-            "Preserved split principal lines when editing debt payments with interest; blocked archiving non-zero-balance accounts so Net Worth stays accurate.",
-            "Made recurring post + next-due advancement atomic; upgraded import deduplication to preserve identical same-day transactions, commit atomically, and support batch rollback."
+            "Quick Search (Ctrl+K) now supports full Up/Down/Enter keyboard navigation; date, account, and keyword filters search across your entire transaction history.",
+            "Preserves your existing quantities, installment progress, forecast horizon, and safety buffer whenever you edit holdings, debt profiles, or switch scenarios.",
+            "Prevents sudden crashes from rapid shortcuts or large quick-add amounts, and shows action errors as non-disruptive toasts instead of clearing your screen."
           ]
         }
       },
       {
         "heading": {
-          "vi": "Khôi phục an toàn & Bảo mật khóa PIN",
-          "en": "Atomic Restore & Anti-Tamper Lockout"
+          "vi": "Chính xác tài chính & An toàn dữ liệu",
+          "en": "Financial Accuracy & Data Safety"
         },
         "items": {
           "vi": [
-            "Khôi phục .lvbackup chụp trước bằng VACUUM INTO, kiểm tra PRAGMA quick_check(1), tự động hoàn tác nguyên trạng (DB, VMK, Recovery Envelope, Receipts) nếu lỗi IO và xóa cache bootstrap.",
-            "Bổ sung giới hạn dung lượng giải nén chống ZIP-bomb (256 MB/tệp, 1 GB/tổng) và tính SHA-256 dạng streaming không gây tràn RAM.",
-            "Gia cố khóa PIN bằng đồng hồ đơn điệu (chống chỉnh giờ hệ thống) và đồng bộ trạng thái khóa vào pin.v1 (chống xóa tệp lockout)."
+            "Quy đổi đa tiền tệ (VND / USD) nhất quán trên mọi màn hình và tính tổng tài sản theo tỷ giá hiện hành; bảo vệ sổ tiết kiệm không bị bấm tất toán trùng 2 lần.",
+            "Nhập sao kê ngân hàng giữ nguyên các giao dịch hợp lệ có cùng số tiền trong cùng một ngày và hỗ trợ hoàn tác trọn lô.",
+            "Xem trước hóa đơn PDF trực tiếp trong bộ nhớ mà không để lại tệp tạm trên máy; khôi phục bản sao lưu tự động quay lại trạng thái cũ nếu gặp sự cố ổ đĩa."
           ],
           "en": [
-            "Hardened .lvbackup restore with WAL-consistent VACUUM INTO snapshots, PRAGMA quick_check(1) verification, automatic rollback on IO errors, and bootstrap cache invalidation.",
-            "Added bounded streaming ZIP extraction (256 MB/entry, 1 GB total) to defeat ZIP bombs and streaming SHA-256 hashing to avoid large RAM spikes.",
-            "Protected PIN lockout with monotonic tick tracking against system clock tampering and mirrored lockout state inside pin.v1."
+            "Consistent VND / USD conversion across all pages with up-to-date net worth valuation, plus built-in protection against accidental double savings settlements.",
+            "Bank statement import preserves legitimate same-day purchases of identical amounts and supports full batch rollback.",
+            "Previews PDF receipts directly in memory without leaving temporary files behind, and automatically rolls back backup restores if a disk error occurs."
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.3.1",
+    "date": "2026-12-31",
+    "tag": {
+      "vi": "Bản vá ổn định & bảo mật",
+      "en": "Stability & Security Update"
+    },
+    "title": {
+      "vi": "Đa tiền tệ nhất quán, bảo vệ sổ tiết kiệm & khôi phục an toàn hơn",
+      "en": "Consistent Multi-Currency, Savings Protection & Safer Restore"
+    },
+    "summary": {
+      "vi": "Bản vá v1.3.1 nâng cao độ chính xác khi sử dụng đa tiền tệ VND/USD, bảo vệ sổ tiết kiệm và sao kê ngân hàng khỏi sai sót, đồng thời tăng cường an toàn cho tính năng sao lưu và khóa mã PIN.",
+      "en": "LedgerVault v1.3.1 improves VND/USD multi-currency accuracy, safeguards savings settlements and bank statement imports, and strengthens backup recovery and PIN lock protection."
+    },
+    "sections": [
+      {
+        "heading": {
+          "vi": "Cải thiện chính",
+          "en": "Key Improvements"
+        },
+        "items": {
+          "vi": [
+            "Quy đổi tỷ giá VND/USD thống nhất trên mọi màn hình và tính tổng tài sản theo tỷ giá hiện hành, không để lại số dư lệch trên tài khoản ngoại tệ đã về 0.",
+            "Chặn bấm tất toán trùng 2 lần trên sổ tiết kiệm đã đóng, giữ nguyên tiền gốc khi sửa giao dịch trả nợ có lãi, và ngăn lưu trữ nhầm tài khoản còn số dư.",
+            "Giữ nguyên các giao dịch hợp lệ giống nhau trong cùng một ngày khi nhập sao kê ngân hàng; khôi phục sao lưu tự động quay lại trạng thái cũ nếu gặp sự cố ổ đĩa."
+          ],
+          "en": [
+            "Unified VND/USD exchange rate calculations across all screens and up-to-date net worth valuation with zero leftover balance on emptied foreign accounts.",
+            "Prevented accidental double settlements on closed savings books, preserved principal when editing interest-bearing debt payments, and blocked archiving accounts with remaining balances.",
+            "Preserved legitimate identical same-day transactions during bank statement imports and added automatic rollback protection when restoring backups."
           ]
         }
       }

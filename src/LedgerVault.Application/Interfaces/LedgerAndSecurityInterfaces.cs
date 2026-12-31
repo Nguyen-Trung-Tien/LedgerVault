@@ -173,7 +173,9 @@ public interface ILedgerService
         string? entryTypeFilter = null,
         int page = 1,
         int pageSize = 20,
-        CancellationToken ct = default);
+        CancellationToken ct = default,
+        string? entryDateFilter = null,
+        string? accountNameFilter = null);
 
     Task<Result<JournalEntry>> PostJournalEntryAsync(
         PostJournalEntryRequest request,

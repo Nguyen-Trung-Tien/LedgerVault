@@ -120,7 +120,9 @@ public sealed class LedgerService(
         string? entryTypeFilter = null,
         int page = 1,
         int pageSize = 20,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        string? entryDateFilter = null,
+        string? accountNameFilter = null)
     {
         var connResult = await connectionFactory.OpenVaultConnectionAsync(vaultId, ct).ConfigureAwait(false);
         if (!connResult.IsSuccess || connResult.Value is null)
@@ -136,6 +138,9 @@ public sealed class LedgerService(
         var pattern = hasSearch ? $"%{searchQuery!.Trim()}%" : "%";
         var hasStatus = !string.IsNullOrWhiteSpace(statusFilter) && !string.Equals(statusFilter, "ALL", StringComparison.OrdinalIgnoreCase);
         var hasType = !string.IsNullOrWhiteSpace(entryTypeFilter) && !string.Equals(entryTypeFilter, "ALL", StringComparison.OrdinalIgnoreCase);
+        var hasDate = !string.IsNullOrWhiteSpace(entryDateFilter);
+        var hasAcc = !string.IsNullOrWhiteSpace(accountNameFilter);
+        var accPattern = hasAcc ? $"%{accountNameFilter!.Trim()}%" : "%";
 
         try
         {
@@ -147,21 +152,41 @@ public sealed class LedgerService(
                 countCmd.CommandText = """
                     SELECT COUNT(*)
                     FROM journal_entries je
-                    WHERE (@has_search = 0 OR je.description LIKE @pattern OR COALESCE(je.notes, '') LIKE @pattern)
-                      AND (@has_status = 0 OR UPPER(je.status) = UPPER(@status))
-                      AND (@has_type = 0 OR UPPER(je.entry_type) = UPPER(@entry_type));
+                    WHERE (@has_search = 0 OR je.description LIKE @pattern OR COALESCE(je.notes, '') LIKE @pattern
+                           OR EXISTS (SELECT 1 FROM journal_lines jls INNER JOIN accounts asrc ON asrc.id = jls.account_id WHERE jls.entry_id = je.id AND asrc.name LIKE @pattern))
+                      AND (@has_status = 0 OR je.status = @status)
+                      AND (@has_type = 0 OR je.entry_type = @entry_type)
+                      AND (@has_date = 0 OR je.entry_date = @entry_date)
+                      AND (@has_acc = 0 OR EXISTS (SELECT 1 FROM journal_lines jl2 INNER JOIN accounts a2 ON a2.id = jl2.account_id WHERE jl2.entry_id = je.id AND a2.name LIKE @acc_pattern));
                     """;
                 countCmd.Parameters.AddWithValue("@has_search", hasSearch ? 1 : 0);
                 countCmd.Parameters.AddWithValue("@pattern", pattern);
                 countCmd.Parameters.AddWithValue("@has_status", hasStatus ? 1 : 0);
-                countCmd.Parameters.AddWithValue("@status", statusFilter ?? string.Empty);
+                countCmd.Parameters.AddWithValue("@status", (statusFilter ?? string.Empty).ToUpperInvariant());
                 countCmd.Parameters.AddWithValue("@has_type", hasType ? 1 : 0);
-                countCmd.Parameters.AddWithValue("@entry_type", entryTypeFilter ?? string.Empty);
+                countCmd.Parameters.AddWithValue("@entry_type", (entryTypeFilter ?? string.Empty).ToUpperInvariant());
+                countCmd.Parameters.AddWithValue("@has_date", hasDate ? 1 : 0);
+                countCmd.Parameters.AddWithValue("@entry_date", entryDateFilter?.Trim() ?? string.Empty);
+                countCmd.Parameters.AddWithValue("@has_acc", hasAcc ? 1 : 0);
+                countCmd.Parameters.AddWithValue("@acc_pattern", accPattern);
                 totalCount = Convert.ToInt32(await countCmd.ExecuteScalarAsync(ct).ConfigureAwait(false), System.Globalization.CultureInfo.InvariantCulture);
             }
 
+            // Paginate entry IDs first via composite index, then join lines/accounts for only the current page (50k+ scale SLA)
             await using var cmd = connection.CreateCommand();
             cmd.CommandText = """
+                WITH paged AS (
+                    SELECT je.id, je.entry_date, je.created_at
+                    FROM journal_entries je
+                    WHERE (@has_search = 0 OR je.description LIKE @pattern OR COALESCE(je.notes, '') LIKE @pattern
+                           OR EXISTS (SELECT 1 FROM journal_lines jls INNER JOIN accounts asrc ON asrc.id = jls.account_id WHERE jls.entry_id = je.id AND asrc.name LIKE @pattern))
+                      AND (@has_status = 0 OR je.status = @status)
+                      AND (@has_type = 0 OR je.entry_type = @entry_type)
+                      AND (@has_date = 0 OR je.entry_date = @entry_date)
+                      AND (@has_acc = 0 OR EXISTS (SELECT 1 FROM journal_lines jl2 INNER JOIN accounts a2 ON a2.id = jl2.account_id WHERE jl2.entry_id = je.id AND a2.name LIKE @acc_pattern))
+                    ORDER BY je.entry_date DESC, je.created_at DESC
+                    LIMIT @limit OFFSET @offset
+                )
                 SELECT je.id, je.entry_date, je.description, je.status, je.entry_type,
                        je.reversed_entry_id, je.import_batch_id, je.recurring_rule_id,
                        je.import_hash, je.notes, je.version, je.created_at, je.updated_at,
@@ -169,24 +194,25 @@ public sealed class LedgerService(
                        COALESCE((SELECT base_currency FROM vault_metadata LIMIT 1), 'VND') AS currency,
                        COUNT(jl.id) AS line_count,
                        COALESCE(GROUP_CONCAT(DISTINCT a.name), '') AS accounts_summary
-                FROM journal_entries je
+                FROM paged p
+                INNER JOIN journal_entries je ON je.id = p.id
                 LEFT JOIN journal_lines jl ON jl.entry_id = je.id
                 LEFT JOIN accounts a ON a.id = jl.account_id
-                WHERE (@has_search = 0 OR je.description LIKE @pattern OR COALESCE(je.notes, '') LIKE @pattern)
-                  AND (@has_status = 0 OR UPPER(je.status) = UPPER(@status))
-                  AND (@has_type = 0 OR UPPER(je.entry_type) = UPPER(@entry_type))
                 GROUP BY je.id, je.entry_date, je.description, je.status, je.entry_type,
                          je.reversed_entry_id, je.import_batch_id, je.recurring_rule_id,
                          je.import_hash, je.notes, je.version, je.created_at, je.updated_at
-                ORDER BY je.entry_date DESC, je.created_at DESC
-                LIMIT @limit OFFSET @offset;
+                ORDER BY je.entry_date DESC, je.created_at DESC;
                 """;
             cmd.Parameters.AddWithValue("@has_search", hasSearch ? 1 : 0);
             cmd.Parameters.AddWithValue("@pattern", pattern);
             cmd.Parameters.AddWithValue("@has_status", hasStatus ? 1 : 0);
-            cmd.Parameters.AddWithValue("@status", statusFilter ?? string.Empty);
+            cmd.Parameters.AddWithValue("@status", (statusFilter ?? string.Empty).ToUpperInvariant());
             cmd.Parameters.AddWithValue("@has_type", hasType ? 1 : 0);
-            cmd.Parameters.AddWithValue("@entry_type", entryTypeFilter ?? string.Empty);
+            cmd.Parameters.AddWithValue("@entry_type", (entryTypeFilter ?? string.Empty).ToUpperInvariant());
+            cmd.Parameters.AddWithValue("@has_date", hasDate ? 1 : 0);
+            cmd.Parameters.AddWithValue("@entry_date", entryDateFilter?.Trim() ?? string.Empty);
+            cmd.Parameters.AddWithValue("@has_acc", hasAcc ? 1 : 0);
+            cmd.Parameters.AddWithValue("@acc_pattern", accPattern);
             cmd.Parameters.AddWithValue("@limit", safePageSize);
             cmd.Parameters.AddWithValue("@offset", offset);
 

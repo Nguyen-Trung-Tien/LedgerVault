@@ -112,6 +112,11 @@ public sealed partial class TransactionsViewModel : ObservableObject, IDisposabl
             if (!_disposed)
             {
                 _bootstrappedVaultId = null;
+                _hasLoadedOnce = false;
+                SelectedEntry = null;
+                HasSelectedEntry = false;
+                SelectedEntryLines.Clear();
+                CurrentPage = 1;
                 _ = LoadAsync();
             }
         });
@@ -282,7 +287,9 @@ public sealed partial class TransactionsViewModel : ObservableObject, IDisposabl
                 entryTypeFilter,
                 CurrentPage,
                 PageSize,
-                ct);
+                ct,
+                entryDateFilter: SelectedDateFilter,
+                accountNameFilter: FilterAccountName);
             if (!pagedRes.IsSuccess || pagedRes.Value is null)
             {
                 ShowError(pagedRes.Error ?? ErrorCatalog.Create(ErrorCodes.InternalUnexpected));
@@ -320,6 +327,22 @@ public sealed partial class TransactionsViewModel : ObservableObject, IDisposabl
 
             _hasLoadedOnce = true;
             ApplyFilters();
+
+            // Refresh selected inspector item & lines so status/version/privacy mask never go stale after mutations
+            if (SelectedEntry is not null)
+            {
+                var refreshed = _allEntries.FirstOrDefault(e => string.Equals(e.Id, SelectedEntry.Id, StringComparison.Ordinal));
+                if (refreshed is not null)
+                {
+                    await SelectEntryAsync(refreshed);
+                }
+                else
+                {
+                    SelectedEntry = null;
+                    HasSelectedEntry = false;
+                    SelectedEntryLines.Clear();
+                }
+            }
         }
         catch (OperationCanceledException)
         {

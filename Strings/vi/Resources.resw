@@ -85,6 +85,16 @@
   <data name="Vault.SavedRecoveryConfirm" xml:space="preserve"><value>Tôi đã lưu Recovery Key ở nơi an toàn ngoài máy tính này.</value></data>
   <data name="Vault.DeleteTitle" xml:space="preserve"><value>Xóa Vault</value></data>
   <data name="Vault.DeleteMessage" xml:space="preserve"><value>Xóa vĩnh viễn Vault này và toàn bộ dữ liệu mã hóa cục bộ?</value></data>
+  <data name="Vault.Template.Personal" xml:space="preserve"><value>Cá nhân mặc định (Tiền mặt + Ngân hàng)</value></data>
+  <data name="Vault.Template.Family" xml:space="preserve"><value>Gia đình (Tiền mặt + Chung + Quỹ dự phòng)</value></data>
+  <data name="Vault.Template.Empty" xml:space="preserve"><value>Trống (Tự tạo ví sau)</value></data>
+  <data name="Vault.SwitchAfterCreate" xml:space="preserve"><value>Chuyển sang két mới ngay sau khi tạo</value></data>
+  <data name="Vault.Seed.Cash" xml:space="preserve"><value>Tiền mặt</value></data>
+  <data name="Vault.Seed.MainBank" xml:space="preserve"><value>Ngân hàng chính</value></data>
+  <data name="Vault.Seed.FamilyCash" xml:space="preserve"><value>Tiền mặt gia đình</value></data>
+  <data name="Vault.Seed.SharedBank" xml:space="preserve"><value>Tài khoản chung</value></data>
+  <data name="Vault.Seed.EmergencyFund" xml:space="preserve"><value>Quỹ dự phòng</value></data>
+  <data name="TitleBar.CreateVault" xml:space="preserve"><value>Tạo két mới...</value></data>
 
   <data name="Error.IO.FileNotFound" xml:space="preserve"><value>Không tìm thấy tệp được yêu cầu.</value></data>
   <data name="Error.IO.FileLocked" xml:space="preserve"><value>Tệp đang được ứng dụng khác mở. Vui lòng đóng tệp và thử lại.</value></data>
@@ -303,7 +313,7 @@
   <data name="Recurring.NeedAccountMessage" xml:space="preserve"><value>Vui lòng tạo ít nhất 1 tài khoản ở mục Tài khoản &amp; Ví trước khi thêm lịch định kỳ.</value></data>
 
   <data name="About.NoReleaseNotes" xml:space="preserve"><value>Chưa có ghi chú phát hành.</value></data>
-  <data name="About.ReleaseNotesHeading" xml:space="preserve"><value>Nhật ký phát hành</value></data>
+  <data name="About.ReleaseNotesHeading" xml:space="preserve"><value>Có gì mới trong phiên bản mới nhất</value></data>
   <data name="About.CurrentVersionBadge" xml:space="preserve"><value>Đang dùng</value></data>
   <data name="About.OpenReleasePage" xml:space="preserve"><value>Mở trang phát hành</value></data>
   <data name="About.NoChecksumTitle" xml:space="preserve"><value>Bản phát hành chưa có mã SHA-256</value></data>

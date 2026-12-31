@@ -124,7 +124,7 @@
                                 </Grid.ColumnDefinitions>
                                 <ui:CurrencyInput x:Name="ExtraPaymentBox"
                                                   Grid.Column="0"
-                                                  CurrencyCode="VND"
+                                                  CurrencyCode="{x:Bind ViewModel.BaseCurrency, Mode=OneWay}"
                                                   AmountMinorChanged="OnExtraPaymentChanged" />
                                 <Button Grid.Column="1" Style="{StaticResource LedgerPrimaryButtonStyle}" VerticalAlignment="Bottom" Command="{x:Bind ViewModel.LoadCommand}">
                                     <TextBlock x:Name="SimulateBtnText" />

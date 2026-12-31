@@ -96,11 +96,9 @@ public sealed partial class DashboardPage : Page, IPageShortcutTarget
 
     private async Task OpenQuickModeAsync(Controls.Shared.QuickTransactionMode mode)
     {
-        var dlg = new Controls.Shared.QuickTransactionDialog(mode) { XamlRoot = XamlRoot };
-        await dlg.ShowAsync();
-        if (dlg.HasSavedAny)
+        if (MainWindow.CurrentInstance is not null)
         {
-            await ViewModel.InitializeAsync();
+            await MainWindow.CurrentInstance.ShowQuickTransactionDialogAsync(mode);
         }
     }
 

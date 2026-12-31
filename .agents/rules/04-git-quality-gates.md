@@ -10,3 +10,4 @@
      - *(kèm kiểm tra tĩnh: cấm `float`/`double`/`REAL` trong Domain/migrations, cấm `.Result`/`.Wait()`, cấm tham chiếu `WebView2`)*.
 3. **Không commit file nhạy cảm:** `.gitignore` bắt buộc loại trừ `*.db`, `*.db-wal`, `*.db-shm`, `*.lvbackup`, `receipts/`, `logs/`, `settings.json`, chứng chỉ ký số (`*.pfx`, `*.cer`).
 4. **PR/Task Scope nhỏ & rõ:** Mỗi thay đổi đi kèm unit test tương ứng và cập nhật tài liệu nếu đổi contract/schema.
+5. **Đặt tên file theo Domain (Cấm nhãn tạm):** Tuyệt đối không đặt tên file mã nguồn, migration SQL, interface hay file test theo nhãn tiến độ/ưu tiên/kiểm toán tạm thời (`Phase1`, `Slice2`, `P0`, `P1`, `Audit`, `ProductionHardening`, `Hotfix`). Luôn dùng tên mô tả đúng miền nghiệp vụ bền vững (ví dụ: `0003_exchange_rates_and_indexes.sql`, `FxRateInterfaces.cs`, `MultiCurrencyAndIntegrityTests.cs`).

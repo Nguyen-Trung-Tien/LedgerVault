@@ -29,3 +29,11 @@ Tuyệt đối **không** copy-paste cùng một khung mẫu rồi chỉ thay s�
    pwsh .agents/skills/version-release-templates/scripts/new-version-note.ps1 -Version 1.1.0 -Type v1.1
    ```
 6. Đảm bảo tuân thủ các luật chung của dự án: `0` Emoji trong UI, thuật ngữ `vi`/`en` đồng bộ, không lộ secret/PIN/key trong changelog hoặc log.
+
+## Luật bắt buộc cho Release Notes hướng người dùng cuối (User-Facing)
+1. **Tách biệt đối tượng đọc:**
+   - `releases/releases.json` (hiển thị trong Cài đặt) và `releases/vX.Y.Z.md` (GitHub Release) viết **100% theo góc nhìn người dùng cuối**: ngắn gọn, dễ hiểu, tập trung vào *"người dùng nhận được gì / hết lỗi gì"*.
+   - **Cấm tuyệt đối** thuật ngữ lập trình trong bản dành cho khách: không nhắc tên class/service (`FxRateService`, `BackupRestoreService`, `QuickTransactionDialog`), tên bảng/migration SQL (`Migration 0003`, `exchange_rates`, `PRAGMA quick_check`), mã lỗi `UPPER_SNAKE_CASE` (`SAVINGS_ALREADY_SETTLED`), hay thuật ngữ nội bộ (`P0`, `Phase 1`, `pin.v1`, `LOH`, `CTE`).
+   - Chi tiết kỹ thuật, tên class, tên migration và số lượng test chỉ ghi trong `CHANGELOG.md` (dành cho developer).
+2. **Trong Cài đặt → Giới thiệu (`AboutPage`):**
+   - **Chỉ hiển thị duy nhất 1 phiên bản phát hành mới nhất** (không hiển thị danh sách lịch sử các bản cũ hay `Expander` kéo dài). Người dùng muốn xem các bản cũ hơn sẽ bấm nút **Mở trang phát hành** trên GitHub.

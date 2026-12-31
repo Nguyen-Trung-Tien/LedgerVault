@@ -266,18 +266,17 @@ public sealed partial class SettingsViewModel : ObservableObject
         return true;
     }
 
-    public async Task<CreateVaultResult?> CreateVaultAsync(string name, string currency)
+    public async Task<LedgerVault.Application.Common.Result<CreateVaultResult>> CreateVaultAsync(string name, string currency, string? initialPin = null)
     {
-        var res = await _vaultService.CreateVaultAsync(new CreateVaultRequest(name, currency));
+        var res = await _vaultService.CreateVaultAsync(new CreateVaultRequest(name, currency, initialPin));
         if (!res.IsSuccess || res.Value is null)
         {
-            ErrorMessage = res.Error is { } e ? _loc.GetErrorMessage(e.I18nKey, e.Code) : "Vault creation failed.";
-            HasError = true;
-            return null;
+            ErrorMessage = res.Error is { } e ? _loc.GetErrorMessage(e.I18nKey, e.Code) : _loc.GetString("Error.Internal.Unexpected", "Vault creation failed.");
+            return res;
         }
 
         await LoadAsync();
-        return res.Value;
+        return res;
     }
 
     public async Task<bool> CreateBackupAsync(string password, string? customDestinationPath = null)

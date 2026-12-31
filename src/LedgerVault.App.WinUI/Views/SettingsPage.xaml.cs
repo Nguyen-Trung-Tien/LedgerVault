@@ -29,6 +29,7 @@ public sealed partial class SettingsPage : Page
     private string _activeSection = "general";
     private bool _logsLoaded;
     private bool _aboutLoaded;
+    private bool _openCreateVaultOnLoaded;
 
     public SettingsPage()
     {
@@ -76,6 +77,12 @@ public sealed partial class SettingsPage : Page
                 _isInitializing = false;
             });
         }
+
+        if (_openCreateVaultOnLoaded)
+        {
+            _openCreateVaultOnLoaded = false;
+            _ = ShowCreateVaultDialogAsync();
+        }
     }
 
     private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -108,7 +115,22 @@ public sealed partial class SettingsPage : Page
         base.OnNavigatedTo(e);
         if (e.Parameter is string section && !string.IsNullOrWhiteSpace(section))
         {
-            SelectSection(section);
+            if (string.Equals(section, "vaults:create", StringComparison.OrdinalIgnoreCase))
+            {
+                SelectSection("vaults");
+                if (IsLoaded)
+                {
+                    _ = ShowCreateVaultDialogAsync();
+                }
+                else
+                {
+                    _openCreateVaultOnLoaded = true;
+                }
+            }
+            else
+            {
+                SelectSection(section);
+            }
         }
     }
 
@@ -499,38 +521,251 @@ public sealed partial class SettingsPage : Page
 
     private async void OnCreateVaultClick(object sender, RoutedEventArgs e)
     {
-        var nameBox = new TextBox { Header = _loc.GetString("Accounts.NameField", "Name"), PlaceholderText = "Personal / Business" };
-        var currCombo = new ComboBox { Header = _loc.GetString("Accounts.CurrencyField", "Base Currency"), HorizontalAlignment = HorizontalAlignment.Stretch };
+        await ShowCreateVaultDialogAsync();
+    }
+
+    private async Task ShowCreateVaultDialogAsync()
+    {
+        var nameBox = new TextBox
+        {
+            Header = _loc.GetString("Vault.NameHeader", "Tên két"),
+            PlaceholderText = _loc.GetString("Vault.NamePlaceholder", "Cá nhân, Gia đình, Kinh doanh...")
+        };
+        if (Microsoft.UI.Xaml.Application.Current.Resources.TryGetValue("LedgerTextBoxStyle", out var tbStyle) && tbStyle is Style s1)
+        {
+            nameBox.Style = s1;
+        }
+
+        var currCombo = new ComboBox
+        {
+            Header = _loc.GetString("Vault.CurrencyHeader", "Tiền tệ gốc"),
+            HorizontalAlignment = HorizontalAlignment.Stretch
+        };
+        if (Microsoft.UI.Xaml.Application.Current.Resources.TryGetValue("LedgerComboBoxStyle", out var cbStyle) && cbStyle is Style s2)
+        {
+            currCombo.Style = s2;
+        }
         currCombo.Items.Add("VND");
         currCombo.Items.Add("USD");
         currCombo.SelectedIndex = 0;
 
-        var panel = new StackPanel { Spacing = 10, MinWidth = 340 };
+        var templateCombo = new ComboBox
+        {
+            Header = _loc.GetString("Vault.TemplateHeader", "Mẫu khởi tạo"),
+            ItemsSource = new[]
+            {
+                _loc.GetString("Vault.Template.Personal", "Cá nhân mặc định (Tiền mặt + Ngân hàng)"),
+                _loc.GetString("Vault.Template.Family", "Gia đình (Tiền mặt + Chung + Quỹ dự phòng)"),
+                _loc.GetString("Vault.Template.Empty", "Trống (Tự tạo ví sau)")
+            },
+            SelectedIndex = 0,
+            HorizontalAlignment = HorizontalAlignment.Stretch
+        };
+        if (cbStyle is Style s3)
+        {
+            templateCombo.Style = s3;
+        }
+
+        var pinBox = new PinCodeInput
+        {
+            Header = _loc.GetString("Vault.InitialPinHeader", "Mã PIN 6 số (bắt buộc)"),
+            IsCompact = true
+        };
+        var confirmPinBox = new PinCodeInput
+        {
+            Header = _loc.GetString("Lock.ConfirmPin", "Nhập lại mã PIN mới"),
+            IsCompact = true
+        };
+
+        var switchCheck = new CheckBox
+        {
+            Content = _loc.GetString("Vault.SwitchAfterCreate", "Chuyển sang két mới ngay sau khi tạo"),
+            IsChecked = true
+        };
+
+        var inlineError = new NoticeStrip { Severity = NoticeSeverity.Error, IsOpen = false };
+
+        var panel = new StackPanel { Spacing = 10, MinWidth = 380 };
         panel.Children.Add(nameBox);
         panel.Children.Add(currCombo);
+        panel.Children.Add(templateCombo);
+        panel.Children.Add(pinBox);
+        panel.Children.Add(confirmPinBox);
+        panel.Children.Add(switchCheck);
+        panel.Children.Add(inlineError);
 
         var dlg = new ContentDialog
         {
-            Title = _loc.GetString("Settings.CreateVault", "Create New Vault"),
-            Content = panel,
-            PrimaryButtonText = _loc.GetString("Common.Save", "Create"),
-            CloseButtonText = _loc.GetString("Common.Cancel", "Cancel"),
+            Title = _loc.GetString("Vault.CreateTitle", "Tạo Vault mới"),
+            Content = new ScrollViewer
+            {
+                Content = panel,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                MaxHeight = 520
+            },
+            PrimaryButtonText = _loc.GetString("Common.Confirm", "Xác nhận"),
+            CloseButtonText = _loc.GetString("Common.Cancel", "Hủy"),
             DefaultButton = ContentDialogButton.Primary,
+            IsPrimaryButtonEnabled = false,
             XamlRoot = XamlRoot
         };
         DialogService.ApplyObsidianDialogStyle(dlg);
 
-        if (await dlg.ShowAsync() == ContentDialogResult.Primary && !string.IsNullOrWhiteSpace(nameBox.Text))
+        void UpdateCreateEnabled()
         {
-            var created = await ViewModel.CreateVaultAsync(nameBox.Text.Trim(), currCombo.SelectedItem?.ToString() ?? "VND");
-            if (created is not null)
-            {
-                await _dialogService.ShowSuccessAsync(
-                    XamlRoot,
-                    _loc.GetString("Settings.VaultCreatedTitle", "Vault Created — Save Recovery Key"),
-                    $"Recovery Key:\n{created.RecoveryKeyFormatted}");
-            }
+            inlineError.IsOpen = false;
+            var validName = !string.IsNullOrWhiteSpace(nameBox.Text);
+            var pin = pinBox.Pin;
+            var confirm = confirmPinBox.Pin;
+            var validPin = pin.Length == 6 && pin.All(char.IsDigit) && string.Equals(pin, confirm, StringComparison.Ordinal);
+            confirmPinBox.SetErrorState(confirm.Length == 6 && !string.Equals(pin, confirm, StringComparison.Ordinal));
+            dlg.IsPrimaryButtonEnabled = validName && validPin;
         }
+
+        nameBox.TextChanged += (_, _) => UpdateCreateEnabled();
+        pinBox.PinChanged += (_, _) => UpdateCreateEnabled();
+        confirmPinBox.PinChanged += (_, _) => UpdateCreateEnabled();
+        dlg.Opened += (_, _) => nameBox.Focus(FocusState.Programmatic);
+
+        LedgerVault.Application.Interfaces.CreateVaultResult? created = null;
+        var selectedCurrency = "VND";
+        var selectedTemplate = 0;
+
+        dlg.PrimaryButtonClick += async (_, args) =>
+        {
+            var deferral = args.GetDeferral();
+            try
+            {
+                inlineError.IsOpen = false;
+                selectedCurrency = currCombo.SelectedItem?.ToString() ?? "VND";
+                selectedTemplate = templateCombo.SelectedIndex;
+
+                var createRes = await ViewModel.CreateVaultAsync(nameBox.Text.Trim(), selectedCurrency, pinBox.Pin);
+                if (!createRes.IsSuccess || createRes.Value is null)
+                {
+                    inlineError.Message = createRes.Error is { } err
+                        ? _loc.GetErrorMessage(err)
+                        : _loc.GetString("Error.Internal.Unexpected", "Không thể tạo két mới.");
+                    inlineError.IsOpen = true;
+                    args.Cancel = true;
+                    return;
+                }
+
+                created = createRes.Value;
+            }
+            finally
+            {
+                deferral.Complete();
+            }
+        };
+
+        if (await dlg.ShowAsync() != ContentDialogResult.Primary || created is null)
+        {
+            return;
+        }
+
+        await SeedVaultTemplateAccountsAsync(created.Vault.Id, selectedCurrency, selectedTemplate);
+        await ShowRecoveryKeyOnceDialogAsync(created.RecoveryKeyFormatted);
+
+        if (switchCheck.IsChecked == true)
+        {
+            await ViewModel.SwitchVaultAsync(created.Vault.Id);
+        }
+
+        _toast.ShowSuccess(
+            _loc.GetString("Settings.VaultCreatedTitle", "Đã tạo két mới thành công"),
+            $"{created.Vault.Name} ({created.Vault.BaseCurrency})");
+    }
+
+    private async Task SeedVaultTemplateAccountsAsync(string vaultId, string currency, int templateIndex)
+    {
+        if (templateIndex == 2)
+        {
+            return;
+        }
+
+        var accountService = App.Services.GetRequiredService<LedgerVault.Application.Interfaces.IAccountService>();
+        if (templateIndex == 1)
+        {
+            await accountService.CreateAccountAsync(new LedgerVault.Application.Interfaces.CreateAccountRequest(
+                vaultId, _loc.GetString("Vault.Seed.FamilyCash", "Tiền mặt gia đình"),
+                LedgerVault.Domain.Enums.AccountType.Asset, LedgerVault.Domain.Enums.AccountSubType.Cash, currency, true, 0));
+            await accountService.CreateAccountAsync(new LedgerVault.Application.Interfaces.CreateAccountRequest(
+                vaultId, _loc.GetString("Vault.Seed.SharedBank", "Tài khoản chung"),
+                LedgerVault.Domain.Enums.AccountType.Asset, LedgerVault.Domain.Enums.AccountSubType.Bank, currency, true, 0));
+            await accountService.CreateAccountAsync(new LedgerVault.Application.Interfaces.CreateAccountRequest(
+                vaultId, _loc.GetString("Vault.Seed.EmergencyFund", "Quỹ dự phòng"),
+                LedgerVault.Domain.Enums.AccountType.Asset, LedgerVault.Domain.Enums.AccountSubType.Savings, currency, true, 0));
+        }
+        else
+        {
+            await accountService.CreateAccountAsync(new LedgerVault.Application.Interfaces.CreateAccountRequest(
+                vaultId, _loc.GetString("Vault.Seed.Cash", "Tiền mặt"),
+                LedgerVault.Domain.Enums.AccountType.Asset, LedgerVault.Domain.Enums.AccountSubType.Cash, currency, true, 0));
+            await accountService.CreateAccountAsync(new LedgerVault.Application.Interfaces.CreateAccountRequest(
+                vaultId, _loc.GetString("Vault.Seed.MainBank", "Ngân hàng chính"),
+                LedgerVault.Domain.Enums.AccountType.Asset, LedgerVault.Domain.Enums.AccountSubType.Bank, currency, true, 0));
+        }
+    }
+
+    private async Task ShowRecoveryKeyOnceDialogAsync(string recoveryKey)
+    {
+        var keyBox = new TextBox
+        {
+            Text = recoveryKey,
+            IsReadOnly = true,
+            FontFamily = new Microsoft.UI.Xaml.Media.FontFamily("Cascadia Mono, Consolas"),
+            FontSize = 13.5,
+            TextWrapping = TextWrapping.Wrap
+        };
+        var copyBtn = new Button
+        {
+            Content = _loc.GetString("Vault.CopyRecoveryKey", "Sao chép Recovery Key"),
+            HorizontalAlignment = HorizontalAlignment.Left
+        };
+        if (Microsoft.UI.Xaml.Application.Current.Resources.TryGetValue("LedgerButtonStyle", out var btnStyle) && btnStyle is Style bs)
+        {
+            copyBtn.Style = bs;
+        }
+        copyBtn.Click += (_, _) =>
+        {
+            var dp = new Windows.ApplicationModel.DataTransfer.DataPackage();
+            dp.SetText(recoveryKey);
+            Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(dp);
+            Windows.ApplicationModel.DataTransfer.Clipboard.Flush();
+            _toast.ShowSuccess(_loc.GetString("Vault.CopyRecoveryKey", "Đã sao chép Recovery Key"));
+        };
+
+        var ackCheck = new CheckBox
+        {
+            Content = _loc.GetString("Vault.SavedRecoveryConfirm", "Tôi đã lưu Recovery Key ở nơi an toàn ngoài máy tính này.")
+        };
+
+        var panel = new StackPanel { Spacing = 10, MinWidth = 400 };
+        panel.Children.Add(new NoticeStrip
+        {
+            Severity = NoticeSeverity.Warning,
+            IsOpen = true,
+            Message = _loc.GetString("Vault.RecoveryOnceNotice", "Recovery Key chỉ hiển thị một lần duy nhất. Bạn cần khóa này để khôi phục Vault khi cài lại Windows hoặc đổi máy.")
+        });
+        panel.Children.Add(keyBox);
+        panel.Children.Add(copyBtn);
+        panel.Children.Add(ackCheck);
+
+        var dlg = new ContentDialog
+        {
+            Title = _loc.GetString("Vault.RecoveryModalTitle", "Lưu Recovery Key của bạn"),
+            Content = panel,
+            PrimaryButtonText = _loc.GetString("Common.Confirm", "Hoàn tất"),
+            DefaultButton = ContentDialogButton.Primary,
+            IsPrimaryButtonEnabled = false,
+            XamlRoot = XamlRoot
+        };
+        DialogService.ApplyObsidianDialogStyle(dlg);
+        ackCheck.Checked += (_, _) => dlg.IsPrimaryButtonEnabled = true;
+        ackCheck.Unchecked += (_, _) => dlg.IsPrimaryButtonEnabled = false;
+        await dlg.ShowAsync();
     }
 
     private void UpdatePinLockUi()

@@ -128,6 +128,8 @@ public sealed partial class MainWindow : Window
 
         // WinUI 3 materializes NavView.SettingsItem only after Loaded; re-apply labels then so "Settings" is localized.
         NavView.Loaded += OnNavViewLoaded;
+        ContentFrame.Navigated += (_, navArgs) => TrackActivePageViewModel(navArgs.Content);
+        Views.ReceiptVaultPage.ScrubTempPdfPreviews();
 
         _inactivityLockService.Start(DispatcherQueue);
         _ = InitializeStartupFlowAsync();
@@ -267,23 +269,49 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private readonly HashSet<IDisposable> _trackedPageViewModels = [];
+
     private void OnLockStateChanged(object? sender, AppLockState state)
     {
         DispatcherQueue.TryEnqueue(() =>
         {
             if (state.IsLocked)
             {
+                Views.ReceiptVaultPage.ScrubTempPdfPreviews();
                 ClearPageCache();
             }
             UpdateLockChrome(state.IsLocked);
         });
     }
 
+    private void TrackActivePageViewModel(object? pageContent)
+    {
+        if (pageContent is null)
+        {
+            return;
+        }
+
+        var vmProp = pageContent.GetType().GetProperty("ViewModel");
+        if (vmProp?.GetValue(pageContent) is IDisposable disposable)
+        {
+            _trackedPageViewModels.Add(disposable);
+        }
+    }
+
     private void ClearPageCache()
     {
+        var currentVm = ContentFrame.Content?.GetType().GetProperty("ViewModel")?.GetValue(ContentFrame.Content) as IDisposable;
         var cacheSize = ContentFrame.CacheSize;
         ContentFrame.CacheSize = 0;
         ContentFrame.CacheSize = cacheSize > 0 ? cacheSize : 14;
+
+        // UI-P0-04: Dispose all evicted cached page ViewModels to eliminate zombie event subscriptions & reload storms
+        var toDispose = _trackedPageViewModels.Where(vm => !ReferenceEquals(vm, currentVm)).ToList();
+        foreach (var vm in toDispose)
+        {
+            _trackedPageViewModels.Remove(vm);
+            try { vm.Dispose(); } catch { }
+        }
     }
 
     private void UpdateLockChrome(bool isLocked)
@@ -323,6 +351,7 @@ public sealed partial class MainWindow : Window
     private void OnActiveVaultChanged(object? sender, string vaultId)
     {
         _receiptVaultService.ClearMemoryCache();
+        Views.ReceiptVaultPage.ScrubTempPdfPreviews();
         DispatcherQueue.TryEnqueue(ClearPageCache);
         _ = RefreshActiveVaultBadgeAsync();
         DispatcherQueue.TryEnqueue(() =>
@@ -605,13 +634,19 @@ public sealed partial class MainWindow : Window
                 return;
             }
 
+            Views.ReceiptVaultPage.ScrubTempPdfPreviews();
             await PersistWindowBoundsAsync();
             _allowCloseAfterDirtyCheck = true;
             Close();
             return;
         }
 
+        // Prevent close race while PersistWindowBoundsAsync is awaiting SettingsStore
+        args.Cancel = true;
+        Views.ReceiptVaultPage.ScrubTempPdfPreviews();
         await PersistWindowBoundsAsync();
+        _allowCloseAfterDirtyCheck = true;
+        Close();
     }
 
     private void OnWindowClosed(object sender, WindowEventArgs args)
@@ -993,6 +1028,22 @@ public sealed partial class MainWindow : Window
 
         flyout.Items.Add(new MenuFlyoutSeparator());
 
+        var createItem = new MenuFlyoutItem
+        {
+            Text = _loc.GetString("TitleBar.CreateVault", "Tạo két mới..."),
+            Icon = new FontIcon { Glyph = "\uE710" }
+        };
+        createItem.Click += async (_, _) =>
+        {
+            if (await _dirtyStateService.CanLeaveCurrentPageAsync(RootGrid.XamlRoot))
+            {
+                _currentTag = "settings";
+                SyncNavSelection("settings");
+                ContentFrame.Navigate(typeof(SettingsPage), "vaults:create");
+            }
+        };
+        flyout.Items.Add(createItem);
+
         var manageItem = new MenuFlyoutItem
         {
             Text = _loc.GetString("TitleBar.ManageVaults", "Quản lý Két..."),
@@ -1038,7 +1089,7 @@ public sealed partial class MainWindow : Window
         long? prefillAmountMinor = null,
         string? prefillDescription = null)
     {
-        if (_appLockService.IsLocked)
+        if (_appLockService.IsLocked || RootGrid.XamlRoot is null)
         {
             return;
         }
@@ -1049,8 +1100,8 @@ public sealed partial class MainWindow : Window
             XamlRoot = RootGrid.XamlRoot
         };
 
-        await dialog.ShowAsync();
-        if (dialog.HasSavedAny && ContentFrame.Content is IPageShortcutTarget target)
+        var result = await Controls.Shared.DialogService.TryShowExclusiveAsync(dialog);
+        if (result is not null && dialog.HasSavedAny && ContentFrame.Content is IPageShortcutTarget target)
         {
             target.OnRefreshShortcut();
         }
@@ -1144,6 +1195,7 @@ public sealed partial class MainWindow : Window
         }
 
         _isCommandPaletteOpen = true;
+        var previousFocus = Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(RootGrid.XamlRoot) as Control;
         try
         {
             var localizedItems = CommandItems
@@ -1155,21 +1207,30 @@ public sealed partial class MainWindow : Window
             PlaceholderText = _loc.GetString("CommandPalette.Placeholder", "Type a page or command..."),
             Margin = new Thickness(0, 0, 0, 8)
         };
+        if (Microsoft.UI.Xaml.Application.Current.Resources.TryGetValue("LedgerTextBoxStyle", out var tbStyle) && tbStyle is Style s)
+        {
+            searchBox.Style = s;
+        }
 
+        var initialTitles = localizedItems.Select(i => i.Title).ToList();
         var listView = new ListView
         {
             Height = 280,
-            ItemsSource = localizedItems.Select(i => i.Title).ToList()
+            SelectionMode = ListViewSelectionMode.Single,
+            ItemsSource = initialTitles,
+            SelectedIndex = initialTitles.Count > 0 ? 0 : -1
         };
 
         searchBox.TextChanged += (_, _) =>
         {
             var query = searchBox.Text.Trim();
-            listView.ItemsSource = string.IsNullOrEmpty(query)
+            var filtered = string.IsNullOrEmpty(query)
                 ? localizedItems.Select(i => i.Title).ToList()
                 : localizedItems.Where(i => i.Title.Contains(query, StringComparison.OrdinalIgnoreCase))
                     .Select(i => i.Title)
                     .ToList();
+            listView.ItemsSource = filtered;
+            listView.SelectedIndex = filtered.Count > 0 ? 0 : -1;
         };
 
         var panel = new StackPanel { Spacing = 8, MinWidth = 420 };
@@ -1188,6 +1249,46 @@ public sealed partial class MainWindow : Window
         Controls.Shared.DialogService.ApplyObsidianDialogStyle(dialog);
 
         var confirmedByDoubleTap = false;
+        dialog.Opened += (_, _) =>
+        {
+            if (listView.Items.Count > 0 && listView.SelectedIndex < 0)
+            {
+                listView.SelectedIndex = 0;
+            }
+            searchBox.Focus(FocusState.Programmatic);
+        };
+
+        searchBox.PreviewKeyDown += (_, keyArgs) =>
+        {
+            if (keyArgs.Key == Windows.System.VirtualKey.Down)
+            {
+                if (listView.Items.Count > 0)
+                {
+                    listView.SelectedIndex = Math.Min(listView.Items.Count - 1, listView.SelectedIndex + 1);
+                    listView.ScrollIntoView(listView.SelectedItem);
+                }
+                keyArgs.Handled = true;
+            }
+            else if (keyArgs.Key == Windows.System.VirtualKey.Up)
+            {
+                if (listView.Items.Count > 0)
+                {
+                    listView.SelectedIndex = Math.Max(0, listView.SelectedIndex - 1);
+                    listView.ScrollIntoView(listView.SelectedItem);
+                }
+                keyArgs.Handled = true;
+            }
+            else if (keyArgs.Key == Windows.System.VirtualKey.Enter)
+            {
+                if (listView.SelectedItem is string)
+                {
+                    confirmedByDoubleTap = true;
+                    dialog.Hide();
+                }
+                keyArgs.Handled = true;
+            }
+        };
+
         listView.DoubleTapped += (_, _) =>
         {
             if (listView.SelectedItem is string)
@@ -1197,7 +1298,7 @@ public sealed partial class MainWindow : Window
             }
         };
 
-        var result = await dialog.ShowAsync();
+        var result = await Controls.Shared.DialogService.TryShowExclusiveAsync(dialog);
         if ((result == ContentDialogResult.Primary || confirmedByDoubleTap) && listView.SelectedItem is string selectedTitle)
         {
             var match = localizedItems.FirstOrDefault(i => i.Title == selectedTitle);
@@ -1210,6 +1311,7 @@ public sealed partial class MainWindow : Window
         finally
         {
             _isCommandPaletteOpen = false;
+            previousFocus?.Focus(FocusState.Programmatic);
         }
     }
 }

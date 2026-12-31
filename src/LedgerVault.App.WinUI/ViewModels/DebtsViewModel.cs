@@ -31,6 +31,7 @@ public sealed partial class DebtsViewModel : ObservableObject, IDisposable
     private readonly IVaultService _vaultService;
     private readonly LocalizationService _loc;
     private readonly PrivacyMaskService _privacyMask;
+    private readonly ToastNotificationService _toast;
     private bool _hasLoadedOnce;
     private bool _disposed;
 
@@ -38,6 +39,7 @@ public sealed partial class DebtsViewModel : ObservableObject, IDisposable
     public BatchObservableCollection<AccountSummary> AllAccounts { get; } = [];
     public BatchObservableCollection<AccountSummary> PaymentAccounts { get; } = [];
 
+    [ObservableProperty] public partial string BaseCurrency { get; set; } = "VND";
     [ObservableProperty] public partial long ExtraMonthlyPaymentMinor { get; set; } = 1_000_000;
     [ObservableProperty] public partial string TotalDebtText { get; set; } = "0 ₫";
     [ObservableProperty] public partial string TotalMinPaymentText { get; set; } = "0 ₫";
@@ -55,13 +57,15 @@ public sealed partial class DebtsViewModel : ObservableObject, IDisposable
         IAccountService accountService,
         IVaultService vaultService,
         LocalizationService loc,
-        PrivacyMaskService privacyMask)
+        PrivacyMaskService privacyMask,
+        ToastNotificationService toast)
     {
         _debtService = debtService;
         _accountService = accountService;
         _vaultService = vaultService;
         _loc = loc;
         _privacyMask = privacyMask;
+        _toast = toast;
         _privacyMask.MaskChanged += OnMaskChanged;
         _loc.LanguageChanged += OnExternalChanged;
         _vaultService.ActiveVaultChanged += OnActiveVaultChanged;
@@ -129,6 +133,11 @@ public sealed partial class DebtsViewModel : ObservableObject, IDisposable
             }
 
             var ov = res.Value;
+            if (!string.Equals(BaseCurrency, ov.BaseCurrency, StringComparison.OrdinalIgnoreCase))
+            {
+                BaseCurrency = ov.BaseCurrency;
+                ExtraMonthlyPaymentMinor = string.Equals(ov.BaseCurrency, "USD", StringComparison.OrdinalIgnoreCase) ? 10_000 : 1_000_000;
+            }
             var lang = _loc.CurrentLanguage;
             var masked = _privacyMask.IsMasked;
             string Fmt(long m, string? curr = null) => LocaleFormatter.FormatMoney(m, curr ?? ov.BaseCurrency, lang, masked);
@@ -181,12 +190,13 @@ public sealed partial class DebtsViewModel : ObservableObject, IDisposable
         var res = await _debtService.RecordDebtPaymentAsync(req);
         if (res.IsSuccess)
         {
+            _toast.ShowSuccess(_loc.GetString("Debts.PayDialog.Title", "Đã ghi nhận thanh toán nợ."));
             await LoadAsync();
             return true;
         }
         ErrorCode = res.Error?.Code ?? "INTERNAL_UNEXPECTED";
         ErrorMessage = res.Error is { } e ? _loc.GetErrorMessage(e) : "Failed to record debt payment.";
-        HasError = true;
+        _toast.ShowError(_loc.GetString("Common.ErrorTitle", "Đã xảy ra lỗi"), ErrorMessage);
         return false;
     }
 
@@ -195,13 +205,14 @@ public sealed partial class DebtsViewModel : ObservableObject, IDisposable
         var res = await _debtService.UpsertDebtProfileAsync(req);
         if (res.IsSuccess)
         {
+            _toast.ShowSuccess(_loc.GetString("Common.Save", "Đã lưu cấu hình nợ."));
             await LoadAsync();
         }
         else if (res.Error is { } err)
         {
             ErrorCode = err.Code;
             ErrorMessage = _loc.GetErrorMessage(err);
-            HasError = true;
+            _toast.ShowError(_loc.GetString("Common.ErrorTitle", "Đã xảy ra lỗi"), ErrorMessage);
         }
     }
 
@@ -210,13 +221,14 @@ public sealed partial class DebtsViewModel : ObservableObject, IDisposable
         var res = await _debtService.DeleteDebtProfileAsync(ActiveVaultId, accountId);
         if (res.IsSuccess)
         {
+            _toast.ShowSuccess(_loc.GetString("Common.Delete", "Đã xóa cấu hình nợ."));
             await LoadAsync();
         }
         else
         {
             ErrorCode = res.Error?.Code ?? "INTERNAL_UNEXPECTED";
             ErrorMessage = res.Error is { } e ? _loc.GetErrorMessage(e) : "Failed to delete debt profile.";
-            HasError = true;
+            _toast.ShowError(_loc.GetString("Common.ErrorTitle", "Đã xảy ra lỗi"), ErrorMessage);
         }
     }
 }

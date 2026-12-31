@@ -189,7 +189,6 @@ public sealed partial class BudgetsViewModel : ObservableObject, IDisposable
         {
             ErrorCode = err.Code;
             ErrorMessage = _loc.GetErrorMessage(err);
-            HasError = true;
             _toast.ShowError(_loc.GetString("Common.ErrorTitle", "Đã xảy ra lỗi"), ErrorMessage);
         }
     }
@@ -208,7 +207,6 @@ public sealed partial class BudgetsViewModel : ObservableObject, IDisposable
         {
             ErrorCode = err.Code;
             ErrorMessage = _loc.GetErrorMessage(err);
-            HasError = true;
             _toast.ShowError(_loc.GetString("Common.ErrorTitle", "Đã xảy ra lỗi"), ErrorMessage);
         }
     }
@@ -227,7 +225,6 @@ public sealed partial class BudgetsViewModel : ObservableObject, IDisposable
         {
             ErrorCode = res.Error?.Code ?? "INTERNAL_UNEXPECTED";
             ErrorMessage = res.Error is { } e ? _loc.GetErrorMessage(e) : "Failed to delete budget envelope.";
-            HasError = true;
             _toast.ShowError(_loc.GetString("Common.ErrorTitle", "Đã xảy ra lỗi"), ErrorMessage);
         }
     }

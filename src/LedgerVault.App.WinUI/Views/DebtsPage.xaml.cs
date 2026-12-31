@@ -114,16 +114,52 @@ public sealed partial class DebtsPage : Page, IPageShortcutTarget
             SelectedIndex = 0,
             HorizontalAlignment = HorizontalAlignment.Stretch
         };
-        var limitInput = new Controls.UI.CurrencyInput { Header = isEn ? "Credit Limit" : "Hạn mức tín dụng", CurrencyCode = "VND" };
-        limitInput.SetMinorValue(30_000_000);
-
+        var limitInput = new Controls.UI.CurrencyInput { Header = isEn ? "Credit Limit" : "Hạn mức tín dụng", CurrencyCode = ViewModel.BaseCurrency };
         var aprBox = new Controls.UI.SmartNumberInput { Header = _loc.GetString("Debts.Dialog.Apr", "Lãi suất năm (%)"), Minimum = 0, Maximum = 100, Step = 0.5m, DefaultValue = 24, Value = 24, Suffix = "%" };
         aprBox.SetPresets(12, 18, 24, 30);
-        var minPayInput = new Controls.UI.CurrencyInput { Header = isEn ? "Minimum Monthly Payment" : "Thanh toán tối thiểu / tháng", CurrencyCode = "VND" };
-        minPayInput.SetMinorValue(1_500_000);
+        var minPayInput = new Controls.UI.CurrencyInput { Header = isEn ? "Minimum Monthly Payment" : "Thanh toán tối thiểu / tháng", CurrencyCode = ViewModel.BaseCurrency };
 
         var stmtBox = new Controls.UI.SmartNumberInput { Header = isEn ? "Statement Day (1-28)" : "Ngày chốt sao kê (1-28)", Minimum = 1, Maximum = 28, DefaultValue = 20, IsInteger = true, Value = 20 };
         var dueBox = new Controls.UI.SmartNumberInput { Header = isEn ? "Due Day (1-28)" : "Ngày đến hạn thanh toán (1-28)", Minimum = 1, Maximum = 28, DefaultValue = 5, IsInteger = true, Value = 5 };
+
+        // UI-P0-07: Sync currency & prefill existing debt profile (preserving installment progress so re-configuring never wipes installments!)
+        int preservedTotalInst = 0;
+        int preservedPaidInst = 0;
+        void PrefillFromSelectedAccount()
+        {
+            if (accCombo.SelectedItem is not AccountSummary selectedAcc)
+            {
+                return;
+            }
+
+            var cur = selectedAcc.Account.Currency;
+            limitInput.CurrencyCode = cur;
+            minPayInput.CurrencyCode = cur;
+            var existing = ViewModel.Debts.FirstOrDefault(d => string.Equals(d.AccountId, selectedAcc.Account.Id, StringComparison.Ordinal));
+            if (existing is not null)
+            {
+                limitInput.SetMinorValue(existing.RawLimitMinor);
+                minPayInput.SetMinorValue(existing.RawMinPaymentMinor);
+                aprBox.Value = existing.RawAprPercent;
+                stmtBox.Value = existing.RawStatementDay;
+                dueBox.Value = existing.RawDueDay;
+                preservedTotalInst = existing.RawTotalInstallments;
+                preservedPaidInst = existing.RawPaidInstallments;
+            }
+            else
+            {
+                var isUsd = string.Equals(cur, "USD", StringComparison.OrdinalIgnoreCase);
+                limitInput.SetMinorValue(isUsd ? 300_000 : 30_000_000);
+                minPayInput.SetMinorValue(isUsd ? 15_000 : 1_500_000);
+                aprBox.Value = 24m;
+                stmtBox.Value = 20;
+                dueBox.Value = 5;
+                preservedTotalInst = 0;
+                preservedPaidInst = 0;
+            }
+        }
+        PrefillFromSelectedAccount();
+        accCombo.SelectionChanged += (_, _) => PrefillFromSelectedAccount();
 
         var panel = new StackPanel { Spacing = 8, MinWidth = 360 };
         panel.Children.Add(accCombo);
@@ -155,7 +191,9 @@ public sealed partial class DebtsPage : Page, IPageShortcutTarget
                 Math.Clamp(stmtBox.IntValue, 1, 28),
                 Math.Clamp(dueBox.IntValue, 1, 28),
                 aprBox.Value,
-                Math.Max(0, minPayMinor)));
+                Math.Max(0, minPayMinor),
+                TotalInstallments: preservedTotalInst,
+                PaidInstallments: preservedPaidInst));
         }
     }
 

@@ -39,18 +39,23 @@ public sealed partial class AboutPage : Page
     {
         LoadReleaseNotes();
         ApplyLocalizedText();
+        _loc.LanguageChanged -= OnLanguageChanged;
         _loc.LanguageChanged += OnLanguageChanged;
+        ActualThemeChanged -= OnActualThemeChanged;
+        ActualThemeChanged += OnActualThemeChanged;
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
-        Loaded -= OnLoaded;
-        Unloaded -= OnUnloaded;
         _loc.LanguageChanged -= OnLanguageChanged;
+        ActualThemeChanged -= OnActualThemeChanged;
         _updateCts?.Cancel();
         _updateCts?.Dispose();
         _updateCts = null;
     }
+
+    private void OnActualThemeChanged(FrameworkElement sender, object args) =>
+        DispatcherQueue.TryEnqueue(RenderReleaseNotes);
 
     private void OnLanguageChanged(object? sender, string language)
     {
@@ -80,7 +85,7 @@ public sealed partial class AboutPage : Page
         UpdateNoteText.Text = _loc.GetString(
             "About.UpdateNote",
             "Vault data inside %LocalAppData%\\LedgerVault\\vaults\\ is always preserved across updates and uninstalls.");
-        ReleaseNotesHeadingText.Text = _loc.GetString("About.ReleaseNotesHeading", "Nhật ký phát hành");
+        ReleaseNotesHeadingText.Text = _loc.GetString("About.ReleaseNotesHeading", "Có gì mới trong phiên bản mới nhất");
         CopyrightText.Text = _loc.GetString(
             "About.Copyright",
             "© 2026 LedgerVault. Local-first personal wealth software — zero telemetry.");
@@ -130,48 +135,20 @@ public sealed partial class AboutPage : Page
         }
 
         var currentVersionStr = GetCurrentVersionString();
-        var cardBgBrush = ThemeService.ResolveBrush("Brush.Surface.Card", theme);
-        var borderBrush = ThemeService.ResolveBrush("Brush.Border.Subtle", theme);
 
-        // Render full bilingual release history (newest expanded on top, older versions collapsible)
-        var ordered = _releaseNotes
+        // Display ONLY the single latest release version in-app (full history via Open Release Page).
+        var entry = _releaseNotes
             .OrderByDescending(r => Version.TryParse(r.Version, out var v) ? v : new Version(0, 0, 0))
-            .ToList();
+            .First();
 
-        for (var idx = 0; idx < ordered.Count; idx++)
-        {
-            var entry = ordered[idx];
-            var isLatest = idx == 0;
-            var isInstalled = string.Equals(entry.Version, currentVersionStr, StringComparison.OrdinalIgnoreCase);
+        var isInstalled = string.Equals(entry.Version, currentVersionStr, StringComparison.OrdinalIgnoreCase);
+        var headerRow = BuildReleaseHeaderRow(entry, lang, isInstalled, primaryBrush, secondaryBrush, emeraldBrush, emeraldBgBrush);
+        var bodyPanel = BuildReleaseBodyPanel(entry, lang, primaryBrush, secondaryBrush, emeraldBrush);
 
-            var headerRow = BuildReleaseHeaderRow(entry, lang, isInstalled, primaryBrush, secondaryBrush, emeraldBrush, emeraldBgBrush);
-            var bodyPanel = BuildReleaseBodyPanel(entry, lang, primaryBrush, secondaryBrush, emeraldBrush);
-
-            if (isLatest)
-            {
-                var latestPanel = new StackPanel { Spacing = 10 };
-                latestPanel.Children.Add(headerRow);
-                latestPanel.Children.Add(bodyPanel);
-                ReleaseNotesContainer.Children.Add(latestPanel);
-            }
-            else
-            {
-                var expander = new Expander
-                {
-                    HorizontalAlignment = HorizontalAlignment.Stretch,
-                    HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                    IsExpanded = false,
-                    Background = cardBgBrush,
-                    BorderBrush = borderBrush,
-                    BorderThickness = new Thickness(1),
-                    CornerRadius = new CornerRadius(8),
-                    Margin = new Thickness(0, 4, 0, 0),
-                    Header = headerRow,
-                    Content = bodyPanel
-                };
-                ReleaseNotesContainer.Children.Add(expander);
-            }
-        }
+        var latestPanel = new StackPanel { Spacing = 10 };
+        latestPanel.Children.Add(headerRow);
+        latestPanel.Children.Add(bodyPanel);
+        ReleaseNotesContainer.Children.Add(latestPanel);
     }
 
     private StackPanel BuildReleaseHeaderRow(

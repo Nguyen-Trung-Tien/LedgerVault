@@ -22,10 +22,13 @@ public sealed record AssetHoldingDisplayItem(
     bool IsSavings = false,
     string SavingsSummaryText = "",
     SavingsProfileSummary? SavingsProfile = null,
-    long RawBookValueMinor = 0)
+    long RawBookValueMinor = 0,
+    decimal RawQuantity = 1m,
+    long RawUnitPriceMinor = 0,
+    bool SupportsMarketValuation = false)
 {
     public bool CanSettleSavings =>
-        IsSavings && (SavingsProfile is null || !string.Equals(SavingsProfile.Status, "SETTLED", StringComparison.OrdinalIgnoreCase));
+        IsSavings && SavingsProfile is not null && !string.Equals(SavingsProfile.Status, "SETTLED", StringComparison.OrdinalIgnoreCase);
 }
 
 public sealed partial class AssetsViewModel : ObservableObject, IDisposable
@@ -34,6 +37,7 @@ public sealed partial class AssetsViewModel : ObservableObject, IDisposable
     private readonly IVaultService _vaultService;
     private readonly LocalizationService _loc;
     private readonly PrivacyMaskService _privacyMask;
+    private readonly ToastNotificationService _toast;
     private bool _hasLoadedOnce;
     private bool _disposed;
 
@@ -54,12 +58,14 @@ public sealed partial class AssetsViewModel : ObservableObject, IDisposable
         IAssetService assetService,
         IVaultService vaultService,
         LocalizationService loc,
-        PrivacyMaskService privacyMask)
+        PrivacyMaskService privacyMask,
+        ToastNotificationService toast)
     {
         _assetService = assetService;
         _vaultService = vaultService;
         _loc = loc;
         _privacyMask = privacyMask;
+        _toast = toast;
         _privacyMask.MaskChanged += OnMaskChanged;
         _loc.LanguageChanged += OnExternalChanged;
         _vaultService.ActiveVaultChanged += OnActiveVaultChanged;
@@ -142,6 +148,8 @@ public sealed partial class AssetsViewModel : ObservableObject, IDisposable
                         : $"{sp.AnnualRatePercent:0.##}%/năm · {sp.TermMonths}T · {statusLabel}";
                 }
 
+                var supportsValuation = h.SubType is Domain.Enums.AccountSubType.Gold or Domain.Enums.AccountSubType.Investment;
+                var parsedQty = decimal.TryParse(h.QuantityText, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var q) && q > 0m ? q : 1m;
                 nextHoldings.Add(new AssetHoldingDisplayItem(
                     h.AccountId,
                     h.AccountName,
@@ -157,7 +165,10 @@ public sealed partial class AssetsViewModel : ObservableObject, IDisposable
                     isSavings,
                     savSummary,
                     h.SavingsProfile,
-                    h.BookValueMinor));
+                    h.BookValueMinor,
+                    parsedQty,
+                    h.UnitPriceMinor,
+                    supportsValuation));
             }
             Holdings.ReplaceAll(nextHoldings);
 
@@ -175,12 +186,13 @@ public sealed partial class AssetsViewModel : ObservableObject, IDisposable
         var res = await _assetService.UpsertSavingsProfileAsync(req);
         if (res.IsSuccess)
         {
+            _toast.ShowSuccess(_loc.GetString("Common.Save", "Đã lưu cấu hình sổ tiết kiệm."));
             await LoadAsync();
             return true;
         }
         ErrorCode = res.Error?.Code ?? "INTERNAL_UNEXPECTED";
         ErrorMessage = res.Error is { } e ? _loc.GetErrorMessage(e) : _loc.GetString("Error.Internal.Unexpected", "Error");
-        HasError = true;
+        _toast.ShowError(_loc.GetString("Common.ErrorTitle", "Đã xảy ra lỗi"), ErrorMessage);
         return false;
     }
 
@@ -189,12 +201,13 @@ public sealed partial class AssetsViewModel : ObservableObject, IDisposable
         var res = await _assetService.SettleSavingsAsync(req);
         if (res.IsSuccess)
         {
+            _toast.ShowSuccess(_loc.GetString("Savings.SettleTitle", "Đã xử lý tất toán sổ tiết kiệm."));
             await LoadAsync();
             return true;
         }
         ErrorCode = res.Error?.Code ?? "INTERNAL_UNEXPECTED";
         ErrorMessage = res.Error is { } e ? _loc.GetErrorMessage(e) : _loc.GetString("Error.Internal.Unexpected", "Error");
-        HasError = true;
+        _toast.ShowError(_loc.GetString("Common.ErrorTitle", "Đã xảy ra lỗi"), ErrorMessage);
         return false;
     }
 
@@ -203,17 +216,18 @@ public sealed partial class AssetsViewModel : ObservableObject, IDisposable
 
     public async Task UpdateValuationAsync(string accountId, decimal quantity, long unitPriceMinor)
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow).ToString("yyyy-MM-dd");
+        var today = DateOnly.FromDateTime(DateTime.Now).ToString("yyyy-MM-dd");
         var res = await _assetService.RecordValuationAsync(ActiveVaultId, accountId, today, quantity, unitPriceMinor);
         if (res.IsSuccess)
         {
+            _toast.ShowSuccess(_loc.GetString("Assets.UpdateValuationBtn", "Đã cập nhật giá thị trường."));
             await LoadAsync();
         }
         else if (res.Error is { } err)
         {
             ErrorCode = err.Code;
             ErrorMessage = _loc.GetErrorMessage(err);
-            HasError = true;
+            _toast.ShowError(_loc.GetString("Common.ErrorTitle", "Đã xảy ra lỗi"), ErrorMessage);
         }
     }
 
@@ -234,13 +248,14 @@ public sealed partial class AssetsViewModel : ObservableObject, IDisposable
         var res = await _assetService.DeleteValuationsAsync(ActiveVaultId, accountId);
         if (res.IsSuccess)
         {
+            _toast.ShowSuccess(_loc.GetString("Common.Delete", "Đã đặt lại định giá tài sản."));
             await LoadAsync();
         }
         else
         {
             ErrorCode = res.Error?.Code ?? "INTERNAL_UNEXPECTED";
             ErrorMessage = res.Error is { } e ? _loc.GetErrorMessage(e) : "Failed to reset asset valuation.";
-            HasError = true;
+            _toast.ShowError(_loc.GetString("Common.ErrorTitle", "Đã xảy ra lỗi"), ErrorMessage);
         }
     }
 }

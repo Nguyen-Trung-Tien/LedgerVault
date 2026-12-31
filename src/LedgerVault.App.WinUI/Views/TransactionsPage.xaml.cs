@@ -135,9 +135,24 @@ public sealed partial class TransactionsPage : Page, IPageShortcutTarget
     private void OnPageChanged(object? sender, int page) => ViewModel.SetPage(page);
     private void OnPageSizeChanged(object? sender, int pageSize) => ViewModel.SetPageSize(pageSize);
 
-    private void OnSearchTextChanged(object sender, TextChangedEventArgs e)
+    private CancellationTokenSource? _searchDebounceCts;
+
+    private async void OnSearchTextChanged(object sender, TextChangedEventArgs e)
     {
-        ViewModel.ApplyFilters();
+        _searchDebounceCts?.Cancel();
+        _searchDebounceCts?.Dispose();
+        _searchDebounceCts = new CancellationTokenSource();
+        var token = _searchDebounceCts.Token;
+        try
+        {
+            await Task.Delay(250, token);
+            ViewModel.CurrentPage = 1;
+            await ViewModel.LoadAsync();
+        }
+        catch (OperationCanceledException)
+        {
+            // Debounced by subsequent keystroke.
+        }
     }
 
     private async void OnSearchKeyDown(object sender, KeyRoutedEventArgs e)
@@ -145,20 +160,17 @@ public sealed partial class TransactionsPage : Page, IPageShortcutTarget
         if (e.Key == VirtualKey.Enter)
         {
             e.Handled = true;
+            _searchDebounceCts?.Cancel();
+            ViewModel.CurrentPage = 1;
             await ViewModel.LoadAsync();
         }
     }
 
     private async void OnNewTransactionClick(object sender, RoutedEventArgs e)
     {
-        var dialog = new QuickTransactionDialog(QuickTransactionMode.Expense)
+        if (MainWindow.CurrentInstance is not null)
         {
-            XamlRoot = XamlRoot
-        };
-        await dialog.ShowAsync();
-        if (dialog.HasSavedAny)
-        {
-            await ViewModel.LoadAsync();
+            await MainWindow.CurrentInstance.ShowQuickTransactionDialogAsync(QuickTransactionMode.Expense);
         }
     }
 
