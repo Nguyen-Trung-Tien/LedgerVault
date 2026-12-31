@@ -236,6 +236,32 @@ erDiagram
         TEXT applied_at
         TEXT checksum_sha256
     }
+
+    SAVINGS_PROFILES {
+        TEXT account_id PK, FK
+        INTEGER principal_minor
+        TEXT annual_rate_text
+        TEXT early_rate_text
+        INTEGER term_months
+        TEXT start_date "YYYY-MM-DD"
+        TEXT maturity_date "YYYY-MM-DD"
+        TEXT rollover_mode "NONE|PRINCIPAL_ONLY|PRINCIPAL_AND_INTEREST"
+        TEXT payout_account_id FK
+        TEXT status "ACTIVE|SETTLED"
+        INTEGER version
+        TEXT created_at
+        TEXT updated_at
+    }
+
+    EXCHANGE_RATES {
+        TEXT id PK
+        TEXT base_currency "VND|USD"
+        TEXT quote_currency "USD|VND"
+        TEXT rate_text "Decimal major-per-major"
+        TEXT as_of_date "YYYY-MM-DD"
+        TEXT source "MANUAL|TRANSACTION|SYSTEM_DEFAULT"
+        TEXT created_at
+    }
 ```
 
 ---
@@ -244,11 +270,15 @@ erDiagram
 
 1. **Indexes hiệu năng (mục tiêu `< 120ms` trên 50.000 dòng):**
    - `idx_journal_entries_date_status ON journal_entries(entry_date DESC, status)`
-   - `idx_journal_entries_import_hash ON journal_entries(import_hash) WHERE import_hash IS NOT NULL`
+   - `idx_journal_entries_date_created_status ON journal_entries(entry_date DESC, created_at DESC, status)` *(Migration `0003`)*
+   - `idx_journal_entries_import_hash ON journal_entries(import_hash) WHERE import_hash IS NOT NULL AND status != 'VOIDED'` *(Migration `0003`)*
    - `idx_journal_lines_entry ON journal_lines(entry_id)`
    - `idx_journal_lines_account ON journal_lines(account_id, category_id)`
    - `idx_budget_month_category ON budget_envelopes(month_key, category_id) UNIQUE`
    - `idx_asset_valuations_acc_date ON asset_valuations(account_id, valuation_date DESC)`
+   - `idx_savings_profiles_status_maturity ON savings_profiles(status, maturity_date)` *(Migration `0002`)*
+   - `idx_exchange_rates_pair_date ON exchange_rates(quote_currency, base_currency, as_of_date DESC, created_at DESC)` *(Migration `0003`)*
+   - `idx_receipts_entry_id ON receipts(entry_id)` *(Migration `0003`)*
    - `idx_audit_logs_occurred ON audit_logs(occurred_at DESC)`
 2. **Triggers bảo vệ Append-Only cho `audit_logs`:**
    ```sql

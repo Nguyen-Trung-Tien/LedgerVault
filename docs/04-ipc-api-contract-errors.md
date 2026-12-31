@@ -52,7 +52,9 @@ public sealed record Result<T>
 | **LEDGER** | `LEDGER_UNBALANCED` | `Error.Ledger.Unbalanced` | Bút toán kép có `Σ Debit != Σ Credit` |
 | **LEDGER** | `LEDGER_RECONCILED_LOCKED` | `Error.Ledger.ReconciledLocked` | Không thể sửa/xóa trực tiếp giao dịch đã đối soát |
 | **LEDGER** | `LEDGER_ACCOUNT_HAS_ENTRIES` | `Error.Ledger.AccountHasEntries` | Không thể xóa tài khoản đã có phát sinh (chỉ `Archive`) |
+| **LEDGER** | `LEDGER_ACCOUNT_NON_ZERO_BALANCE` | `Error.Ledger.AccountNonZeroBalance` | Không thể lưu trữ tài khoản vẫn còn số dư khác `0` |
 | **LEDGER** | `LEDGER_ALREADY_REVERSED` | `Error.Ledger.AlreadyReversed` | Giao dịch đã có bút toán đảo trước đó |
+| **LEDGER** | `SAVINGS_ALREADY_SETTLED` | `Error.Savings.AlreadySettled` | Sổ tiết kiệm đã tất toán hoặc đã xử lý đáo hạn cho kỳ này |
 | **IMPORT** | `IMPORT_SCHEMA_INVALID` | `Error.Import.SchemaInvalid` | Thiếu cột ánh xạ bắt buộc trong CSV/Excel |
 | **IMPORT** | `IMPORT_EMPTY_FILE` | `Error.Import.EmptyFile` | File không có dòng dữ liệu hợp lệ |
 | **IMPORT** | `IMPORT_REGEX_TIMEOUT` | `Error.Import.RegexTimeout` | Auto-Rule Regex vượt timeout `100ms` |
@@ -77,6 +79,7 @@ Tất cả các phương thức bất đồng bộ bắt buộc nhận `Cancella
 | `IAppLockService` | M10 | Thiết lập/xác minh PIN (PBKDF2 + backoff), Windows Hello, quản lý trạng thái khóa/tự khóa |
 | `IBackupExportService` | M10 | Sao lưu `.lvbackup` mã hóa, khôi phục có kiểm tra toàn vẹn, xuất báo cáo PDF/Excel |
 | `IAccountService` | M1 | CRUD tài khoản/ví đa loại, tính số dư thời gian thực, `Archive` tài khoản |
+| `IFxRateService` | M1/M4 | Quản lý bảng tỷ giá chuẩn `major/major` (`exchange_rates`) và quy đổi đa tiền tệ |
 | `ICategoryService` | M1/M3 | CRUD danh mục cha/con, cờ `is_essential` cho Runway |
 | `ILedgerService` | M1 | Ghi sổ giao dịch thường/chuyển khoản/Split, kiểm tra cân đối `Σ Debit = Σ Credit`, đối soát (`Reconcile`), tạo `Reversal Entry`, truy vấn phân trang/lọc |
 | `IStatementImportService` | M2 | Đọc CSV/Excel streaming, quản lý Template ánh xạ cột động, phát hiện trùng (`import_hash`), thực thi batch import có `IProgress<ImportProgress>` |

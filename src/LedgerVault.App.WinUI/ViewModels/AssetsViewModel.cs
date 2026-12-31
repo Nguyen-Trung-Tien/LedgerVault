@@ -201,7 +201,7 @@ public sealed partial class AssetsViewModel : ObservableObject, IDisposable
         var res = await _assetService.SettleSavingsAsync(req);
         if (res.IsSuccess)
         {
-            _toast.ShowSuccess(_loc.GetString("Savings.SettleTitle", "Đã xử lý tất toán sổ tiết kiệm."));
+            _toast.ShowSuccess(_loc.GetString("Savings.Settle.Title", "Đã xử lý tất toán sổ tiết kiệm."));
             await LoadAsync();
             return true;
         }
