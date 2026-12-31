@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using LedgerVault.App.WinUI.Controls.Shared;
 using LedgerVault.App.WinUI.Services;
+using LedgerVault.Application.Common;
 using LedgerVault.Application.Interfaces;
 using LedgerVault.Domain.Entities;
 
@@ -266,7 +267,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         return true;
     }
 
-    public async Task<LedgerVault.Application.Common.Result<CreateVaultResult>> CreateVaultAsync(string name, string currency, string? initialPin = null)
+    public async Task<Result<CreateVaultResult>> CreateVaultAsync(string name, string currency, string? initialPin = null)
     {
         var res = await _vaultService.CreateVaultAsync(new CreateVaultRequest(name, currency, initialPin));
         if (!res.IsSuccess || res.Value is null)

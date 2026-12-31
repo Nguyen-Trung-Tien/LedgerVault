@@ -6,7 +6,7 @@ namespace LedgerVault.Domain.Primitives;
 /// Single canonical FX converter using strict major-per-major rate convention:
 /// 1 unit of <c>sourceCurrency</c> (major) = <c>majorPerMajorRate</c> units of <c>targetCurrency</c> (major).
 /// Example: USD -> VND uses rate 25000 (1 USD = 25,000 VND); VND -> USD uses rate 0.00004 (1 VND = 0.00004 USD).
-/// Strictly decimal/long arithmetic — zero float/double.
+/// Strictly decimal/long arithmetic — zero binary floating-point.
 /// </summary>
 public static class CurrencyConverter
 {

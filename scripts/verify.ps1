@@ -29,14 +29,15 @@ try {
 
     Write-Host "`n[5/6] Running static hygiene checks (.Result/.Wait, Domain float/double, WebView2 code refs)..." -ForegroundColor Cyan
     $blockingHits = Get-ChildItem -Path "src" -Recurse -Filter "*.cs" |
-        Select-String -Pattern '\.(Result|Wait)\b|\.GetAwaiter\(\)\.GetResult\(\)'
+        Select-String -Pattern '\.(Result(?!<)|Wait)\b|\.GetAwaiter\(\)\.GetResult\(\)'
     if ($blockingHits) {
         $blockingHits | ForEach-Object { Write-Host "[FORBIDDEN BLOCKING CALL] $($_.Path):$($_.LineNumber): $($_.Line.Trim())" -ForegroundColor Red }
         exit 1
     }
 
     $domainFloatHits = Get-ChildItem -Path "src\LedgerVault.Domain" -Recurse -Filter "*.cs" |
-        Select-String -Pattern '\b(float|double)\b'
+        Select-String -Pattern '\b(float|double)\b' |
+        Where-Object { $_.Line -notmatch '^\s*//' }
     if ($domainFloatHits) {
         $domainFloatHits | ForEach-Object { Write-Host "[FORBIDDEN FLOAT IN DOMAIN] $($_.Path):$($_.LineNumber): $($_.Line.Trim())" -ForegroundColor Red }
         exit 1
