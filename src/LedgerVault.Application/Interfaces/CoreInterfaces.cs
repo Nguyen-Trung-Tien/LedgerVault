@@ -60,6 +60,7 @@ public interface IDatabaseBootstrapper
 {
     Task<Result<StartupDiagnostics>> BootstrapAsync(string vaultId, CancellationToken ct = default);
     Task<Result<string>> RunIntegrityCheckAsync(string vaultId, CancellationToken ct = default);
+    void InvalidateCache(string vaultId);
 }
 
 public interface IAuditLogService

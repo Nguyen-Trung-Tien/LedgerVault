@@ -447,6 +447,39 @@ public sealed class AccountService(
                 return ErrorCatalog.Fail<Account>(ErrorCodes.IoFileNotFound);
             }
 
+            if (isArchived && existing.Type is AccountType.Asset or AccountType.Liability)
+            {
+                await using var balCmd = connection.CreateCommand();
+                balCmd.Transaction = tx;
+                balCmd.CommandText = """
+                    SELECT COALESCE(SUM(
+                        CASE
+                            WHEN a.type = 'ASSET' THEN
+                                CASE WHEN jl.direction = 'DEBIT' THEN jl.amount_minor ELSE -jl.amount_minor END
+                            ELSE
+                                CASE WHEN jl.direction = 'CREDIT' THEN jl.amount_minor ELSE -jl.amount_minor END
+                        END
+                    ), 0)
+                    FROM accounts a
+                    LEFT JOIN journal_lines jl ON jl.account_id = a.id
+                    LEFT JOIN journal_entries je ON je.id = jl.entry_id AND je.status IN ('POSTED', 'RECONCILED', 'REVERSED')
+                    WHERE a.id = @id;
+                    """;
+                balCmd.Parameters.AddWithValue("@id", accountId);
+                var currentBal = Convert.ToInt64(await balCmd.ExecuteScalarAsync(ct).ConfigureAwait(false), System.Globalization.CultureInfo.InvariantCulture);
+                if (currentBal != 0)
+                {
+                    await tx.RollbackAsync(ct).ConfigureAwait(false);
+                    return ErrorCatalog.Fail<Account>(
+                        ErrorCodes.LedgerAccountNonZeroBalance,
+                        new Dictionary<string, string>
+                        {
+                            ["balanceMinor"] = currentBal.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                            ["currency"] = existing.Currency
+                        });
+                }
+            }
+
             await using (var cmd = connection.CreateCommand())
             {
                 cmd.Transaction = tx;
@@ -688,36 +721,9 @@ public sealed class AccountService(
             return (amountMinor, "1");
         }
 
-        // Look up most recent exchange rate snapshot for this currency in the vault.
-        decimal rate = string.Equals(currency, "USD", StringComparison.OrdinalIgnoreCase) && string.Equals(baseCurrency, "VND", StringComparison.OrdinalIgnoreCase)
-            ? 25000m
-            : string.Equals(currency, "VND", StringComparison.OrdinalIgnoreCase) && string.Equals(baseCurrency, "USD", StringComparison.OrdinalIgnoreCase)
-                ? 0.00004m
-                : 1m;
-
-        await using (var fxCmd = connection.CreateCommand())
-        {
-            fxCmd.Transaction = tx;
-            fxCmd.CommandText = """
-                SELECT exchange_rate_snapshot
-                FROM journal_lines
-                WHERE currency = @cur AND exchange_rate_snapshot != '1'
-                ORDER BY rowid DESC
-                LIMIT 1;
-                """;
-            fxCmd.Parameters.AddWithValue("@cur", currency.ToUpperInvariant());
-            if (await fxCmd.ExecuteScalarAsync(ct).ConfigureAwait(false) is string saved
-                && decimal.TryParse(saved, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var parsed)
-                && parsed > 0m)
-            {
-                rate = parsed;
-            }
-        }
-
-        var srcScale = string.Equals(currency, "USD", StringComparison.OrdinalIgnoreCase) ? 100m : 1m;
-        var dstScale = string.Equals(baseCurrency, "USD", StringComparison.OrdinalIgnoreCase) ? 100m : 1m;
-        var baseMinor = (long)Math.Round((amountMinor / srcScale) * rate * dstScale, MidpointRounding.AwayFromZero);
-        return (baseMinor, rate.ToString("0.######", System.Globalization.CultureInfo.InvariantCulture));
+        var rate = await FxRateService.ResolveRateAsync(connection, tx, currency, baseCurrency, ct).ConfigureAwait(false);
+        var baseMinor = LedgerVault.Domain.Primitives.CurrencyConverter.ConvertMinor(amountMinor, currency, baseCurrency, rate);
+        return (baseMinor, LedgerVault.Domain.Primitives.CurrencyConverter.FormatRate(rate));
     }
 
     private static async Task<Account?> ReadAccountByIdAsync(

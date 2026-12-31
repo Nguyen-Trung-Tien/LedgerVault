@@ -407,6 +407,32 @@ public sealed class AssetService(
                 savingsExp = r.GetInt32(2);
             }
 
+            if (needsPayout)
+            {
+                await using var payoutCmd = conn.CreateCommand();
+                payoutCmd.Transaction = tx;
+                payoutCmd.CommandText = "SELECT currency FROM accounts WHERE id = @pid LIMIT 1;";
+                payoutCmd.Parameters.AddWithValue("@pid", request.PayoutAccountId!);
+                var payoutCur = await payoutCmd.ExecuteScalarAsync(ct).ConfigureAwait(false) as string;
+                if (string.IsNullOrWhiteSpace(payoutCur))
+                {
+                    await tx.RollbackAsync(ct).ConfigureAwait(false);
+                    return Result<Unit>.Fail(ErrorCodes.IoFileNotFound, ErrorI18nKeys.IoFileNotFound);
+                }
+
+                if (!string.Equals(payoutCur, savingsCurrency, StringComparison.OrdinalIgnoreCase))
+                {
+                    await tx.RollbackAsync(ct).ConfigureAwait(false);
+                    return ErrorCatalog.Fail<Unit>(
+                        ErrorCodes.ValidationCurrencyMismatch,
+                        new Dictionary<string, string>
+                        {
+                            ["expectedCurrency"] = savingsCurrency,
+                            ["actualCurrency"] = payoutCur
+                        });
+                }
+            }
+
             long currentBalance;
             await using (var balCmd = conn.CreateCommand())
             {
@@ -422,14 +448,49 @@ public sealed class AssetService(
             }
 
             var termMonths = 0;
+            string? currentStatus = null;
+            string? currentMaturityDate = null;
             await using (var spCmd = conn.CreateCommand())
             {
                 spCmd.Transaction = tx;
-                spCmd.CommandText = "SELECT term_months FROM savings_profiles WHERE account_id = @aid LIMIT 1;";
+                spCmd.CommandText = "SELECT term_months, status, maturity_date FROM savings_profiles WHERE account_id = @aid LIMIT 1;";
                 spCmd.Parameters.AddWithValue("@aid", request.SavingsAccountId);
-                if (await spCmd.ExecuteScalarAsync(ct).ConfigureAwait(false) is long tm)
+                await using var spReader = await spCmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                if (await spReader.ReadAsync(ct).ConfigureAwait(false))
                 {
-                    termMonths = (int)tm;
+                    termMonths = spReader.GetInt32(0);
+                    currentStatus = spReader.GetString(1);
+                    currentMaturityDate = spReader.IsDBNull(2) ? null : spReader.GetString(2);
+                }
+            }
+
+            // P0-05: Strict idempotency — block settling an already-SETTLED savings book
+            if (string.Equals(currentStatus, "SETTLED", StringComparison.OrdinalIgnoreCase))
+            {
+                await tx.RollbackAsync(ct).ConfigureAwait(false);
+                return ErrorCatalog.Fail<Unit>(ErrorCodes.SavingsAlreadySettled);
+            }
+
+            var baseCurrency = await FxRateService.ReadBaseCurrencyAsync(conn, tx, ct).ConfigureAwait(false);
+            var fxRate = await FxRateService.ResolveRateAsync(conn, tx, savingsCurrency, baseCurrency, ct).ConfigureAwait(false);
+            var fxRateText = LedgerVault.Domain.Primitives.CurrencyConverter.FormatRate(fxRate);
+            var settleHashBase = $"SAV_SETTLE:{request.SavingsAccountId}:{request.SettlementDate}:{request.Mode}:{currentMaturityDate ?? "NONE"}";
+
+            // Guard against duplicate rollover/settlement for the exact same maturity cycle
+            await using (var dupCmd = conn.CreateCommand())
+            {
+                dupCmd.Transaction = tx;
+                dupCmd.CommandText = """
+                    SELECT COUNT(1) FROM journal_entries
+                    WHERE status != 'VOIDED' AND (import_hash = @h1 OR import_hash = @h2);
+                    """;
+                dupCmd.Parameters.AddWithValue("@h1", $"{settleHashBase}:INT");
+                dupCmd.Parameters.AddWithValue("@h2", $"{settleHashBase}:PRN");
+                var dupCount = Convert.ToInt64(await dupCmd.ExecuteScalarAsync(ct).ConfigureAwait(false), CultureInfo.InvariantCulture);
+                if (dupCount > 0)
+                {
+                    await tx.RollbackAsync(ct).ConfigureAwait(false);
+                    return ErrorCatalog.Fail<Unit>(ErrorCodes.SavingsAlreadySettled);
                 }
             }
 
@@ -449,10 +510,12 @@ public sealed class AssetService(
                 var intDesc = request.Mode == SavingsSettlementMode.EarlySettle
                     ? $"Early Savings Interest — {savingsName}"
                     : $"Savings Interest — {savingsName}";
+                var intBaseMinor = LedgerVault.Domain.Primitives.CurrencyConverter.ConvertMinor(
+                    request.ActualInterestMinor, savingsCurrency, baseCurrency, fxRate);
 
-                await InsertEntryAsync(conn, tx, intEntryId, request.SettlementDate, intDesc, "STANDARD", notes, now, ct).ConfigureAwait(false);
-                await InsertLineAsync(conn, tx, intEntryId, targetForInterest, null, "DEBIT", request.ActualInterestMinor, savingsCurrency, "Interest received", ct).ConfigureAwait(false);
-                await InsertLineAsync(conn, tx, intEntryId, incomeAccId, interestCatId, "CREDIT", request.ActualInterestMinor, savingsCurrency, "Savings interest income", ct).ConfigureAwait(false);
+                await InsertEntryAsync(conn, tx, intEntryId, request.SettlementDate, intDesc, "STANDARD", notes, $"{settleHashBase}:INT", now, ct).ConfigureAwait(false);
+                await InsertLineAsync(conn, tx, intEntryId, targetForInterest, null, "DEBIT", request.ActualInterestMinor, savingsCurrency, intBaseMinor, fxRateText, "Interest received", ct).ConfigureAwait(false);
+                await InsertLineAsync(conn, tx, intEntryId, incomeAccId, interestCatId, "CREDIT", request.ActualInterestMinor, savingsCurrency, intBaseMinor, fxRateText, "Savings interest income", ct).ConfigureAwait(false);
             }
 
             // 2. For Withdraw / EarlySettle, transfer principal out to PayoutAccount and mark profile SETTLED
@@ -464,10 +527,12 @@ public sealed class AssetService(
                     var trDesc = request.Mode == SavingsSettlementMode.EarlySettle
                         ? $"Early Savings Withdrawal — {savingsName}"
                         : $"Savings Maturity Principal — {savingsName}";
+                    var prnBaseMinor = LedgerVault.Domain.Primitives.CurrencyConverter.ConvertMinor(
+                        currentBalance, savingsCurrency, baseCurrency, fxRate);
 
-                    await InsertEntryAsync(conn, tx, trEntryId, request.SettlementDate, trDesc, "TRANSFER", notes, now, ct).ConfigureAwait(false);
-                    await InsertLineAsync(conn, tx, trEntryId, request.PayoutAccountId!, null, "DEBIT", currentBalance, savingsCurrency, "Principal payout", ct).ConfigureAwait(false);
-                    await InsertLineAsync(conn, tx, trEntryId, request.SavingsAccountId, null, "CREDIT", currentBalance, savingsCurrency, "Close savings principal", ct).ConfigureAwait(false);
+                    await InsertEntryAsync(conn, tx, trEntryId, request.SettlementDate, trDesc, "TRANSFER", notes, $"{settleHashBase}:PRN", now, ct).ConfigureAwait(false);
+                    await InsertLineAsync(conn, tx, trEntryId, request.PayoutAccountId!, null, "DEBIT", currentBalance, savingsCurrency, prnBaseMinor, fxRateText, "Principal payout", ct).ConfigureAwait(false);
+                    await InsertLineAsync(conn, tx, trEntryId, request.SavingsAccountId, null, "CREDIT", currentBalance, savingsCurrency, prnBaseMinor, fxRateText, "Close savings principal", ct).ConfigureAwait(false);
                 }
 
                 await using var closeCmd = conn.CreateCommand();
@@ -542,37 +607,17 @@ public sealed class AssetService(
 
     private static async Task<Dictionary<string, decimal>> LoadLatestFxRatesAsync(Microsoft.Data.Sqlite.SqliteConnection conn, CancellationToken ct)
     {
-        var rates = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
-        await using var cmd = conn.CreateCommand();
-        cmd.CommandText = "SELECT currency, exchange_rate_snapshot FROM journal_lines WHERE exchange_rate_snapshot != '1' ORDER BY rowid DESC;";
-        await using var r = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
-        while (await r.ReadAsync(ct).ConfigureAwait(false))
-        {
-            var cur = r.GetString(0);
-            if (!rates.ContainsKey(cur)
-                && decimal.TryParse(r.GetString(1), NumberStyles.Number, CultureInfo.InvariantCulture, out var parsed)
-                && parsed > 0m)
-            {
-                rates[cur] = parsed;
-            }
-        }
-        return rates;
+        var baseCurrency = await FxRateService.ReadBaseCurrencyAsync(conn, null, ct).ConfigureAwait(false);
+        return await FxRateService.LoadLatestRatesMapAsync(conn, null, baseCurrency, ct).ConfigureAwait(false);
     }
 
     private static long ConvertToBaseMinor(long amountMinor, string currency, string baseCurrency, IReadOnlyDictionary<string, decimal> fxRates)
     {
         if (string.Equals(currency, baseCurrency, StringComparison.OrdinalIgnoreCase)) return amountMinor;
-        if (!fxRates.TryGetValue(currency, out var rate) || rate <= 0m)
-        {
-            rate = string.Equals(currency, "USD", StringComparison.OrdinalIgnoreCase) && string.Equals(baseCurrency, "VND", StringComparison.OrdinalIgnoreCase)
-                ? 25000m
-                : string.Equals(currency, "VND", StringComparison.OrdinalIgnoreCase) && string.Equals(baseCurrency, "USD", StringComparison.OrdinalIgnoreCase)
-                    ? 0.00004m
-                    : 1m;
-        }
-        var srcScale = string.Equals(currency, "USD", StringComparison.OrdinalIgnoreCase) ? 100m : 1m;
-        var dstScale = string.Equals(baseCurrency, "USD", StringComparison.OrdinalIgnoreCase) ? 100m : 1m;
-        return (long)Math.Round((amountMinor / srcScale) * rate * dstScale, MidpointRounding.AwayFromZero);
+        var rate = fxRates.TryGetValue(currency, out var r) && r > 0m
+            ? r
+            : LedgerVault.Domain.Primitives.CurrencyConverter.GetDefaultMajorRate(currency, baseCurrency);
+        return LedgerVault.Domain.Primitives.CurrencyConverter.ConvertMinor(amountMinor, currency, baseCurrency, rate);
     }
 
     private static string ToDbRolloverMode(SavingsRolloverMode mode) => mode switch
@@ -698,20 +743,22 @@ public sealed class AssetService(
         string description,
         string entryType,
         string? notes,
+        string? importHash,
         string now,
         CancellationToken ct)
     {
         await using var cmd = conn.CreateCommand();
         cmd.Transaction = tx;
         cmd.CommandText = """
-            INSERT INTO journal_entries (id, entry_date, description, status, entry_type, notes, version, created_at, updated_at)
-            VALUES (@id, @date, @desc, 'POSTED', @type, @notes, 1, @now, @now);
+            INSERT INTO journal_entries (id, entry_date, description, status, entry_type, notes, import_hash, version, created_at, updated_at)
+            VALUES (@id, @date, @desc, 'POSTED', @type, @notes, @hash, 1, @now, @now);
             """;
         cmd.Parameters.AddWithValue("@id", entryId);
         cmd.Parameters.AddWithValue("@date", entryDate);
         cmd.Parameters.AddWithValue("@desc", description);
         cmd.Parameters.AddWithValue("@type", entryType);
         cmd.Parameters.AddWithValue("@notes", (object?)notes ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("@hash", (object?)importHash ?? DBNull.Value);
         cmd.Parameters.AddWithValue("@now", now);
         await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
@@ -725,6 +772,8 @@ public sealed class AssetService(
         string direction,
         long amountMinor,
         string currency,
+        long baseAmountMinor,
+        string exchangeRateSnapshot,
         string memo,
         CancellationToken ct)
     {
@@ -732,7 +781,7 @@ public sealed class AssetService(
         cmd.Transaction = tx;
         cmd.CommandText = """
             INSERT INTO journal_lines (id, entry_id, account_id, category_id, direction, amount_minor, currency, base_amount_minor, exchange_rate_snapshot, memo)
-            VALUES (@id, @eid, @aid, @cid, @dir, @amt, @cur, @amt, '1', @memo);
+            VALUES (@id, @eid, @aid, @cid, @dir, @amt, @cur, @base_amt, @rate, @memo);
             """;
         cmd.Parameters.AddWithValue("@id", $"jl_{Guid.NewGuid():N}");
         cmd.Parameters.AddWithValue("@eid", entryId);
@@ -741,6 +790,8 @@ public sealed class AssetService(
         cmd.Parameters.AddWithValue("@dir", direction);
         cmd.Parameters.AddWithValue("@amt", amountMinor);
         cmd.Parameters.AddWithValue("@cur", currency.ToUpperInvariant());
+        cmd.Parameters.AddWithValue("@base_amt", baseAmountMinor);
+        cmd.Parameters.AddWithValue("@rate", exchangeRateSnapshot);
         cmd.Parameters.AddWithValue("@memo", memo);
         await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }

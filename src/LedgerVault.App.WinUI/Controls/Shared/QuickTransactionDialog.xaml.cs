@@ -29,6 +29,7 @@ public sealed partial class QuickTransactionDialog : ContentDialog
     private readonly IAccountService _accountService;
     private readonly ICategoryService _categoryService;
     private readonly IVaultService _vaultService;
+    private readonly IFxRateService _fxRateService;
     private readonly IDatabaseBootstrapper _bootstrapper;
     private readonly LocalizationService _loc;
     private readonly ToastNotificationService _toast;
@@ -41,6 +42,8 @@ public sealed partial class QuickTransactionDialog : ContentDialog
     private string? _editingEntryId;
     private int _editingEntryVersion;
     private bool _isEditMode;
+    private bool _isStructuredDebtSplitEdit;
+    private decimal? _preservedEditFxRate;
     private bool _hasSavedAny;
     private bool _suppressAccountSwap;
     private string _vaultBaseCurrency = "VND";
@@ -82,6 +85,7 @@ public sealed partial class QuickTransactionDialog : ContentDialog
         _accountService = App.Services.GetRequiredService<IAccountService>();
         _categoryService = App.Services.GetRequiredService<ICategoryService>();
         _vaultService = App.Services.GetRequiredService<IVaultService>();
+        _fxRateService = App.Services.GetRequiredService<IFxRateService>();
         _bootstrapper = App.Services.GetRequiredService<IDatabaseBootstrapper>();
         _loc = App.Services.GetRequiredService<LocalizationService>();
         _toast = App.Services.GetRequiredService<ToastNotificationService>();
@@ -156,7 +160,50 @@ public sealed partial class QuickTransactionDialog : ContentDialog
         var creditLines = lines.Where(l => l.Direction == LineDirection.Credit).ToList();
         var accountMap = _allAccounts.ToDictionary(a => a.Account.Id, a => a.Account, StringComparer.Ordinal);
 
-        var isExpense = debitLines.Any(l => accountMap.TryGetValue(l.AccountId, out var a) && a.Type == AccountType.Expense);
+        // Preserve original historical FX rate if editing a non-base-currency entry
+        var foreignLine = lines.FirstOrDefault(l =>
+            !string.Equals(l.Currency, _vaultBaseCurrency, StringComparison.OrdinalIgnoreCase));
+        if (foreignLine is not null
+            && LedgerVault.Domain.Primitives.CurrencyConverter.TryParsePositiveRate(foreignLine.ExchangeRateSnapshot, out var histRate)
+            && LedgerVault.Domain.Primitives.CurrencyConverter.IsBaseAmountConsistent(
+                foreignLine.AmountMinor, foreignLine.Currency, foreignLine.BaseAmountMinor, _vaultBaseCurrency, histRate, toleranceMinor: 2))
+        {
+            _preservedEditFxRate = histRate;
+        }
+        else if (foreignLine is not null && foreignLine.AmountMinor > 0 && foreignLine.BaseAmountMinor > 0)
+        {
+            _preservedEditFxRate = LedgerVault.Domain.Primitives.CurrencyConverter.ComputeMajorRate(
+                foreignLine.AmountMinor, foreignLine.Currency, foreignLine.BaseAmountMinor, _vaultBaseCurrency);
+        }
+
+        // P0-06: Detect structured Debt Payment SPLIT (DEBIT Liability + DEBIT Expense / CREDIT Asset).
+        // Preserve lines verbatim so editing metadata cannot corrupt Principal into Expense.
+        var hasLiabilityDebit = debitLines.Any(l => accountMap.TryGetValue(l.AccountId, out var a) && a.Type == AccountType.Liability);
+        var hasExpenseDebit = debitLines.Any(l => accountMap.TryGetValue(l.AccountId, out var a) && a.Type == AccountType.Expense);
+        if (hasLiabilityDebit && hasExpenseDebit)
+        {
+            _isStructuredDebtSplitEdit = true;
+            SetMode(QuickTransactionMode.Transfer);
+            var payLine = creditLines.FirstOrDefault();
+            var debtLine = debitLines.FirstOrDefault(l => accountMap.TryGetValue(l.AccountId, out var a) && a.Type == AccountType.Liability);
+            if (payLine is not null)
+            {
+                SelectAccount(PrimaryAccountCombo, payLine.AccountId);
+                AmountInput.CurrencyCode = payLine.Currency;
+                AmountInput.SetMinorValue(payLine.AmountMinor);
+            }
+            if (debtLine is not null)
+            {
+                SelectAccount(DestinationAccountCombo, debtLine.AccountId);
+            }
+            PrimaryAccountCombo.IsEnabled = false;
+            DestinationAccountCombo.IsEnabled = false;
+            AmountInput.IsEnabled = false;
+            SplitModeCheckBox.IsEnabled = false;
+            return;
+        }
+
+        var isExpense = hasExpenseDebit;
         var isIncome = creditLines.Any(l => accountMap.TryGetValue(l.AccountId, out var a) && a.Type == AccountType.Income);
 
         if (isExpense)
@@ -304,6 +351,17 @@ public sealed partial class QuickTransactionDialog : ContentDialog
     {
         var vaultId = ActiveVaultId;
         await _bootstrapper.BootstrapAsync(vaultId);
+
+        // Read actual vault base_currency (fixes P0-04 hardcoded "VND")
+        var vaultsRes = await _vaultService.ListVaultsAsync();
+        if (vaultsRes.IsSuccess && vaultsRes.Value is not null)
+        {
+            var activeVault = vaultsRes.Value.FirstOrDefault(v => string.Equals(v.Id, vaultId, StringComparison.OrdinalIgnoreCase));
+            if (activeVault is not null && !string.IsNullOrWhiteSpace(activeVault.BaseCurrency))
+            {
+                _vaultBaseCurrency = activeVault.BaseCurrency.Trim().ToUpperInvariant();
+            }
+        }
 
         var accountsRes = await _accountService.ListAccountsAsync(vaultId, includeArchived: false);
         if (accountsRes.IsSuccess && accountsRes.Value is not null)
@@ -822,7 +880,7 @@ public sealed partial class QuickTransactionDialog : ContentDialog
                         return;
                     }
 
-                    // Determine shared base_amount_minor in vault base currency so double-entry always balances.
+                    // Canonical major-per-major FX rate convention (fixes P0-02 100x corruption)
                     long sharedBaseMinor;
                     string fromRateText;
                     string toRateText;
@@ -831,22 +889,30 @@ public sealed partial class QuickTransactionDialog : ContentDialog
                     {
                         sharedBaseMinor = amountMinor;
                         fromRateText = "1";
-                        var toRate = Math.Round((decimal)sharedBaseMinor / destMinor, 8, MidpointRounding.AwayFromZero);
-                        toRateText = toRate > 0 ? toRate.ToString(CultureInfo.InvariantCulture) : "1";
+                        var toMajorRate = LedgerVault.Domain.Primitives.CurrencyConverter.ComputeMajorRate(
+                            destMinor, toCur, sharedBaseMinor, _vaultBaseCurrency);
+                        toRateText = LedgerVault.Domain.Primitives.CurrencyConverter.FormatRate(toMajorRate);
                     }
                     else if (string.Equals(toCur, _vaultBaseCurrency, StringComparison.OrdinalIgnoreCase))
                     {
                         sharedBaseMinor = destMinor;
                         toRateText = "1";
-                        var fromRate = Math.Round((decimal)sharedBaseMinor / amountMinor, 8, MidpointRounding.AwayFromZero);
-                        fromRateText = fromRate > 0 ? fromRate.ToString(CultureInfo.InvariantCulture) : "1";
+                        var fromMajorRate = LedgerVault.Domain.Primitives.CurrencyConverter.ComputeMajorRate(
+                            amountMinor, fromCur, sharedBaseMinor, _vaultBaseCurrency);
+                        fromRateText = LedgerVault.Domain.Primitives.CurrencyConverter.FormatRate(fromMajorRate);
                     }
                     else
                     {
-                        sharedBaseMinor = amountMinor;
-                        fromRateText = "1";
-                        var toRate = Math.Round((decimal)sharedBaseMinor / destMinor, 8, MidpointRounding.AwayFromZero);
-                        toRateText = toRate > 0 ? toRate.ToString(CultureInfo.InvariantCulture) : "1";
+                        var convRes = await _fxRateService.ConvertToBaseAsync(ActiveVaultId, amountMinor, fromCur, _preservedEditFxRate);
+                        sharedBaseMinor = convRes.IsSuccess && convRes.Value is not null
+                            ? convRes.Value.BaseAmountMinor
+                            : amountMinor;
+                        var fromMajorRate = LedgerVault.Domain.Primitives.CurrencyConverter.ComputeMajorRate(
+                            amountMinor, fromCur, sharedBaseMinor, _vaultBaseCurrency);
+                        var toMajorRate = LedgerVault.Domain.Primitives.CurrencyConverter.ComputeMajorRate(
+                            destMinor, toCur, sharedBaseMinor, _vaultBaseCurrency);
+                        fromRateText = LedgerVault.Domain.Primitives.CurrencyConverter.FormatRate(fromMajorRate);
+                        toRateText = LedgerVault.Domain.Primitives.CurrencyConverter.FormatRate(toMajorRate);
                     }
 
                     lines =
@@ -857,10 +923,11 @@ public sealed partial class QuickTransactionDialog : ContentDialog
                 }
                 else
                 {
+                    var fxConv = await ResolveBaseAmountAsync(amountMinor, currency);
                     lines =
                     [
-                        new(destOpt.Value.Account.Id, null, LineDirection.Debit, amountMinor, currency, amountMinor, "1", description),
-                        new(primaryOpt.Value.Account.Id, null, LineDirection.Credit, amountMinor, currency, amountMinor, "1", description)
+                        new(destOpt.Value.Account.Id, null, LineDirection.Debit, amountMinor, currency, fxConv.BaseAmountMinor, fxConv.RateText, description),
+                        new(primaryOpt.Value.Account.Id, null, LineDirection.Credit, amountMinor, currency, fxConv.BaseAmountMinor, fxConv.RateText, description)
                     ];
                 }
             }
@@ -903,21 +970,41 @@ public sealed partial class QuickTransactionDialog : ContentDialog
                         : _loc.GetString("QuickTx.Expense", "Chi tiêu"))
                     : DescriptionBox.Text.Trim();
 
+                var fxTotal = await ResolveBaseAmountAsync(amountMinor, currency);
+                var splitBaseAmounts = new List<long>(splitInputs.Count);
+                long sumBaseSplits = 0;
+                for (var i = 0; i < splitInputs.Count; i++)
+                {
+                    long sb;
+                    if (i == splitInputs.Count - 1)
+                    {
+                        // Absorb any 1-unit rounding remainder on the last split line so Σ Debit == Σ Credit exactly
+                        sb = Math.Max(1L, fxTotal.BaseAmountMinor - sumBaseSplits);
+                    }
+                    else
+                    {
+                        sb = LedgerVault.Domain.Primitives.CurrencyConverter.ConvertMinor(
+                            splitInputs[i].Minor, currency, _vaultBaseCurrency, fxTotal.MajorRate);
+                        sumBaseSplits += sb;
+                    }
+                    splitBaseAmounts.Add(sb);
+                }
+
                 lines = [];
                 if (_mode == QuickTransactionMode.Expense)
                 {
-                    foreach (var s in splitInputs)
+                    for (var i = 0; i < splitInputs.Count; i++)
                     {
-                        lines.Add(new(offsetAccount.Id, s.CatId, LineDirection.Debit, s.Minor, currency, s.Minor, "1", description));
+                        lines.Add(new(offsetAccount.Id, splitInputs[i].CatId, LineDirection.Debit, splitInputs[i].Minor, currency, splitBaseAmounts[i], fxTotal.RateText, description));
                     }
-                    lines.Add(new(primaryOpt.Value.Account.Id, null, LineDirection.Credit, amountMinor, currency, amountMinor, "1", description));
+                    lines.Add(new(primaryOpt.Value.Account.Id, null, LineDirection.Credit, amountMinor, currency, fxTotal.BaseAmountMinor, fxTotal.RateText, description));
                 }
                 else
                 {
-                    lines.Add(new(primaryOpt.Value.Account.Id, null, LineDirection.Debit, amountMinor, currency, amountMinor, "1", description));
-                    foreach (var s in splitInputs)
+                    lines.Add(new(primaryOpt.Value.Account.Id, null, LineDirection.Debit, amountMinor, currency, fxTotal.BaseAmountMinor, fxTotal.RateText, description));
+                    for (var i = 0; i < splitInputs.Count; i++)
                     {
-                        lines.Add(new(offsetAccount.Id, s.CatId, LineDirection.Credit, s.Minor, currency, s.Minor, "1", description));
+                        lines.Add(new(offsetAccount.Id, splitInputs[i].CatId, LineDirection.Credit, splitInputs[i].Minor, currency, splitBaseAmounts[i], fxTotal.RateText, description));
                     }
                 }
             }
@@ -940,20 +1027,21 @@ public sealed partial class QuickTransactionDialog : ContentDialog
                         : _loc.GetString("QuickTx.Expense", "Chi tiêu")))
                     : DescriptionBox.Text.Trim();
 
+                var fxConv = await ResolveBaseAmountAsync(amountMinor, currency);
                 if (_mode == QuickTransactionMode.Expense)
                 {
                     lines =
                     [
-                        new(offsetAccount.Id, catOpt?.Value.Id, LineDirection.Debit, amountMinor, currency, amountMinor, "1", description),
-                        new(primaryOpt.Value.Account.Id, null, LineDirection.Credit, amountMinor, currency, amountMinor, "1", description)
+                        new(offsetAccount.Id, catOpt?.Value.Id, LineDirection.Debit, amountMinor, currency, fxConv.BaseAmountMinor, fxConv.RateText, description),
+                        new(primaryOpt.Value.Account.Id, null, LineDirection.Credit, amountMinor, currency, fxConv.BaseAmountMinor, fxConv.RateText, description)
                     ];
                 }
                 else
                 {
                     lines =
                     [
-                        new(primaryOpt.Value.Account.Id, null, LineDirection.Debit, amountMinor, currency, amountMinor, "1", description),
-                        new(offsetAccount.Id, catOpt?.Value.Id, LineDirection.Credit, amountMinor, currency, amountMinor, "1", description)
+                        new(primaryOpt.Value.Account.Id, null, LineDirection.Debit, amountMinor, currency, fxConv.BaseAmountMinor, fxConv.RateText, description),
+                        new(offsetAccount.Id, catOpt?.Value.Id, LineDirection.Credit, amountMinor, currency, fxConv.BaseAmountMinor, fxConv.RateText, description)
                     ];
                 }
             }
@@ -967,7 +1055,7 @@ public sealed partial class QuickTransactionDialog : ContentDialog
                     EntryDate: entryDate,
                     Description: description,
                     Notes: notes,
-                    Lines: lines));
+                    Lines: _isStructuredDebtSplitEdit ? null : lines));
 
                 if (!updateRes.IsSuccess)
                 {
@@ -1019,6 +1107,28 @@ public sealed partial class QuickTransactionDialog : ContentDialog
         {
             deferral.Complete();
         }
+    }
+
+    private async Task<FxConversionResult> ResolveBaseAmountAsync(long amountMinor, string currency)
+    {
+        if (string.Equals(currency, _vaultBaseCurrency, StringComparison.OrdinalIgnoreCase))
+        {
+            return new FxConversionResult(amountMinor, 1m, "1", _vaultBaseCurrency);
+        }
+
+        var res = await _fxRateService.ConvertToBaseAsync(ActiveVaultId, amountMinor, currency, _preservedEditFxRate);
+        if (res.IsSuccess && res.Value is not null)
+        {
+            return res.Value;
+        }
+
+        var fallbackRate = _preservedEditFxRate ?? LedgerVault.Domain.Primitives.CurrencyConverter.GetDefaultMajorRate(currency, _vaultBaseCurrency);
+        var fallbackBase = LedgerVault.Domain.Primitives.CurrencyConverter.ConvertMinor(amountMinor, currency, _vaultBaseCurrency, fallbackRate);
+        return new FxConversionResult(
+            fallbackBase,
+            fallbackRate,
+            LedgerVault.Domain.Primitives.CurrencyConverter.FormatRate(fallbackRate),
+            _vaultBaseCurrency);
     }
 
     private async Task<Account?> EnsureSystemOffsetAccountAsync(AccountType type, string currency)

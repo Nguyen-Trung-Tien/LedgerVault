@@ -37,7 +37,9 @@ public static class ErrorCatalog
             [ErrorCodes.LedgerUnbalanced] = ErrorI18nKeys.LedgerUnbalanced,
             [ErrorCodes.LedgerReconciledLocked] = ErrorI18nKeys.LedgerReconciledLocked,
             [ErrorCodes.LedgerAccountHasEntries] = ErrorI18nKeys.LedgerAccountHasEntries,
+            [ErrorCodes.LedgerAccountNonZeroBalance] = ErrorI18nKeys.LedgerAccountNonZeroBalance,
             [ErrorCodes.LedgerAlreadyReversed] = ErrorI18nKeys.LedgerAlreadyReversed,
+            [ErrorCodes.SavingsAlreadySettled] = ErrorI18nKeys.SavingsAlreadySettled,
 
             // IMPORT
             [ErrorCodes.ImportSchemaInvalid] = ErrorI18nKeys.ImportSchemaInvalid,

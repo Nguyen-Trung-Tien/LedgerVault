@@ -80,7 +80,7 @@ public sealed partial class AboutPage : Page
         UpdateNoteText.Text = _loc.GetString(
             "About.UpdateNote",
             "Vault data inside %LocalAppData%\\LedgerVault\\vaults\\ is always preserved across updates and uninstalls.");
-        ReleaseNotesHeadingText.Text = _loc.GetString("About.ReleaseNotesHeading", "Có gì mới trong phiên bản mới nhất");
+        ReleaseNotesHeadingText.Text = _loc.GetString("About.ReleaseNotesHeading", "Nhật ký phát hành");
         CopyrightText.Text = _loc.GetString(
             "About.Copyright",
             "© 2026 LedgerVault. Local-first personal wealth software — zero telemetry.");
@@ -129,14 +129,60 @@ public sealed partial class AboutPage : Page
             return;
         }
 
-        // Only display the single latest release version in-app.
-        var entry = _releaseNotes
+        var currentVersionStr = GetCurrentVersionString();
+        var cardBgBrush = ThemeService.ResolveBrush("Brush.Surface.Card", theme);
+        var borderBrush = ThemeService.ResolveBrush("Brush.Border.Subtle", theme);
+
+        // Render full bilingual release history (newest expanded on top, older versions collapsible)
+        var ordered = _releaseNotes
             .OrderByDescending(r => Version.TryParse(r.Version, out var v) ? v : new Version(0, 0, 0))
-            .First();
+            .ToList();
 
-        var releasePanel = new StackPanel { Spacing = 10 };
+        for (var idx = 0; idx < ordered.Count; idx++)
+        {
+            var entry = ordered[idx];
+            var isLatest = idx == 0;
+            var isInstalled = string.Equals(entry.Version, currentVersionStr, StringComparison.OrdinalIgnoreCase);
 
-        // Header row: version pill + tag + date
+            var headerRow = BuildReleaseHeaderRow(entry, lang, isInstalled, primaryBrush, secondaryBrush, emeraldBrush, emeraldBgBrush);
+            var bodyPanel = BuildReleaseBodyPanel(entry, lang, primaryBrush, secondaryBrush, emeraldBrush);
+
+            if (isLatest)
+            {
+                var latestPanel = new StackPanel { Spacing = 10 };
+                latestPanel.Children.Add(headerRow);
+                latestPanel.Children.Add(bodyPanel);
+                ReleaseNotesContainer.Children.Add(latestPanel);
+            }
+            else
+            {
+                var expander = new Expander
+                {
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
+                    HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                    IsExpanded = false,
+                    Background = cardBgBrush,
+                    BorderBrush = borderBrush,
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(8),
+                    Margin = new Thickness(0, 4, 0, 0),
+                    Header = headerRow,
+                    Content = bodyPanel
+                };
+                ReleaseNotesContainer.Children.Add(expander);
+            }
+        }
+    }
+
+    private StackPanel BuildReleaseHeaderRow(
+        ReleaseNoteEntry entry,
+        string lang,
+        bool isInstalled,
+        Brush? primaryBrush,
+        Brush? secondaryBrush,
+        Brush? emeraldBrush,
+        Brush? emeraldBgBrush)
+    {
         var headerRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         var versionPill = new Border
         {
@@ -159,6 +205,29 @@ public sealed partial class AboutPage : Page
             }
         };
         headerRow.Children.Add(versionPill);
+
+        if (isInstalled)
+        {
+            var installedPill = new Border
+            {
+                CornerRadius = new CornerRadius(4),
+                Padding = new Thickness(6, 2, 6, 2),
+                Background = emeraldBgBrush,
+                VerticalAlignment = VerticalAlignment.Center,
+                UseLayoutRounding = true,
+                Child = new TextBlock
+                {
+                    Text = _loc.GetString("About.CurrentVersionBadge", "Đang dùng"),
+                    FontSize = 10.5,
+                    LineHeight = 14,
+                    FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                    TextWrapping = TextWrapping.NoWrap,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Foreground = emeraldBrush
+                }
+            };
+            headerRow.Children.Add(installedPill);
+        }
 
         var tagText = PickText(entry.Tag, lang);
         if (!string.IsNullOrWhiteSpace(tagText))
@@ -184,7 +253,17 @@ public sealed partial class AboutPage : Page
             });
         }
 
-        releasePanel.Children.Add(headerRow);
+        return headerRow;
+    }
+
+    private static StackPanel BuildReleaseBodyPanel(
+        ReleaseNoteEntry entry,
+        string lang,
+        Brush? primaryBrush,
+        Brush? secondaryBrush,
+        Brush? emeraldBrush)
+    {
+        var releasePanel = new StackPanel { Spacing = 8 };
 
         var titleText = PickText(entry.Title, lang);
         if (!string.IsNullOrWhiteSpace(titleText))
@@ -264,7 +343,7 @@ public sealed partial class AboutPage : Page
             }
         }
 
-        ReleaseNotesContainer.Children.Add(releasePanel);
+        return releasePanel;
     }
 
     private static string PickText(LocalizedText? value, string lang) =>

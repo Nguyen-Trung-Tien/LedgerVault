@@ -84,6 +84,7 @@
                                                                 MinHeight="30" Height="30" Padding="8,0"
                                                                 VerticalAlignment="Center"
                                                                 Visibility="{x:Bind IsSavings}"
+                                                                IsEnabled="{x:Bind CanSettleSavings}"
                                                                 Tag="{x:Bind}"
                                                                 Click="OnSettleSavingsClick"
                                                                 AutomationProperties.Name="{x:Bind AccountName}">

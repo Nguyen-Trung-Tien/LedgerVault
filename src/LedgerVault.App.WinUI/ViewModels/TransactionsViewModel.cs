@@ -40,6 +40,7 @@ public sealed partial class TransactionsViewModel : ObservableObject, IDisposabl
     private readonly ILedgerService _ledgerService;
     private readonly IAccountService _accountService;
     private readonly IVaultService _vaultService;
+    private readonly IFxRateService _fxRateService;
     private readonly IDatabaseBootstrapper _bootstrapper;
     private readonly LocalizationService _loc;
     private readonly PrivacyMaskService _privacyMask;
@@ -83,6 +84,7 @@ public sealed partial class TransactionsViewModel : ObservableObject, IDisposabl
         ILedgerService ledgerService,
         IAccountService accountService,
         IVaultService vaultService,
+        IFxRateService fxRateService,
         IDatabaseBootstrapper bootstrapper,
         LocalizationService loc,
         PrivacyMaskService privacyMask,
@@ -91,6 +93,7 @@ public sealed partial class TransactionsViewModel : ObservableObject, IDisposabl
         _ledgerService = ledgerService;
         _accountService = accountService;
         _vaultService = vaultService;
+        _fxRateService = fxRateService;
         _bootstrapper = bootstrapper;
         _loc = loc;
         _privacyMask = privacyMask;
@@ -347,10 +350,14 @@ public sealed partial class TransactionsViewModel : ObservableObject, IDisposabl
             return Result<LedgerVault.Domain.Entities.JournalEntry>.Fail(err);
         }
 
+        var fxRes = await _fxRateService.ConvertToBaseAsync(ActiveVaultId, amountMinor, currency);
+        var baseMinor = fxRes.IsSuccess && fxRes.Value is not null ? fxRes.Value.BaseAmountMinor : amountMinor;
+        var rateText = fxRes.IsSuccess && fxRes.Value is not null ? fxRes.Value.RateText : "1";
+
         var lines = new List<JournalLineInput>
         {
-            new(toAccountId, null, LineDirection.Debit, amountMinor, currency, amountMinor, "1", description),
-            new(fromAccountId, null, LineDirection.Credit, amountMinor, currency, amountMinor, "1", description)
+            new(toAccountId, null, LineDirection.Debit, amountMinor, currency, baseMinor, rateText, description),
+            new(fromAccountId, null, LineDirection.Credit, amountMinor, currency, baseMinor, rateText, description)
         };
 
         var res = await _ledgerService.PostJournalEntryAsync(new PostJournalEntryRequest(

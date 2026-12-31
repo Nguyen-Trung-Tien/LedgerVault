@@ -20,6 +20,14 @@ public sealed class DatabaseBootstrapper(
     private static readonly byte[] PlaintextSqliteHeader = Encoding.ASCII.GetBytes("SQLite format 3\0");
     private readonly ConcurrentDictionary<string, StartupDiagnostics> _bootstrappedCache = new(StringComparer.OrdinalIgnoreCase);
 
+    public void InvalidateCache(string vaultId)
+    {
+        if (!string.IsNullOrWhiteSpace(vaultId))
+        {
+            _bootstrappedCache.TryRemove(vaultId, out _);
+        }
+    }
+
     public async Task<Result<StartupDiagnostics>> BootstrapAsync(string vaultId, CancellationToken ct = default)
     {
         var cachedDbPath = appPaths.GetVaultDatabasePath(vaultId);

@@ -22,7 +22,11 @@ public sealed record AssetHoldingDisplayItem(
     bool IsSavings = false,
     string SavingsSummaryText = "",
     SavingsProfileSummary? SavingsProfile = null,
-    long RawBookValueMinor = 0);
+    long RawBookValueMinor = 0)
+{
+    public bool CanSettleSavings =>
+        IsSavings && (SavingsProfile is null || !string.Equals(SavingsProfile.Status, "SETTLED", StringComparison.OrdinalIgnoreCase));
+}
 
 public sealed partial class AssetsViewModel : ObservableObject, IDisposable
 {

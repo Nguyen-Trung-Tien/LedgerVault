@@ -1,5 +1,129 @@
 [
   {
+    "version": "1.3.1",
+    "date": "2026-12-31",
+    "tag": {
+      "vi": "Bản vá ổn định & bảo mật",
+      "en": "Stability & Security Hotfix"
+    },
+    "title": {
+      "vi": "Chuẩn hóa tỷ giá FX, Mark-to-Market Net Worth & Khôi phục Atomic",
+      "en": "Canonical FX Engine, Mark-to-Market Net Worth & Atomic Restore"
+    },
+    "summary": {
+      "vi": "Bản vá v1.3.1 xử lý triệt để 13 nhóm lỗi trọng yếu (P0) từ kiểm toán production: chuẩn hóa tỷ giá đa tiền tệ, chặn tất toán trùng sổ tiết kiệm, chống mất giao dịch trùng ngày khi nhập sao kê, khôi phục sao lưu có rollback và gia cố chống vượt khóa PIN.",
+      "en": "LedgerVault v1.3.1 resolves 13 critical production findings: unified major-per-major FX conversion with Mark-to-Market Net Worth, idempotent savings settlement, same-day import deduplication, atomic backup restore with rollback, and anti-tamper PIN lockout."
+    },
+    "sections": [
+      {
+        "heading": {
+          "vi": "Đa tiền tệ chuẩn hóa & Net Worth Mark-to-Market",
+          "en": "Canonical FX & Mark-to-Market Net Worth"
+        },
+        "items": {
+          "vi": [
+            "Thêm bảng tỷ giá exchange_rates (Migration 0003) và FxRateService dùng duy nhất quy ước major/major trên toàn hệ thống, loại bỏ hoàn toàn lỗi lệch quy đổi 100x–250x.",
+            "Tính Net Worth và Tài sản thanh khoản theo Mark-to-Market (số dư gốc nhân tỷ giá hiện hành), chấm dứt tình trạng số dư ma trên tài khoản ngoại tệ đã về 0.",
+            "Đọc đúng tiền tệ gốc của két trên hộp thoại thêm/sửa giao dịch và màn hình nhập sao kê thay vì mặc định cứng VND."
+          ],
+          "en": [
+            "Added exchange_rates table (Migration 0003) and FxRateService enforcing a single major-per-major FX convention across all services, eliminating 100x–250x conversion errors.",
+            "Switched Net Worth and Liquid Assets to Mark-to-Market (native balance times latest FX rate), removing permanent ghost balances on zeroed foreign-currency accounts.",
+            "Loaded actual vault base currency dynamically in QuickTransactionDialog and Statement Import instead of hardcoding VND."
+          ]
+        }
+      },
+      {
+        "heading": {
+          "vi": "Toàn vẹn kế toán kép, Sổ tiết kiệm & Nhập sao kê",
+          "en": "Double-Entry, Savings & Statement Import Integrity"
+        },
+        "items": {
+          "vi": [
+            "Chặn tất toán trùng sổ tiết kiệm (SAVINGS_ALREADY_SETTLED), kiểm tra khớp tiền tệ tài khoản nhận ở tầng SQL và vô hiệu hóa nút tất toán trên sổ đã đóng.",
+            "Bảo toàn dòng tiền gốc khi mở sửa giao dịch trả nợ có lãi; chặn lưu trữ (Archive) tài khoản còn số dư khác 0 để không làm lệch Net Worth.",
+            "Nguyên tử hóa ghi sổ định kỳ + cập nhật ngày đến hạn trong 1 transaction; cải tiến SHA-256 nhập sao kê giữ nguyên 2 giao dịch giống nhau cùng ngày, commit 1 transaction và hỗ trợ hoàn tác trọn lô."
+          ],
+          "en": [
+            "Blocked duplicate savings settlements (SAVINGS_ALREADY_SETTLED), validated payout currency in SQL, and disabled Settle for already-settled books.",
+            "Preserved split principal lines when editing debt payments with interest; blocked archiving non-zero-balance accounts so Net Worth stays accurate.",
+            "Made recurring post + next-due advancement atomic; upgraded import deduplication to preserve identical same-day transactions, commit atomically, and support batch rollback."
+          ]
+        }
+      },
+      {
+        "heading": {
+          "vi": "Khôi phục an toàn & Bảo mật khóa PIN",
+          "en": "Atomic Restore & Anti-Tamper Lockout"
+        },
+        "items": {
+          "vi": [
+            "Khôi phục .lvbackup chụp trước bằng VACUUM INTO, kiểm tra PRAGMA quick_check(1), tự động hoàn tác nguyên trạng (DB, VMK, Recovery Envelope, Receipts) nếu lỗi IO và xóa cache bootstrap.",
+            "Bổ sung giới hạn dung lượng giải nén chống ZIP-bomb (256 MB/tệp, 1 GB/tổng) và tính SHA-256 dạng streaming không gây tràn RAM.",
+            "Gia cố khóa PIN bằng đồng hồ đơn điệu (chống chỉnh giờ hệ thống) và đồng bộ trạng thái khóa vào pin.v1 (chống xóa tệp lockout)."
+          ],
+          "en": [
+            "Hardened .lvbackup restore with WAL-consistent VACUUM INTO snapshots, PRAGMA quick_check(1) verification, automatic rollback on IO errors, and bootstrap cache invalidation.",
+            "Added bounded streaming ZIP extraction (256 MB/entry, 1 GB total) to defeat ZIP bombs and streaming SHA-256 hashing to avoid large RAM spikes.",
+            "Protected PIN lockout with monotonic tick tracking against system clock tampering and mirrored lockout state inside pin.v1."
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "version": "1.3.0",
+    "date": "2026-12-25",
+    "tag": {
+      "vi": "Cập nhật tính năng",
+      "en": "Feature Update"
+    },
+    "title": {
+      "vi": "Vòng đời Sổ tiết kiệm, Nhập liệu thông minh & Tạo ví hàng loạt",
+      "en": "Savings Lifecycle, Smart Inputs & Batch Wallet Builder"
+    },
+    "summary": {
+      "vi": "Bản v1.3.0 bổ sung trọn bộ vòng đời sổ tiết kiệm ngân hàng (Migration 0002), thay thế toàn bộ 20 ô NumberBox bằng hệ thống nhập tiền/số thông minh thuần decimal và ra mắt trình tạo nhiều ví hàng loạt.",
+      "en": "LedgerVault v1.3.0 introduces full bank savings deposit lifecycle (Migration 0002), replaces all 20 raw NumberBox controls with pure decimal smart inputs, and adds a grouped Batch Wallet Builder."
+    },
+    "sections": [
+      {
+        "heading": {
+          "vi": "3 Điểm nhấn nổi bật",
+          "en": "3 Key Highlights"
+        },
+        "items": {
+          "vi": [
+            "Vòng đời Sổ tiết kiệm (Migration 0002): cấu hình kỳ hạn/lãi suất ngay khi tạo ví, theo dõi lãi dự kiến trên Tài sản và tất toán nguyên tử (Rút gốc + lãi, Tái tục gốc, Tái tục gốc + lãi, Tất toán sớm) tách riêng gốc và lãi tiết kiệm.",
+            "Hệ thống nhập liệu thông minh (0 NumberBox): hỗ trợ viết tắt 50k, 1.5tr, 2ty và phép tính nhanh 150k+30k, 2tr/4 thuần decimal/long; nâng cấp SmartNumberInput, SmartMonthInput và gợi ý mô tả lịch sử.",
+            "Trình tạo ví hàng loạt (BatchCreateWalletsDialog): 20+ mẫu ví theo nhóm, tìm nhanh, cảnh báo trùng tên trực tiếp và thiết lập số dư đầu kỳ / thẻ tín dụng / sổ tiết kiệm theo từng dòng."
+          ],
+          "en": [
+            "Savings Lifecycle (Migration 0002): configure term and interest rate during wallet setup, track expected interest on Assets, and settle atomically (Withdraw, Rollover Principal, Rollover Principal + Interest, Early Settle) separating principal from interest income.",
+            "Smart Input System (Zero NumberBox): supports shorthands (50k, 1.5tr, 2ty, 3m) and expressions (150k+30k, 2tr/4) in pure decimal/long; upgraded SmartNumberInput, SmartMonthInput, and historical description suggestions.",
+            "Batch Wallet Builder: grouped wallet templates, quick search, inline duplicate detection, and per-row opening balance, Debt, or Savings configuration."
+          ]
+        }
+      },
+      {
+        "heading": {
+          "vi": "Cải thiện quy trình & Giao diện",
+          "en": "Workflow & UI Improvements"
+        },
+        "items": {
+          "vi": [
+            "Phân trang sổ cái phía SQL, chế độ Sửa/Chia tách (Split)/Chuyển khoản đa tiền tệ trong QuickTransactionDialog, và trả nợ 1 chạm tách gốc/lãi.",
+            "Cho phép xóa sạch tài khoản chỉ mới có số dư đầu kỳ, nâng cấp BatchObservableCollection loại bỏ nháy danh sách và tự vẽ lại biểu đồ khi đổi giao diện Sáng/Tối."
+          ],
+          "en": [
+            "SQL server-side ledger paging, full Edit / Split / FX Transfer modes in QuickTransactionDialog, and 1-tap principal/interest debt payment.",
+            "Allowed clean deletion of opening-balance-only wallets, upgraded BatchObservableCollection for flicker-free updates, and added automatic chart redraws on Light/Dark theme change."
+          ]
+        }
+      }
+    ]
+  },
+  {
     "version": "1.2.0",
     "date": "2026-12-24",
     "tag": {

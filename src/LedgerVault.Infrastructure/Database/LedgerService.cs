@@ -283,6 +283,7 @@ public sealed class LedgerService(
                 await insertEntry.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
+            var baseCurrency = await FxRateService.ReadBaseCurrencyAsync(connection, transaction, ct).ConfigureAwait(false);
             foreach (var line in request.Lines)
             {
                 await using var accCurCmd = connection.CreateCommand();
@@ -297,6 +298,16 @@ public sealed class LedgerService(
                 }
 
                 await InsertJournalLineAsync(connection, transaction, entryId, line, ct).ConfigureAwait(false);
+
+                // Record canonical major-per-major FX snapshot into exchange_rates when posting foreign currency lines
+                if (!string.Equals(line.Currency, baseCurrency, StringComparison.OrdinalIgnoreCase)
+                    && LedgerVault.Domain.Primitives.CurrencyConverter.TryParsePositiveRate(line.ExchangeRateSnapshot, out var parsedRate)
+                    && LedgerVault.Domain.Primitives.CurrencyConverter.IsBaseAmountConsistent(
+                        line.AmountMinor, line.Currency, line.BaseAmountMinor, baseCurrency, parsedRate, toleranceMinor: 2))
+                {
+                    await FxRateService.RecordTransactionRateIfForeignAsync(
+                        connection, transaction, line.Currency, baseCurrency, parsedRate, request.EntryDate, now, ct).ConfigureAwait(false);
+                }
             }
 
             await InsertAuditLogAsync(

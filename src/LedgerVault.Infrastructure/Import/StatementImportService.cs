@@ -37,7 +37,8 @@ public sealed class StatementImportService(
         string filePath,
         CsvColumnMapping mapping,
         string currency = "VND",
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        string? targetAccountId = null)
     {
         if (string.IsNullOrWhiteSpace(filePath))
         {
@@ -170,6 +171,8 @@ public sealed class StatementImportService(
 
         var rows = new List<ImportPreviewRow>();
         var seenInBatch = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var occurrenceCounts = new Dictionary<string, int>(StringComparer.Ordinal);
+        var accountScope = string.IsNullOrWhiteSpace(targetAccountId) ? "ANY" : targetAccountId.Trim();
         var validCount = 0;
         var dupCount = 0;
         var errCount = 0;
@@ -215,7 +218,22 @@ public sealed class StatementImportService(
                 : (long)Math.Round(Math.Abs(decAmt), MidpointRounding.AwayFromZero);
 
             var signTag = isInflow ? "+" : "-";
-            var hashInput = $"{parsedDate}|{desc.ToUpperInvariant()}|{signTag}{amountMinor}|{currency.ToUpperInvariant()}";
+            string hashInput;
+            if (!string.IsNullOrWhiteSpace(refCode))
+            {
+                // When bank statement provides a reference code, include it with account scope
+                hashInput = $"{accountScope}|{parsedDate}|REF:{refCode.Trim().ToUpperInvariant()}|{signTag}{amountMinor}|{currency.ToUpperInvariant()}";
+            }
+            else
+            {
+                // Without refCode, track per-day occurrence index so two legitimate identical same-day purchases
+                // (e.g. 2x 50k coffee) get #1 and #2, while re-importing the same statement still deduplicates both.
+                var baseKey = $"{accountScope}|{parsedDate}|{desc.ToUpperInvariant()}|{signTag}{amountMinor}|{currency.ToUpperInvariant()}";
+                var seq = occurrenceCounts.TryGetValue(baseKey, out var prev) ? prev + 1 : 1;
+                occurrenceCounts[baseKey] = seq;
+                hashInput = $"{baseKey}|#{seq}";
+            }
+
             var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(hashInput)));
             var isDup = existingHashes.Contains(hash) || !seenInBatch.Add(hash);
 
@@ -281,6 +299,7 @@ public sealed class StatementImportService(
     {
         return taskRunner.RunAsync($"import_{vaultId}", async (p, token) =>
         {
+            _ = ledgerService;
             if (string.Equals(targetAccountId, offsetAccountId, StringComparison.Ordinal))
             {
                 return Result<ImportCommitResult>.Fail(ErrorCodes.ValidationRequired, ErrorI18nKeys.ValidationRequired);
@@ -291,11 +310,7 @@ public sealed class StatementImportService(
             var imported = 0;
             var failed = preview.ErrorRows;
 
-            // Resolve vault base_currency, target account type, and create import_batches record before posting.
-            var baseCurrency = "VND";
-            var targetIsLiability = false;
-            var fxRates = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
-
+            // P0-10: Atomic single-transaction batch commit (all-or-nothing) with canonical FX rates
             await connectionFactory.WriteGate.WaitAsync(token).ConfigureAwait(false);
             try
             {
@@ -307,49 +322,45 @@ public sealed class StatementImportService(
                 }
 
                 await using var conn = connRes.Value;
-                await using (var metaCmd = conn.CreateCommand())
-                {
-                    metaCmd.CommandText = "SELECT base_currency FROM vault_metadata LIMIT 1;";
-                    if (await metaCmd.ExecuteScalarAsync(token).ConfigureAwait(false) is string bc)
-                    {
-                        baseCurrency = bc.ToUpperInvariant();
-                    }
-                }
+                await using var tx = (Microsoft.Data.Sqlite.SqliteTransaction)await conn.BeginTransactionAsync(token).ConfigureAwait(false);
 
+                var baseCurrency = await FxRateService.ReadBaseCurrencyAsync(conn, tx, token).ConfigureAwait(false);
+                var fxRates = await FxRateService.LoadLatestRatesMapAsync(conn, tx, baseCurrency, token).ConfigureAwait(false);
+
+                string? targetCurrency = null;
+                string? offsetCurrency = null;
                 await using (var accCmd = conn.CreateCommand())
                 {
-                    accCmd.CommandText = "SELECT type FROM accounts WHERE id = @id LIMIT 1;";
-                    accCmd.Parameters.AddWithValue("@id", targetAccountId);
-                    if (await accCmd.ExecuteScalarAsync(token).ConfigureAwait(false) is string t)
+                    accCmd.Transaction = tx;
+                    accCmd.CommandText = "SELECT id, currency FROM accounts WHERE id IN (@tid, @oid);";
+                    accCmd.Parameters.AddWithValue("@tid", targetAccountId);
+                    accCmd.Parameters.AddWithValue("@oid", offsetAccountId);
+                    await using var ar = await accCmd.ExecuteReaderAsync(token).ConfigureAwait(false);
+                    while (await ar.ReadAsync(token).ConfigureAwait(false))
                     {
-                        targetIsLiability = string.Equals(t, "LIABILITY", StringComparison.OrdinalIgnoreCase);
+                        var id = ar.GetString(0);
+                        var cur = ar.GetString(1);
+                        if (string.Equals(id, targetAccountId, StringComparison.Ordinal)) targetCurrency = cur;
+                        if (string.Equals(id, offsetAccountId, StringComparison.Ordinal)) offsetCurrency = cur;
                     }
                 }
 
-                await using (var fxCmd = conn.CreateCommand())
+                if (string.IsNullOrWhiteSpace(targetCurrency) || string.IsNullOrWhiteSpace(offsetCurrency))
                 {
-                    fxCmd.CommandText = """
-                        SELECT currency, exchange_rate_snapshot
-                        FROM journal_lines
-                        WHERE exchange_rate_snapshot != '1'
-                        ORDER BY rowid DESC;
-                        """;
-                    await using var fr = await fxCmd.ExecuteReaderAsync(token).ConfigureAwait(false);
-                    while (await fr.ReadAsync(token).ConfigureAwait(false))
-                    {
-                        var cur = fr.GetString(0);
-                        if (!fxRates.ContainsKey(cur)
-                            && decimal.TryParse(fr.GetString(1), NumberStyles.Number, CultureInfo.InvariantCulture, out var parsed)
-                            && parsed > 0m)
-                        {
-                            fxRates[cur] = parsed;
-                        }
-                    }
+                    await tx.RollbackAsync(token).ConfigureAwait(false);
+                    return ErrorCatalog.Fail<ImportCommitResult>(ErrorCodes.IoFileNotFound);
+                }
+
+                if (!string.Equals(targetCurrency, offsetCurrency, StringComparison.OrdinalIgnoreCase))
+                {
+                    await tx.RollbackAsync(token).ConfigureAwait(false);
+                    return ErrorCatalog.Fail<ImportCommitResult>(ErrorCodes.ValidationCurrencyMismatch);
                 }
 
                 // Ensure system fallback template exists so import_batches FK is always satisfied.
                 await using (var tplCmd = conn.CreateCommand())
                 {
+                    tplCmd.Transaction = tx;
                     tplCmd.CommandText = """
                         INSERT OR IGNORE INTO import_templates (
                             id, name, delimiter, encoding, date_format, decimal_separator, column_map_json, skip_header_rows
@@ -361,8 +372,10 @@ public sealed class StatementImportService(
                     await tplCmd.ExecuteNonQueryAsync(token).ConfigureAwait(false);
                 }
 
+                var now = DateTimeOffset.UtcNow.ToString("O");
                 await using (var batchCmd = conn.CreateCommand())
                 {
+                    batchCmd.Transaction = tx;
                     batchCmd.CommandText = """
                         INSERT INTO import_batches (
                             id, template_id, source_file_name, source_file_sha256,
@@ -379,66 +392,101 @@ public sealed class StatementImportService(
                     batchCmd.Parameters.AddWithValue("@total", preview.TotalRows);
                     batchCmd.Parameters.AddWithValue("@dups", preview.DuplicateRows);
                     batchCmd.Parameters.AddWithValue("@errs", preview.ErrorRows);
-                    batchCmd.Parameters.AddWithValue("@at", DateTimeOffset.UtcNow.ToString("O"));
+                    batchCmd.Parameters.AddWithValue("@at", now);
                     await batchCmd.ExecuteNonQueryAsync(token).ConfigureAwait(false);
                 }
-            }
-            finally
-            {
-                connectionFactory.WriteGate.Release();
-            }
 
-            for (var i = 0; i < toImport.Count; i++)
-            {
-                token.ThrowIfCancellationRequested();
-                var row = toImport[i];
-                var (baseMinor, fxText) = ComputeBaseAmount(row.AmountMinor, row.Currency, baseCurrency, fxRates);
-
-                // Route Debit/Credit based on transaction sign (consistent for both Asset and Liability normal sides):
-                // - Asset target: Inflow (+) => Debit Target (increase asset); Outflow (-) => Credit Target (decrease asset)
-                // - Liability target: Inflow (+) => Debit Target (reduce debt); Outflow (-) => Credit Target (increase debt)
-                _ = targetIsLiability;
-                var debitTarget = row.IsInflow;
-                var targetDir = debitTarget ? LineDirection.Debit : LineDirection.Credit;
-                var offsetDir = debitTarget ? LineDirection.Credit : LineDirection.Debit;
-
-                var req = new PostJournalEntryRequest(
-                    VaultId: vaultId,
-                    EntryDate: row.EntryDate,
-                    Description: row.Description,
-                    EntryType: EntryType.Standard,
-                    Lines:
-                    [
-                        new JournalLineInput(targetAccountId, row.MatchedCategoryId, targetDir, row.AmountMinor, row.Currency, baseMinor, fxText, "Statement Import"),
-                        new JournalLineInput(offsetAccountId, row.MatchedCategoryId, offsetDir, row.AmountMinor, row.Currency, baseMinor, fxText, "Statement Import")
-                    ],
-                    ImportBatchId: batchId,
-                    ImportHash: row.ImportHash,
-                    Notes: $"Batch {batchId}");
-
-                var postRes = await ledgerService.PostJournalEntryAsync(req, token).ConfigureAwait(false);
-                if (postRes.IsSuccess)
+                for (var i = 0; i < toImport.Count; i++)
                 {
+                    token.ThrowIfCancellationRequested();
+                    var row = toImport[i];
+
+                    if (!string.Equals(row.Currency, targetCurrency, StringComparison.OrdinalIgnoreCase))
+                    {
+                        await tx.RollbackAsync(token).ConfigureAwait(false);
+                        return ErrorCatalog.Fail<ImportCommitResult>(
+                            ErrorCodes.ValidationCurrencyMismatch,
+                            new Dictionary<string, string>
+                            {
+                                ["expectedCurrency"] = targetCurrency,
+                                ["actualCurrency"] = row.Currency
+                            });
+                    }
+
+                    var rate = fxRates.TryGetValue(row.Currency, out var rRate) && rRate > 0m
+                        ? rRate
+                        : LedgerVault.Domain.Primitives.CurrencyConverter.GetDefaultMajorRate(row.Currency, baseCurrency);
+                    var baseMinor = LedgerVault.Domain.Primitives.CurrencyConverter.ConvertMinor(
+                        row.AmountMinor, row.Currency, baseCurrency, rate);
+                    var fxText = LedgerVault.Domain.Primitives.CurrencyConverter.FormatRate(rate);
+
+                    var debitTarget = row.IsInflow;
+                    var targetDir = debitTarget ? "DEBIT" : "CREDIT";
+                    var offsetDir = debitTarget ? "CREDIT" : "DEBIT";
+                    var entryId = LedgerVault.Domain.Primitives.EntityId.New();
+
+                    await using (var jeCmd = conn.CreateCommand())
+                    {
+                        jeCmd.Transaction = tx;
+                        jeCmd.CommandText = """
+                            INSERT INTO journal_entries (
+                                id, entry_date, description, status, entry_type,
+                                reversed_entry_id, import_batch_id, recurring_rule_id,
+                                import_hash, notes, version, created_at, updated_at
+                            ) VALUES (
+                                @id, @date, @desc, 'POSTED', 'STANDARD',
+                                NULL, @batch_id, NULL,
+                                @hash, @notes, 1, @now, @now
+                            );
+                            """;
+                        jeCmd.Parameters.AddWithValue("@id", entryId);
+                        jeCmd.Parameters.AddWithValue("@date", row.EntryDate);
+                        jeCmd.Parameters.AddWithValue("@desc", row.Description.Trim());
+                        jeCmd.Parameters.AddWithValue("@batch_id", batchId);
+                        jeCmd.Parameters.AddWithValue("@hash", row.ImportHash);
+                        jeCmd.Parameters.AddWithValue("@notes", $"Batch {batchId}");
+                        jeCmd.Parameters.AddWithValue("@now", now);
+                        await jeCmd.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+                    }
+
+                    var linePairs = new[]
+                    {
+                        (AccountId: targetAccountId, Direction: targetDir),
+                        (AccountId: offsetAccountId, Direction: offsetDir)
+                    };
+                    foreach (var lp in linePairs)
+                    {
+                        await using var jlCmd = conn.CreateCommand();
+                        jlCmd.Transaction = tx;
+                        jlCmd.CommandText = """
+                            INSERT INTO journal_lines (
+                                id, entry_id, account_id, category_id, direction,
+                                amount_minor, currency, base_amount_minor, exchange_rate_snapshot, memo
+                            ) VALUES (
+                                @id, @eid, @aid, @cid, @dir,
+                                @amt, @cur, @base_amt, @rate, 'Statement Import'
+                            );
+                            """;
+                        jlCmd.Parameters.AddWithValue("@id", LedgerVault.Domain.Primitives.EntityId.New());
+                        jlCmd.Parameters.AddWithValue("@eid", entryId);
+                        jlCmd.Parameters.AddWithValue("@aid", lp.AccountId);
+                        jlCmd.Parameters.AddWithValue("@cid", (object?)row.MatchedCategoryId ?? DBNull.Value);
+                        jlCmd.Parameters.AddWithValue("@dir", lp.Direction);
+                        jlCmd.Parameters.AddWithValue("@amt", row.AmountMinor);
+                        jlCmd.Parameters.AddWithValue("@cur", row.Currency.ToUpperInvariant());
+                        jlCmd.Parameters.AddWithValue("@base_amt", baseMinor);
+                        jlCmd.Parameters.AddWithValue("@rate", fxText);
+                        await jlCmd.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+                    }
+
                     imported++;
-                }
-                else
-                {
-                    failed++;
+                    var pct = toImport.Count == 0 ? 100 : (int)((i + 1) * 100L / toImport.Count);
+                    p.Report(new TaskProgress($"import_{vaultId}", "Import.Stage.Posting", i + 1, toImport.Count, pct));
                 }
 
-                var pct = toImport.Count == 0 ? 100 : (int)((i + 1) * 100L / toImport.Count);
-                p.Report(new TaskProgress($"import_{vaultId}", "Import.Stage.Posting", i + 1, toImport.Count, pct));
-            }
-
-            // Update final counts on import_batches.
-            await connectionFactory.WriteGate.WaitAsync(token).ConfigureAwait(false);
-            try
-            {
-                var connRes = await connectionFactory.OpenVaultConnectionAsync(vaultId, token).ConfigureAwait(false);
-                if (connRes.IsSuccess && connRes.Value is not null)
+                await using (var updCmd = conn.CreateCommand())
                 {
-                    await using var conn = connRes.Value;
-                    await using var updCmd = conn.CreateCommand();
+                    updCmd.Transaction = tx;
                     updCmd.CommandText = """
                         UPDATE import_batches
                         SET imported_rows = @imp, error_rows = @err
@@ -449,6 +497,21 @@ public sealed class StatementImportService(
                     updCmd.Parameters.AddWithValue("@id", batchId);
                     await updCmd.ExecuteNonQueryAsync(token).ConfigureAwait(false);
                 }
+
+                await tx.CommitAsync(token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Microsoft.Data.Sqlite.SqliteException ex) when (ex.SqliteErrorCode is 19 or 2067 or 787)
+            {
+                return ErrorCatalog.Fail<ImportCommitResult>(ErrorCodes.DbConstraintViolation);
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(ex, "Atomic import commit failed for batch {BatchId}.", batchId);
+                return ErrorCatalog.Fail<ImportCommitResult>(ErrorCodes.InternalUnexpected);
             }
             finally
             {
@@ -458,6 +521,57 @@ public sealed class StatementImportService(
             await auditLogService.AppendAsync(vaultId, AuditEventCodes.ImportCompleted, "import_batch", batchId, null, token).ConfigureAwait(false);
             return Result<ImportCommitResult>.Ok(new ImportCommitResult(batchId, imported, preview.DuplicateRows, failed));
         }, progress, ct);
+    }
+
+    public async Task<Result<int>> RollbackImportBatchAsync(
+        string vaultId,
+        string batchId,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(vaultId) || string.IsNullOrWhiteSpace(batchId))
+        {
+            return ErrorCatalog.Fail<int>(ErrorCodes.ValidationRequired);
+        }
+
+        await connectionFactory.WriteGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var connRes = await connectionFactory.OpenVaultConnectionAsync(vaultId, ct).ConfigureAwait(false);
+            if (!connRes.IsSuccess || connRes.Value is null)
+            {
+                return Result<int>.Fail(connRes.Error ?? ErrorCatalog.Create(ErrorCodes.InternalUnexpected));
+            }
+
+            await using var conn = connRes.Value;
+            await using var tx = (Microsoft.Data.Sqlite.SqliteTransaction)await conn.BeginTransactionAsync(ct).ConfigureAwait(false);
+
+            var now = DateTimeOffset.UtcNow.ToString("O");
+            int voidedCount;
+            await using (var cmd = conn.CreateCommand())
+            {
+                cmd.Transaction = tx;
+                cmd.CommandText = """
+                    UPDATE journal_entries
+                    SET status = 'VOIDED', version = version + 1, updated_at = @now
+                    WHERE import_batch_id = @bid AND status = 'POSTED';
+                    """;
+                cmd.Parameters.AddWithValue("@now", now);
+                cmd.Parameters.AddWithValue("@bid", batchId);
+                voidedCount = await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+
+            await tx.CommitAsync(ct).ConfigureAwait(false);
+            return Result<int>.Ok(voidedCount);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Failed to rollback import batch {BatchId}.", batchId);
+            return ErrorCatalog.Fail<int>(ErrorCodes.InternalUnexpected);
+        }
+        finally
+        {
+            connectionFactory.WriteGate.Release();
+        }
     }
 
     public async Task<Result<IReadOnlyList<AutoRule>>> ListAutoRulesAsync(string vaultId, CancellationToken ct = default)

@@ -95,6 +95,22 @@ public sealed partial class ImportWizardPage : Page, IPageShortcutTarget
         await ViewModel.LoadMetadataAsync();
         if (ViewModel.Accounts.Count > 0 && TargetAccountCombo.SelectedIndex < 0) TargetAccountCombo.SelectedIndex = 0;
         if (ViewModel.Accounts.Count > 1 && OffsetAccountCombo.SelectedIndex < 0) OffsetAccountCombo.SelectedIndex = 1;
+        if (TargetAccountCombo.SelectedItem is AccountSummary initialTarget)
+        {
+            ViewModel.SelectedTargetAccountId = initialTarget.Account.Id;
+            ViewModel.SelectedTargetCurrency = initialTarget.Account.Currency;
+        }
+        TargetAccountCombo.SelectionChanged -= OnTargetAccountSelectionChanged;
+        TargetAccountCombo.SelectionChanged += OnTargetAccountSelectionChanged;
+    }
+
+    private void OnTargetAccountSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (TargetAccountCombo.SelectedItem is AccountSummary target)
+        {
+            ViewModel.SelectedTargetAccountId = target.Account.Id;
+            ViewModel.SelectedTargetCurrency = target.Account.Currency;
+        }
     }
 
     private void ApplyLocalizedText()

@@ -43,6 +43,7 @@ public sealed class RecurringService(
                 }
             }
 
+            var fxRates = await FxRateService.LoadLatestRatesMapAsync(conn, null, baseCurrency, ct).ConfigureAwait(false);
             var today = DateOnly.FromDateTime(DateTime.UtcNow);
             var list = new List<RecurringRuleOverview>();
             decimal yearlyTotal = 0m;
@@ -95,13 +96,11 @@ public sealed class RecurringService(
                         RecurringFrequency.Yearly => 1m / Math.Max(1, rule.IntervalCount),
                         _ => 12m / Math.Max(1, rule.IntervalCount)
                     };
-                    var amountInBase = string.Equals(payload.Currency, baseCurrency, StringComparison.OrdinalIgnoreCase)
-                        ? payload.AmountMinor
-                        : (string.Equals(payload.Currency, "USD", StringComparison.OrdinalIgnoreCase) && string.Equals(baseCurrency, "VND", StringComparison.OrdinalIgnoreCase)
-                            ? (long)Math.Round((payload.AmountMinor / 100m) * 25000m, MidpointRounding.AwayFromZero)
-                            : (string.Equals(payload.Currency, "VND", StringComparison.OrdinalIgnoreCase) && string.Equals(baseCurrency, "USD", StringComparison.OrdinalIgnoreCase)
-                                ? (long)Math.Round((payload.AmountMinor * 0.00004m) * 100m, MidpointRounding.AwayFromZero)
-                                : payload.AmountMinor));
+                    var fxRate = fxRates.TryGetValue(payload.Currency, out var rRate) && rRate > 0m
+                        ? rRate
+                        : LedgerVault.Domain.Primitives.CurrencyConverter.GetDefaultMajorRate(payload.Currency, baseCurrency);
+                    var amountInBase = LedgerVault.Domain.Primitives.CurrencyConverter.ConvertMinor(
+                        payload.AmountMinor, payload.Currency, baseCurrency, fxRate);
                     yearlyTotal += amountInBase * occurrencesPerYear;
                 }
 
@@ -205,6 +204,7 @@ public sealed class RecurringService(
 
     public async Task<Result<JournalEntry>> PostOccurrenceAsync(string vaultId, string ruleId, CancellationToken ct = default)
     {
+        _ = ledgerService;
         var summaryRes = await GetSummaryAsync(vaultId, ct).ConfigureAwait(false);
         if (!summaryRes.IsSuccess || summaryRes.Value is null)
         {
@@ -218,51 +218,156 @@ public sealed class RecurringService(
             return Result<JournalEntry>.Fail(ErrorCodes.ValidationRequired, ErrorI18nKeys.ValidationRequired);
         }
 
-        // Resolve base currency conversion snapshot if recurring rule currency != vault base_currency
-        var baseMinor = match.AmountMinor;
-        var fxText = "1";
-        if (!string.Equals(match.Currency, summaryRes.Value.BaseCurrency, StringComparison.OrdinalIgnoreCase))
+        await connectionFactory.WriteGate.WaitAsync(ct).ConfigureAwait(false);
+        try
         {
-            var rate = string.Equals(match.Currency, "USD", StringComparison.OrdinalIgnoreCase) && string.Equals(summaryRes.Value.BaseCurrency, "VND", StringComparison.OrdinalIgnoreCase)
-                ? 25000m
-                : string.Equals(match.Currency, "VND", StringComparison.OrdinalIgnoreCase) && string.Equals(summaryRes.Value.BaseCurrency, "USD", StringComparison.OrdinalIgnoreCase)
-                    ? 0.00004m
-                    : 1m;
-            var srcScale = string.Equals(match.Currency, "USD", StringComparison.OrdinalIgnoreCase) ? 100m : 1m;
-            var dstScale = string.Equals(summaryRes.Value.BaseCurrency, "USD", StringComparison.OrdinalIgnoreCase) ? 100m : 1m;
-            baseMinor = (long)Math.Round((match.AmountMinor / srcScale) * rate * dstScale, MidpointRounding.AwayFromZero);
-            fxText = rate.ToString("0.######", CultureInfo.InvariantCulture);
+            var connRes = await connectionFactory.OpenVaultConnectionAsync(vaultId, ct).ConfigureAwait(false);
+            if (!connRes.IsSuccess || connRes.Value is null)
+            {
+                return Result<JournalEntry>.Fail(
+                    connRes.Error ?? new AppError(ErrorCodes.InternalUnexpected, ErrorI18nKeys.InternalUnexpected));
+            }
+
+            await using var conn = connRes.Value;
+            await using var tx = (Microsoft.Data.Sqlite.SqliteTransaction)await conn.BeginTransactionAsync(ct).ConfigureAwait(false);
+
+            var baseCurrency = await FxRateService.ReadBaseCurrencyAsync(conn, tx, ct).ConfigureAwait(false);
+            var fxRate = await FxRateService.ResolveRateAsync(conn, tx, match.Currency, baseCurrency, ct).ConfigureAwait(false);
+            var baseMinor = LedgerVault.Domain.Primitives.CurrencyConverter.ConvertMinor(
+                match.AmountMinor, match.Currency, baseCurrency, fxRate);
+            var fxText = LedgerVault.Domain.Primitives.CurrencyConverter.FormatRate(fxRate);
+
+            // Validate both accounts exist and match currency
+            foreach (var accId in new[] { match.ToAccountId, match.FromAccountId })
+            {
+                await using var accCmd = conn.CreateCommand();
+                accCmd.Transaction = tx;
+                accCmd.CommandText = "SELECT currency FROM accounts WHERE id = @id LIMIT 1;";
+                accCmd.Parameters.AddWithValue("@id", accId);
+                var accCur = await accCmd.ExecuteScalarAsync(ct).ConfigureAwait(false) as string;
+                if (string.IsNullOrWhiteSpace(accCur))
+                {
+                    await tx.RollbackAsync(ct).ConfigureAwait(false);
+                    return ErrorCatalog.Fail<JournalEntry>(ErrorCodes.DbConstraintViolation);
+                }
+                if (!string.Equals(accCur, match.Currency, StringComparison.OrdinalIgnoreCase))
+                {
+                    await tx.RollbackAsync(ct).ConfigureAwait(false);
+                    return ErrorCatalog.Fail<JournalEntry>(ErrorCodes.ValidationCurrencyMismatch);
+                }
+            }
+
+            // P0-08: Atomic single-transaction insert of journal_entry + journal_lines + advance next_due_date
+            var entryId = LedgerVault.Domain.Primitives.EntityId.New();
+            var now = DateTimeOffset.UtcNow.ToString("O");
+            var idempotentHash = $"REC:{match.Rule.Id}:{match.Rule.NextDueDate}";
+            var notes = $"Auto-posted recurring rule {match.Rule.Name}";
+
+            await using (var jeCmd = conn.CreateCommand())
+            {
+                jeCmd.Transaction = tx;
+                jeCmd.CommandText = """
+                    INSERT INTO journal_entries (
+                        id, entry_date, description, status, entry_type,
+                        reversed_entry_id, import_batch_id, recurring_rule_id,
+                        import_hash, notes, version, created_at, updated_at
+                    ) VALUES (
+                        @id, @date, @desc, 'POSTED', 'STANDARD',
+                        NULL, NULL, @rule_id,
+                        @hash, @notes, 1, @now, @now
+                    );
+                    """;
+                jeCmd.Parameters.AddWithValue("@id", entryId);
+                jeCmd.Parameters.AddWithValue("@date", match.Rule.NextDueDate);
+                jeCmd.Parameters.AddWithValue("@desc", match.Rule.Name);
+                jeCmd.Parameters.AddWithValue("@rule_id", match.Rule.Id);
+                jeCmd.Parameters.AddWithValue("@hash", idempotentHash);
+                jeCmd.Parameters.AddWithValue("@notes", notes);
+                jeCmd.Parameters.AddWithValue("@now", now);
+                await jeCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+
+            var lineDefs = new[]
+            {
+                (AccountId: match.ToAccountId, Direction: "DEBIT"),
+                (AccountId: match.FromAccountId, Direction: "CREDIT")
+            };
+            foreach (var l in lineDefs)
+            {
+                await using var jlCmd = conn.CreateCommand();
+                jlCmd.Transaction = tx;
+                jlCmd.CommandText = """
+                    INSERT INTO journal_lines (
+                        id, entry_id, account_id, category_id, direction,
+                        amount_minor, currency, base_amount_minor, exchange_rate_snapshot, memo
+                    ) VALUES (
+                        @id, @eid, @aid, @cid, @dir,
+                        @amt, @cur, @base_amt, @rate, 'Recurring'
+                    );
+                    """;
+                jlCmd.Parameters.AddWithValue("@id", LedgerVault.Domain.Primitives.EntityId.New());
+                jlCmd.Parameters.AddWithValue("@eid", entryId);
+                jlCmd.Parameters.AddWithValue("@aid", l.AccountId);
+                jlCmd.Parameters.AddWithValue("@cid", (object?)match.CategoryId ?? DBNull.Value);
+                jlCmd.Parameters.AddWithValue("@dir", l.Direction);
+                jlCmd.Parameters.AddWithValue("@amt", match.AmountMinor);
+                jlCmd.Parameters.AddWithValue("@cur", match.Currency.ToUpperInvariant());
+                jlCmd.Parameters.AddWithValue("@base_amt", baseMinor);
+                jlCmd.Parameters.AddWithValue("@rate", fxText);
+                await jlCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+
+            var nextDue = ComputeNextDueDate(match.Rule);
+            await using (var advCmd = conn.CreateCommand())
+            {
+                advCmd.Transaction = tx;
+                advCmd.CommandText = """
+                    UPDATE recurring_rules
+                    SET next_due_date = @next, version = version + 1, updated_at = @now
+                    WHERE id = @id AND version = @ver;
+                    """;
+                advCmd.Parameters.AddWithValue("@next", nextDue);
+                advCmd.Parameters.AddWithValue("@now", now);
+                advCmd.Parameters.AddWithValue("@id", match.Rule.Id);
+                advCmd.Parameters.AddWithValue("@ver", match.Rule.Version);
+                var updated = await advCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                if (updated == 0)
+                {
+                    await tx.RollbackAsync(ct).ConfigureAwait(false);
+                    return ErrorCatalog.Fail<JournalEntry>(ErrorCodes.ConflictOptimisticLock);
+                }
+            }
+
+            await tx.CommitAsync(ct).ConfigureAwait(false);
+
+            return Result<JournalEntry>.Ok(new JournalEntry(
+                Id: entryId,
+                EntryDate: match.Rule.NextDueDate,
+                Description: match.Rule.Name,
+                Status: EntryStatus.Posted,
+                EntryType: EntryType.Standard,
+                ReversedEntryId: null,
+                ImportBatchId: null,
+                RecurringRuleId: match.Rule.Id,
+                ImportHash: idempotentHash,
+                Notes: notes,
+                Version: 1,
+                CreatedAt: now,
+                UpdatedAt: now));
         }
-
-        // Idempotent hash keyed by ruleId + dueDate so the same occurrence cannot be posted twice
-        var idempotentHash = $"REC:{match.Rule.Id}:{match.Rule.NextDueDate}";
-        var req = new PostJournalEntryRequest(
-            VaultId: vaultId,
-            EntryDate: match.Rule.NextDueDate,
-            Description: match.Rule.Name,
-            EntryType: EntryType.Standard,
-            Lines:
-            [
-                new JournalLineInput(match.ToAccountId, match.CategoryId, LineDirection.Debit, match.AmountMinor, match.Currency, baseMinor, fxText, "Recurring"),
-                new JournalLineInput(match.FromAccountId, match.CategoryId, LineDirection.Credit, match.AmountMinor, match.Currency, baseMinor, fxText, "Recurring")
-            ],
-            RecurringRuleId: match.Rule.Id,
-            ImportHash: idempotentHash,
-            Notes: $"Auto-posted recurring rule {match.Rule.Name}");
-
-        var postRes = await ledgerService.PostJournalEntryAsync(req, ct).ConfigureAwait(false);
-        if (!postRes.IsSuccess || postRes.Value is null)
+        catch (Microsoft.Data.Sqlite.SqliteException ex) when (ex.SqliteErrorCode is 19 or 2067 or 787)
         {
-            return postRes;
+            return ErrorCatalog.Fail<JournalEntry>(ErrorCodes.DbConstraintViolation);
         }
-
-        var advanceRes = await AdvanceNextDueDateAsync(vaultId, match.Rule, ct).ConfigureAwait(false);
-        if (!advanceRes.IsSuccess)
+        catch (Exception ex)
         {
-            logger.LogWarning("Recurring entry {EntryId} posted, but failed to advance next_due_date for rule {RuleId}.", postRes.Value.Id, match.Rule.Id);
+            logger.LogError(ex, "Failed to post recurring rule {RuleId}.", ruleId);
+            return ErrorCatalog.Fail<JournalEntry>(ErrorCodes.InternalUnexpected);
         }
-
-        return postRes;
+        finally
+        {
+            connectionFactory.WriteGate.Release();
+        }
     }
 
     public async Task<Result<RecurringRule>> SkipOccurrenceAsync(string vaultId, string ruleId, CancellationToken ct = default)
@@ -275,7 +380,12 @@ public sealed class RecurringService(
         }
 
         var nextDue = ComputeNextDueDate(match.Rule);
-        await AdvanceNextDueDateAsync(vaultId, match.Rule, ct).ConfigureAwait(false);
+        var advRes = await AdvanceNextDueDateAsync(vaultId, match.Rule, ct).ConfigureAwait(false);
+        if (!advRes.IsSuccess)
+        {
+            return Result<RecurringRule>.Fail(advRes.Error ?? ErrorCatalog.Create(ErrorCodes.InternalUnexpected));
+        }
+
         return Result<RecurringRule>.Ok(match.Rule with { NextDueDate = nextDue, Version = match.Rule.Version + 1 });
     }
 

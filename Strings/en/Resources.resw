@@ -105,7 +105,9 @@
   <data name="Error.Ledger.Unbalanced" xml:space="preserve"><value>Double-entry journal is unbalanced (Debit sum != Credit sum).</value></data>
   <data name="Error.Ledger.ReconciledLocked" xml:space="preserve"><value>Reconciled entries cannot be edited or deleted directly.</value></data>
   <data name="Error.Ledger.AccountHasEntries" xml:space="preserve"><value>Accounts with transactions cannot be deleted; archive instead.</value></data>
+  <data name="Error.Ledger.AccountNonZeroBalance" xml:space="preserve"><value>Cannot archive an account with a non-zero balance. Transfer or settle the remaining balance first.</value></data>
   <data name="Error.Ledger.AlreadyReversed" xml:space="preserve"><value>This entry has already been reversed.</value></data>
+  <data name="Error.Savings.AlreadySettled" xml:space="preserve"><value>This savings deposit has already been settled or processed for this maturity cycle.</value></data>
   <data name="Error.Import.SchemaInvalid" xml:space="preserve"><value>Required column mappings are missing in the statement file.</value></data>
   <data name="Error.Import.EmptyFile" xml:space="preserve"><value>The file contains no valid data rows.</value></data>
   <data name="Error.Import.RegexTimeout" xml:space="preserve"><value>Auto-rule regex exceeded the 100ms timeout limit.</value></data>
@@ -301,7 +303,8 @@
   <data name="Recurring.NeedAccountMessage" xml:space="preserve"><value>Please create at least one account in Accounts &amp; Wallets before adding a recurring rule.</value></data>
 
   <data name="About.NoReleaseNotes" xml:space="preserve"><value>No release notes available yet.</value></data>
-  <data name="About.ReleaseNotesHeading" xml:space="preserve"><value>What's new in the latest release</value></data>
+  <data name="About.ReleaseNotesHeading" xml:space="preserve"><value>Release History</value></data>
+  <data name="About.CurrentVersionBadge" xml:space="preserve"><value>Installed</value></data>
   <data name="About.OpenReleasePage" xml:space="preserve"><value>Open Releases Page</value></data>
   <data name="About.NoChecksumTitle" xml:space="preserve"><value>Release missing SHA-256 checksum</value></data>
   <data name="About.NoChecksumMessage" xml:space="preserve"><value>Found v{0} ({1}) without SHA256SUMS.txt. Do you want to continue downloading and installing directly from GitHub Releases?</value></data>

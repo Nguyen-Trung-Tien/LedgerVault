@@ -36,6 +36,8 @@ public sealed partial class ImportWizardViewModel : ObservableObject, IDisposabl
     [ObservableProperty] public partial int PreviewPageSize { get; set; } = 20;
     [ObservableProperty] public partial int TotalPreviewCount { get; set; }
 
+    [ObservableProperty] public partial string? SelectedTargetAccountId { get; set; }
+    [ObservableProperty] public partial string SelectedTargetCurrency { get; set; } = "VND";
     [ObservableProperty] public partial string FilePath { get; set; } = string.Empty;
     [ObservableProperty] public partial string Delimiter { get; set; } = ",";
     [ObservableProperty] public partial string EncodingName { get; set; } = "utf-8";
@@ -148,7 +150,13 @@ public sealed partial class ImportWizardViewModel : ObservableObject, IDisposabl
         {
             var mapping = new CsvColumnMapping(
                 Delimiter, DateColumnIndex, DescriptionColumnIndex, AmountColumnIndex, SkipHeaderRows, EncodingName, DecimalSeparator);
-            var res = await _importService.PreviewCsvAsync(ActiveVaultId, FilePath.Trim(), mapping);
+            var previewCurrency = string.IsNullOrWhiteSpace(SelectedTargetCurrency) ? "VND" : SelectedTargetCurrency;
+            var res = await _importService.PreviewCsvAsync(
+                ActiveVaultId,
+                FilePath.Trim(),
+                mapping,
+                currency: previewCurrency,
+                targetAccountId: SelectedTargetAccountId);
             if (!res.IsSuccess || res.Value is null)
             {
                 ErrorCode = res.Error?.Code ?? "IMPORT_SCHEMA_INVALID";

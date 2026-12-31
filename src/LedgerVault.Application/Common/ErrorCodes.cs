@@ -30,7 +30,9 @@ public static class ErrorCodes
     public const string LedgerUnbalanced = "LEDGER_UNBALANCED";
     public const string LedgerReconciledLocked = "LEDGER_RECONCILED_LOCKED";
     public const string LedgerAccountHasEntries = "LEDGER_ACCOUNT_HAS_ENTRIES";
+    public const string LedgerAccountNonZeroBalance = "LEDGER_ACCOUNT_NON_ZERO_BALANCE";
     public const string LedgerAlreadyReversed = "LEDGER_ALREADY_REVERSED";
+    public const string SavingsAlreadySettled = "SAVINGS_ALREADY_SETTLED";
 
     // IMPORT
     public const string ImportSchemaInvalid = "IMPORT_SCHEMA_INVALID";
@@ -77,7 +79,9 @@ public static class ErrorI18nKeys
     public const string LedgerUnbalanced = "Error.Ledger.Unbalanced";
     public const string LedgerReconciledLocked = "Error.Ledger.ReconciledLocked";
     public const string LedgerAccountHasEntries = "Error.Ledger.AccountHasEntries";
+    public const string LedgerAccountNonZeroBalance = "Error.Ledger.AccountNonZeroBalance";
     public const string LedgerAlreadyReversed = "Error.Ledger.AlreadyReversed";
+    public const string SavingsAlreadySettled = "Error.Savings.AlreadySettled";
 
     public const string ImportSchemaInvalid = "Error.Import.SchemaInvalid";
     public const string ImportEmptyFile = "Error.Import.EmptyFile";

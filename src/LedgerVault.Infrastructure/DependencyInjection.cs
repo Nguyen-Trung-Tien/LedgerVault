@@ -41,6 +41,7 @@ public static class DependencyInjection
         services.AddSingleton<ISecretStorePort, DpapiSecretStorePort>();
         services.AddSingleton<ISettingsService, SettingsStore>();
         services.AddSingleton<ISqliteConnectionFactory, SqliteConnectionFactory>();
+        services.AddSingleton<IFxRateService, FxRateService>();
         services.AddSingleton<IMigrationRunner, MigrationRunner>();
         services.AddSingleton<ISeedRunner, SeedRunner>();
         services.AddSingleton<IAuditLogService, AuditLogService>();

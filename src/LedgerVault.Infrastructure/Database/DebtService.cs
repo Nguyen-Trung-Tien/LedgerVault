@@ -93,22 +93,7 @@ public sealed class DebtService(
                     PaidInstallments: hasProf ? prof.PaidInst : 0));
             }
 
-            var fxRates = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
-            await using (var fxCmd = conn.CreateCommand())
-            {
-                fxCmd.CommandText = "SELECT currency, exchange_rate_snapshot FROM journal_lines WHERE exchange_rate_snapshot != '1' ORDER BY rowid DESC;";
-                await using var fr = await fxCmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
-                while (await fr.ReadAsync(ct).ConfigureAwait(false))
-                {
-                    var cur = fr.GetString(0);
-                    if (!fxRates.ContainsKey(cur)
-                        && decimal.TryParse(fr.GetString(1), NumberStyles.Number, CultureInfo.InvariantCulture, out var parsed)
-                        && parsed > 0m)
-                    {
-                        fxRates[cur] = parsed;
-                    }
-                }
-            }
+            var fxRates = await FxRateService.LoadLatestRatesMapAsync(conn, null, baseCurrency, ct).ConfigureAwait(false);
 
             var debtsInBase = debts
                 .Select(d => d with
@@ -303,8 +288,18 @@ public sealed class DebtService(
                 await jeCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
+            var baseCurrency = await FxRateService.ReadBaseCurrencyAsync(conn, tx, ct).ConfigureAwait(false);
+            var fxRate = await FxRateService.ResolveRateAsync(conn, tx, request.Currency, baseCurrency, ct).ConfigureAwait(false);
+            var fxRateText = LedgerVault.Domain.Primitives.CurrencyConverter.FormatRate(fxRate);
+
             foreach (var line in lines)
             {
+                var baseMinor = LedgerVault.Domain.Primitives.CurrencyConverter.ConvertMinor(
+                    line.AmountMinor,
+                    request.Currency,
+                    baseCurrency,
+                    fxRate);
+
                 await using var jlCmd = conn.CreateCommand();
                 jlCmd.Transaction = tx;
                 jlCmd.CommandText = """
@@ -313,7 +308,7 @@ public sealed class DebtService(
                         amount_minor, currency, base_amount_minor, exchange_rate_snapshot, memo
                     ) VALUES (
                         @id, @eid, @aid, NULL, @dir,
-                        @amt, @cur, @amt, '1', @memo
+                        @amt, @cur, @base_amt, @rate, @memo
                     );
                     """;
                 jlCmd.Parameters.AddWithValue("@id", $"jl_{Guid.NewGuid():N}");
@@ -322,6 +317,8 @@ public sealed class DebtService(
                 jlCmd.Parameters.AddWithValue("@dir", line.Direction);
                 jlCmd.Parameters.AddWithValue("@amt", line.AmountMinor);
                 jlCmd.Parameters.AddWithValue("@cur", request.Currency.ToUpperInvariant());
+                jlCmd.Parameters.AddWithValue("@base_amt", baseMinor);
+                jlCmd.Parameters.AddWithValue("@rate", fxRateText);
                 jlCmd.Parameters.AddWithValue("@memo", line.Memo);
                 await jlCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
@@ -467,16 +464,9 @@ public sealed class DebtService(
     private static long ConvertToBaseMinor(long amountMinor, string currency, string baseCurrency, IReadOnlyDictionary<string, decimal> fxRates)
     {
         if (string.Equals(currency, baseCurrency, StringComparison.OrdinalIgnoreCase)) return amountMinor;
-        if (!fxRates.TryGetValue(currency, out var rate) || rate <= 0m)
-        {
-            rate = string.Equals(currency, "USD", StringComparison.OrdinalIgnoreCase) && string.Equals(baseCurrency, "VND", StringComparison.OrdinalIgnoreCase)
-                ? 25000m
-                : string.Equals(currency, "VND", StringComparison.OrdinalIgnoreCase) && string.Equals(baseCurrency, "USD", StringComparison.OrdinalIgnoreCase)
-                    ? 0.00004m
-                    : 1m;
-        }
-        var srcScale = string.Equals(currency, "USD", StringComparison.OrdinalIgnoreCase) ? 100m : 1m;
-        var dstScale = string.Equals(baseCurrency, "USD", StringComparison.OrdinalIgnoreCase) ? 100m : 1m;
-        return (long)Math.Round((amountMinor / srcScale) * rate * dstScale, MidpointRounding.AwayFromZero);
+        var rate = fxRates.TryGetValue(currency, out var r) && r > 0m
+            ? r
+            : LedgerVault.Domain.Primitives.CurrencyConverter.GetDefaultMajorRate(currency, baseCurrency);
+        return LedgerVault.Domain.Primitives.CurrencyConverter.ConvertMinor(amountMinor, currency, baseCurrency, rate);
     }
 }

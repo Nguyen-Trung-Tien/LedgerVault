@@ -42,39 +42,53 @@ public sealed class FinancialHealthService(
                 }
             }
 
+            var fxRates = await FxRateService.LoadLatestRatesMapAsync(conn, null, baseCurrency, ct).ConfigureAwait(false);
+
             long totalAssets = 0;
             long liquidAssets = 0;
             long totalLiabilities = 0;
 
-            // Compute Net Worth & Liquid Assets in vault base_currency (using base_amount_minor)
-            // and include REVERSED entries so original + reversal = 0.
+            // Compute Mark-to-Market Net Worth & Liquid Assets in vault base_currency
+            // by aggregating each account's native balance and converting at the latest canonical FX rate.
+            // Includes REVERSED entries so original + reversal = 0.
             await using (var balCmd = conn.CreateCommand())
             {
                 balCmd.CommandText = """
-                    SELECT a.type, a.is_liquid,
+                    SELECT a.type, a.is_liquid, a.currency,
                            COALESCE(SUM(
                                CASE
                                    WHEN je.id IS NULL THEN 0
                                    WHEN a.type = 'ASSET' THEN
-                                       CASE WHEN jl.direction = 'DEBIT' THEN jl.base_amount_minor ELSE -jl.base_amount_minor END
+                                       CASE WHEN jl.direction = 'DEBIT' THEN jl.amount_minor ELSE -jl.amount_minor END
                                    ELSE
-                                       CASE WHEN jl.direction = 'CREDIT' THEN jl.base_amount_minor ELSE -jl.base_amount_minor END
+                                       CASE WHEN jl.direction = 'CREDIT' THEN jl.amount_minor ELSE -jl.amount_minor END
                                END
-                           ), 0) AS base_bal
+                           ), 0) AS native_bal
                     FROM accounts a
                     LEFT JOIN journal_lines jl ON jl.account_id = a.id
                     LEFT JOIN journal_entries je ON je.id = jl.entry_id AND je.status IN ('POSTED', 'RECONCILED', 'REVERSED')
                     WHERE a.is_archived = 0
                       AND a.id NOT LIKE 'sys-opening-equity-%'
                       AND a.type IN ('ASSET', 'LIABILITY')
-                    GROUP BY a.id, a.type, a.is_liquid;
+                    GROUP BY a.id, a.type, a.is_liquid, a.currency;
                     """;
                 await using var br = await balCmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 while (await br.ReadAsync(ct).ConfigureAwait(false))
                 {
                     var aType = br.GetString(0);
                     var isLiquid = br.GetInt32(1) != 0;
-                    var baseBal = br.GetInt64(2);
+                    var accCurrency = br.GetString(2);
+                    var nativeBal = br.GetInt64(3);
+                    if (nativeBal == 0)
+                    {
+                        continue;
+                    }
+
+                    var rate = fxRates.TryGetValue(accCurrency, out var r) && r > 0m
+                        ? r
+                        : LedgerVault.Domain.Primitives.CurrencyConverter.GetDefaultMajorRate(accCurrency, baseCurrency);
+                    var baseBal = LedgerVault.Domain.Primitives.CurrencyConverter.ConvertMinor(nativeBal, accCurrency, baseCurrency, rate);
+
                     if (string.Equals(aType, "ASSET", StringComparison.OrdinalIgnoreCase))
                     {
                         totalAssets += baseBal;
@@ -194,24 +208,7 @@ public sealed class FinancialHealthService(
                 ? Math.Round((monthlyIncome - monthlyExpense) * 100m / monthlyIncome, 1, MidpointRounding.AwayFromZero)
                 : 0m;
 
-            // Monthly debt obligation estimate from debt_profiles (converted to baseCurrency)
-            var fxRates = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
-            await using (var fxCmd = conn.CreateCommand())
-            {
-                fxCmd.CommandText = "SELECT currency, exchange_rate_snapshot FROM journal_lines WHERE exchange_rate_snapshot != '1' ORDER BY rowid DESC;";
-                await using var fr = await fxCmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
-                while (await fr.ReadAsync(ct).ConfigureAwait(false))
-                {
-                    var cur = fr.GetString(0);
-                    if (!fxRates.ContainsKey(cur)
-                        && decimal.TryParse(fr.GetString(1), NumberStyles.Number, CultureInfo.InvariantCulture, out var parsed)
-                        && parsed > 0m)
-                    {
-                        fxRates[cur] = parsed;
-                    }
-                }
-            }
-
+            // Monthly debt obligation estimate from debt_profiles (converted to baseCurrency via canonical major/major FX rates)
             long monthlyDebtMinPayment = 0;
             await using (var debtCmd = conn.CreateCommand())
             {
@@ -226,21 +223,10 @@ public sealed class FinancialHealthService(
                 {
                     var minPay = dr.GetInt64(0);
                     var cur = dr.GetString(1);
-                    if (string.Equals(cur, baseCurrency, StringComparison.OrdinalIgnoreCase))
-                    {
-                        monthlyDebtMinPayment += minPay;
-                    }
-                    else if (fxRates.TryGetValue(cur, out var rate) && rate > 0m)
-                    {
-                        monthlyDebtMinPayment += (long)Math.Round(minPay * rate, 0, MidpointRounding.AwayFromZero);
-                    }
-                    else
-                    {
-                        var fallback = string.Equals(cur, "USD", StringComparison.OrdinalIgnoreCase) && string.Equals(baseCurrency, "VND", StringComparison.OrdinalIgnoreCase)
-                            ? 250m
-                            : 1m;
-                        monthlyDebtMinPayment += (long)Math.Round(minPay * fallback, 0, MidpointRounding.AwayFromZero);
-                    }
+                    var rate = fxRates.TryGetValue(cur, out var r) && r > 0m
+                        ? r
+                        : LedgerVault.Domain.Primitives.CurrencyConverter.GetDefaultMajorRate(cur, baseCurrency);
+                    monthlyDebtMinPayment += LedgerVault.Domain.Primitives.CurrencyConverter.ConvertMinor(minPay, cur, baseCurrency, rate);
                 }
             }
 

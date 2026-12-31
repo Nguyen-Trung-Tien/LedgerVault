@@ -35,8 +35,8 @@ public sealed class SqlCipherMigrationAndSeedTests : IDisposable
         Assert.NotNull(bootResult.Value);
         Assert.True(bootResult.Value.IsSqlCipherEncrypted);
         Assert.Equal("wal", bootResult.Value.JournalMode, ignoreCase: true);
-        Assert.Equal(2, bootResult.Value.SchemaVersion);
-        Assert.Equal(2, bootResult.Value.AppliedMigrationsCount);
+        Assert.Equal(3, bootResult.Value.SchemaVersion);
+        Assert.Equal(3, bootResult.Value.AppliedMigrationsCount);
 
         // 2. Double-check SQLite header is NOT plaintext "SQLite format 3"
         Assert.True(DatabaseBootstrapper.IsDatabaseEncrypted(paths.GetVaultDatabasePath(vaultId)));
@@ -79,7 +79,7 @@ public sealed class SqlCipherMigrationAndSeedTests : IDisposable
             "vault_metadata", "accounts", "categories", "journal_entries", "journal_lines",
             "budget_envelopes", "debt_profiles", "asset_valuations", "recurring_rules", "auto_rules",
             "import_templates", "import_batches", "receipts", "forecast_scenarios", "scenario_items",
-            "audit_logs", "schema_migrations"
+            "audit_logs", "schema_migrations", "savings_profiles", "exchange_rates"
         };
 
         await using var tableCmd = conn.CreateCommand();

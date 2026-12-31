@@ -105,7 +105,9 @@
   <data name="Error.Ledger.Unbalanced" xml:space="preserve"><value>Bút toán kép chưa cân bằng (Tổng Nợ khác Tổng Có).</value></data>
   <data name="Error.Ledger.ReconciledLocked" xml:space="preserve"><value>Giao dịch đã đối soát nên không thể sửa hoặc xóa trực tiếp.</value></data>
   <data name="Error.Ledger.AccountHasEntries" xml:space="preserve"><value>Tài khoản đã có phát sinh giao dịch, chỉ có thể lưu trữ.</value></data>
+  <data name="Error.Ledger.AccountNonZeroBalance" xml:space="preserve"><value>Không thể lưu trữ tài khoản vẫn còn số dư. Vui lòng chuyển hết số dư hoặc tất toán trước.</value></data>
   <data name="Error.Ledger.AlreadyReversed" xml:space="preserve"><value>Giao dịch đã được tạo bút toán đảo trước đó.</value></data>
+  <data name="Error.Savings.AlreadySettled" xml:space="preserve"><value>Sổ tiết kiệm này đã được tất toán hoặc đã xử lý đáo hạn cho kỳ này.</value></data>
   <data name="Error.Import.SchemaInvalid" xml:space="preserve"><value>Thiếu cột ánh xạ bắt buộc trong tệp sao kê.</value></data>
   <data name="Error.Import.EmptyFile" xml:space="preserve"><value>Tệp không có dòng dữ liệu hợp lệ.</value></data>
   <data name="Error.Import.RegexTimeout" xml:space="preserve"><value>Biểu thức quy tắc vượt quá thời gian xử lý cho phép (100ms).</value></data>
@@ -301,7 +303,8 @@
   <data name="Recurring.NeedAccountMessage" xml:space="preserve"><value>Vui lòng tạo ít nhất 1 tài khoản ở mục Tài khoản &amp; Ví trước khi thêm lịch định kỳ.</value></data>
 
   <data name="About.NoReleaseNotes" xml:space="preserve"><value>Chưa có ghi chú phát hành.</value></data>
-  <data name="About.ReleaseNotesHeading" xml:space="preserve"><value>Có gì mới trong phiên bản mới nhất</value></data>
+  <data name="About.ReleaseNotesHeading" xml:space="preserve"><value>Nhật ký phát hành</value></data>
+  <data name="About.CurrentVersionBadge" xml:space="preserve"><value>Đang dùng</value></data>
   <data name="About.OpenReleasePage" xml:space="preserve"><value>Mở trang phát hành</value></data>
   <data name="About.NoChecksumTitle" xml:space="preserve"><value>Bản phát hành chưa có mã SHA-256</value></data>
   <data name="About.NoChecksumMessage" xml:space="preserve"><value>Phát hiện bản mới v{0} ({1}) nhưng chưa kèm SHA256SUMS.txt. Bạn muốn tiếp tục tải và cài đặt trực tiếp từ GitHub Releases không?</value></data>

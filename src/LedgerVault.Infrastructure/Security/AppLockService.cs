@@ -372,6 +372,7 @@ public sealed class AppLockService(
                 var tier = Math.Min(tracker.LockoutCount, LockoutBackoffSeconds.Length - 1);
                 remainingSeconds = LockoutBackoffSeconds[tier];
                 tracker.LockedOutUntilUtc = DateTimeOffset.UtcNow.AddSeconds(remainingSeconds);
+                tracker.LockedOutUntilMonotonicMs = Environment.TickCount64 + (remainingSeconds * 1000L);
                 tracker.LockoutCount++;
             }
 
@@ -379,7 +380,8 @@ public sealed class AppLockService(
             {
                 FailedAttempts = tracker.FailedAttempts,
                 LockoutCount = tracker.LockoutCount,
-                LockedOutUntilUtc = tracker.LockedOutUntilUtc
+                LockedOutUntilUtc = tracker.LockedOutUntilUtc,
+                LockedOutUntilMonotonicMs = tracker.LockedOutUntilMonotonicMs
             };
         }
 
@@ -420,6 +422,8 @@ public sealed class AppLockService(
         {
             // Ignore lockout cleanup errors.
         }
+
+        await SyncLockoutIntoPinRecordAsync(vaultId, null, ct).ConfigureAwait(false);
     }
 
     private async Task EnsureLockoutLoadedAsync(string vaultId, CancellationToken ct)
@@ -432,33 +436,68 @@ public sealed class AppLockService(
             }
         }
 
+        LockoutTracker? fromLockoutFile = null;
+        LockoutTracker? fromPinRecord = null;
+
         try
         {
             var res = await secretStore.RetrieveSecretAsync(BuildScope(vaultId), LockoutSecretName, ct).ConfigureAwait(false);
-            if (!res.IsSuccess || res.Value is null)
+            if (res.IsSuccess && res.Value is not null)
             {
-                return;
-            }
-
-            try
-            {
-                var persisted = JsonSerializer.Deserialize<LockoutTracker>(res.Value);
-                if (persisted is not null)
+                try
                 {
-                    lock (_trackerLock)
-                    {
-                        _trackers.TryAdd(vaultId, persisted);
-                    }
+                    fromLockoutFile = JsonSerializer.Deserialize<LockoutTracker>(res.Value);
                 }
-            }
-            finally
-            {
-                CryptographicOperations.ZeroMemory(res.Value);
+                finally
+                {
+                    CryptographicOperations.ZeroMemory(res.Value);
+                }
             }
         }
         catch
         {
             // Ignore corrupt/missing lockout metadata.
+        }
+
+        // P0-12: Also read lockout state embedded inside pin.v1 so deleting pin.lockout.v1 cannot reset lockout
+        try
+        {
+            var pinRes = await secretStore.RetrieveSecretAsync(BuildScope(vaultId), PinSecretName, ct).ConfigureAwait(false);
+            if (pinRes.IsSuccess && pinRes.Value is not null)
+            {
+                try
+                {
+                    var pinRecord = JsonSerializer.Deserialize<PinRecord>(pinRes.Value);
+                    fromPinRecord = pinRecord?.Lockout;
+                }
+                finally
+                {
+                    CryptographicOperations.ZeroMemory(pinRes.Value);
+                }
+            }
+        }
+        catch
+        {
+            // Ignore parse issues.
+        }
+
+        var merged = MergeLockoutTrackers(fromLockoutFile, fromPinRecord);
+        if (merged is not null)
+        {
+            // Re-anchor monotonic deadline for the current process based on remaining wall-clock time
+            if (merged.LockedOutUntilUtc is not null)
+            {
+                var wallRemMs = (long)Math.Ceiling((merged.LockedOutUntilUtc.Value - DateTimeOffset.UtcNow).TotalMilliseconds);
+                if (wallRemMs > 0)
+                {
+                    merged.LockedOutUntilMonotonicMs = Environment.TickCount64 + wallRemMs;
+                }
+            }
+
+            lock (_trackerLock)
+            {
+                _trackers.TryAdd(vaultId, merged);
+            }
         }
     }
 
@@ -480,20 +519,95 @@ public sealed class AppLockService(
         {
             // Do not block PIN flow on lockout persistence failure.
         }
+
+        await SyncLockoutIntoPinRecordAsync(vaultId, tracker, ct).ConfigureAwait(false);
+    }
+
+    private async Task SyncLockoutIntoPinRecordAsync(string vaultId, LockoutTracker? tracker, CancellationToken ct)
+    {
+        try
+        {
+            var pinRes = await secretStore.RetrieveSecretAsync(BuildScope(vaultId), PinSecretName, ct).ConfigureAwait(false);
+            if (!pinRes.IsSuccess || pinRes.Value is null)
+            {
+                return;
+            }
+
+            PinRecord? existing;
+            try
+            {
+                existing = JsonSerializer.Deserialize<PinRecord>(pinRes.Value);
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(pinRes.Value);
+            }
+
+            if (existing is null)
+            {
+                return;
+            }
+
+            var updated = existing with { Lockout = tracker };
+            var bytes = JsonSerializer.SerializeToUtf8Bytes(updated);
+            try
+            {
+                await secretStore.StoreSecretAsync(BuildScope(vaultId), PinSecretName, bytes, ct).ConfigureAwait(false);
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(bytes);
+            }
+        }
+        catch
+        {
+            // Best-effort mirror into pin.v1
+        }
+    }
+
+    private static LockoutTracker? MergeLockoutTrackers(LockoutTracker? a, LockoutTracker? b)
+    {
+        if (a is null) return b;
+        if (b is null) return a;
+        var until = a.LockedOutUntilUtc >= b.LockedOutUntilUtc ? a.LockedOutUntilUtc : b.LockedOutUntilUtc;
+        return new LockoutTracker
+        {
+            FailedAttempts = Math.Max(a.FailedAttempts, b.FailedAttempts),
+            LockoutCount = Math.Max(a.LockoutCount, b.LockoutCount),
+            LockedOutUntilUtc = until
+        };
     }
 
     private int GetRemainingLockoutSeconds(string vaultId)
     {
         lock (_trackerLock)
         {
-            if (!_trackers.TryGetValue(vaultId, out var tracker) || tracker.LockedOutUntilUtc is null)
+            if (!_trackers.TryGetValue(vaultId, out var tracker))
             {
                 return 0;
             }
 
-            var diff = (int)Math.Ceiling((tracker.LockedOutUntilUtc.Value - DateTimeOffset.UtcNow).TotalSeconds);
-            return diff > 0 ? diff : 0;
+            return ComputeRemainingSeconds(tracker);
         }
+    }
+
+    private static int ComputeRemainingSeconds(LockoutTracker? tracker)
+    {
+        if (tracker is null)
+        {
+            return 0;
+        }
+
+        var wallSec = tracker.LockedOutUntilUtc is null
+            ? 0
+            : Math.Max(0, (int)Math.Ceiling((tracker.LockedOutUntilUtc.Value - DateTimeOffset.UtcNow).TotalSeconds));
+
+        var monoSec = tracker.LockedOutUntilMonotonicMs is null
+            ? 0
+            : Math.Max(0, (int)Math.Ceiling((tracker.LockedOutUntilMonotonicMs.Value - Environment.TickCount64) / 1000.0));
+
+        // P0-12: Max(wall, monotonic) defeats forward system-clock tampering while process is running
+        return Math.Max(wallSec, monoSec);
     }
 
     private void SetVaultLocked(string vaultId, bool locked)
@@ -517,10 +631,10 @@ public sealed class AppLockService(
         lock (_trackerLock)
         {
             _trackers.TryGetValue(vaultId, out var tracker);
-            var until = tracker?.LockedOutUntilUtc;
-            var remaining = until is null
-                ? 0
-                : Math.Max(0, (int)Math.Ceiling((until.Value - DateTimeOffset.UtcNow).TotalSeconds));
+            var remaining = ComputeRemainingSeconds(tracker);
+            var until = remaining > 0
+                ? (tracker?.LockedOutUntilUtc ?? DateTimeOffset.UtcNow.AddSeconds(remaining))
+                : (DateTimeOffset?)null;
 
             return new AppLockState(
                 ActiveVaultId: vaultId,
@@ -547,12 +661,14 @@ public sealed class AppLockService(
 
     private static string BuildScope(string vaultId) => $"applock::{vaultId}";
 
-    private sealed record PinRecord(int Iterations, string SaltBase64, string HashBase64);
+    private sealed record PinRecord(int Iterations, string SaltBase64, string HashBase64, LockoutTracker? Lockout = null);
 
     private sealed class LockoutTracker
     {
         public int FailedAttempts { get; set; }
         public int LockoutCount { get; set; }
         public DateTimeOffset? LockedOutUntilUtc { get; set; }
+        [System.Text.Json.Serialization.JsonIgnore]
+        public long? LockedOutUntilMonotonicMs { get; set; }
     }
 }

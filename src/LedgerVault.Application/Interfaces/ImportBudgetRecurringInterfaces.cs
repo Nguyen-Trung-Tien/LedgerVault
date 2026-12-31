@@ -80,7 +80,8 @@ public interface IStatementImportService
         string filePath,
         CsvColumnMapping mapping,
         string currency = "VND",
-        CancellationToken ct = default);
+        CancellationToken ct = default,
+        string? targetAccountId = null);
 
     Task<Result<ImportCommitResult>> CommitImportAsync(
         string vaultId,
@@ -88,6 +89,11 @@ public interface IStatementImportService
         string offsetAccountId,
         ImportPreviewResult preview,
         IProgress<TaskProgress>? progress = null,
+        CancellationToken ct = default);
+
+    Task<Result<int>> RollbackImportBatchAsync(
+        string vaultId,
+        string batchId,
         CancellationToken ct = default);
 
     Task<Result<IReadOnlyList<AutoRule>>> ListAutoRulesAsync(string vaultId, CancellationToken ct = default);

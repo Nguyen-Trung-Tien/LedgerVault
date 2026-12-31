@@ -24,13 +24,16 @@ public sealed class BackupRestoreService(
     ILogger<BackupRestoreService> logger,
     IKeyStore? keyStore = null,
     IFileSystemGuard? fileSystemGuard = null,
-    IReceiptVaultService? receiptVaultService = null) : IBackupRestoreService
+    IReceiptVaultService? receiptVaultService = null,
+    IDatabaseBootstrapper? databaseBootstrapper = null) : IBackupRestoreService
 {
     private const int BackupFormatVersionV2 = 2;
     private const string DbEntryName = "ledger.db";
     private const string VmkEntryName = "vault.vmk";
     private const string ManifestEntryName = "manifest.json";
     private const string ReceiptsPrefix = "receipts/";
+    private const long MaxZipEntryDecompressedBytes = 256L * 1024L * 1024L;
+    private const long MaxZipTotalDecompressedBytes = 1024L * 1024L * 1024L;
 
     private sealed record BackupReceiptManifestItem(string RelativePath, long SizeBytes, string Sha256);
 
@@ -289,22 +292,84 @@ public sealed class BackupRestoreService(
             }
 
             await connectionFactory.WriteGate.WaitAsync(ct).ConfigureAwait(false);
+            var rollbackDir = Path.Combine(appPaths.TempDirectory, $"restore_rollback_{Guid.NewGuid():N}");
+            byte[]? previousVmkBytes = null;
+            string? preRestoreDbPath = null;
+            string? rollbackEnvelopePath = null;
+            string? rollbackReceiptsDir = null;
+            var envelopePath = Path.Combine(appPaths.GetVaultDirectory(vaultId), "vault.recovery.envelope");
+            var mutatedState = false;
+
             try
             {
-                // Keep a safety backup of the current database before replacing
+                Directory.CreateDirectory(rollbackDir);
+
+                // P0-11: Capture WAL-consistent pre-restore snapshot (VACUUM INTO when readable, fallback to File.Copy)
                 if (File.Exists(dbPath))
                 {
                     var backupsDir = appPaths.GetVaultBackupsDirectory(vaultId);
                     Directory.CreateDirectory(backupsDir);
-                    var preRestore = Path.Combine(backupsDir, $"pre_restore_{DateTimeOffset.UtcNow:yyyyMMddHHmmss}.db");
-                    File.Copy(dbPath, preRestore, overwrite: true);
+                    preRestoreDbPath = Path.Combine(backupsDir, $"pre_restore_{DateTimeOffset.UtcNow:yyyyMMddHHmmss}.db");
+
+                    var snapshotted = false;
+                    try
+                    {
+                        var openExisting = await connectionFactory.OpenVaultConnectionAsync(vaultId, ct).ConfigureAwait(false);
+                        if (openExisting.IsSuccess && openExisting.Value is not null)
+                        {
+                            await using var existingConn = openExisting.Value;
+                            await using var vacCmd = existingConn.CreateCommand();
+                            var escPath = preRestoreDbPath.Replace("'", "''", StringComparison.Ordinal);
+                            vacCmd.CommandText = $"VACUUM INTO '{escPath}';";
+                            await vacCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                            snapshotted = true;
+                        }
+                    }
+                    catch
+                    {
+                        TryDeleteTempFile(preRestoreDbPath);
+                    }
+
+                    if (!snapshotted)
+                    {
+                        File.Copy(dbPath, preRestoreDbPath, overwrite: true);
+                    }
                 }
 
-                // Clear SQLite pools and decrypted receipt LRU cache before replacing key & database file
+                // Capture previous VMK, recovery envelope, and receipts for atomic rollback on mid-flight IO failure
+                if (keyStore is not null)
+                {
+                    var prevKeyRes = await keyStore.GetOrCreateVaultKeyAsync(vaultId, ct).ConfigureAwait(false);
+                    if (prevKeyRes.IsSuccess && prevKeyRes.Value is not null)
+                    {
+                        previousVmkBytes = prevKeyRes.Value;
+                    }
+                }
+
+                if (File.Exists(envelopePath))
+                {
+                    rollbackEnvelopePath = Path.Combine(rollbackDir, "vault.recovery.envelope");
+                    File.Copy(envelopePath, rollbackEnvelopePath, overwrite: true);
+                }
+
+                if (isZipV2 && Directory.Exists(receiptsDir))
+                {
+                    rollbackReceiptsDir = Path.Combine(rollbackDir, "receipts");
+                    CopyDirectoryRecursive(receiptsDir, rollbackReceiptsDir);
+                }
+
+                // Clear SQLite pools and decrypted receipt LRU cache before replacing database file & key
                 Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
                 receiptVaultService?.ClearMemoryCache();
 
-                // Re-wrap backup VMK into local DPAPI key store so cross-machine / post-reinstall restore opens SQLCipher & receipts cleanly.
+                mutatedState = true;
+
+                // Step 1: Replace database file FIRST (most likely to hit AV/file-lock IOException)
+                File.Copy(restoredDbCandidatePath, dbPath, overwrite: true);
+                TryDeleteTempFile(dbPath + "-wal");
+                TryDeleteTempFile(dbPath + "-shm");
+
+                // Step 2: Re-wrap backup VMK into local DPAPI key store & remove stale recovery envelope
                 if (extractedVmkPath is not null && keyStore is not null)
                 {
                     var vmkBytes = await File.ReadAllBytesAsync(extractedVmkPath, ct).ConfigureAwait(false);
@@ -313,12 +378,10 @@ public sealed class BackupRestoreService(
                         var saveKeyRes = await keyStore.SaveVaultKeyAsync(vaultId, vmkBytes, ct).ConfigureAwait(false);
                         if (!saveKeyRes.IsSuccess)
                         {
-                            return saveKeyRes;
+                            throw new IOException("Failed to persist restored vault master key.");
                         }
 
-                        // Existing recovery envelope wrapped the previous VMK; remove stale envelope so user isn't misled.
-                        var staleEnvelopePath = Path.Combine(appPaths.GetVaultDirectory(vaultId), "vault.recovery.envelope");
-                        TryDeleteTempFile(staleEnvelopePath);
+                        TryDeleteTempFile(envelopePath);
                     }
                     finally
                     {
@@ -326,13 +389,9 @@ public sealed class BackupRestoreService(
                     }
                 }
 
-                File.Copy(restoredDbCandidatePath, dbPath, overwrite: true);
-                TryDeleteTempFile(dbPath + "-wal");
-                TryDeleteTempFile(dbPath + "-shm");
-
+                // Step 3: Replace receipts directory cleanly
                 if (isZipV2)
                 {
-                    // Clean replace receipts directory so orphan files from the previous vault state don't leak into the restored vault.
                     if (Directory.Exists(receiptsDir))
                     {
                         foreach (var oldFile in Directory.EnumerateFiles(receiptsDir, "*", SearchOption.AllDirectories))
@@ -344,19 +403,73 @@ public sealed class BackupRestoreService(
                     var extractedReceiptsDir = Path.Combine(tempExtractDir, "receipts");
                     if (Directory.Exists(extractedReceiptsDir))
                     {
-                        Directory.CreateDirectory(receiptsDir);
-                        foreach (var srcFile in Directory.EnumerateFiles(extractedReceiptsDir, "*", SearchOption.AllDirectories))
-                        {
-                            var rel = Path.GetRelativePath(extractedReceiptsDir, srcFile);
-                            var dstFile = Path.Combine(receiptsDir, rel);
-                            Directory.CreateDirectory(Path.GetDirectoryName(dstFile)!);
-                            File.Copy(srcFile, dstFile, overwrite: true);
-                        }
+                        CopyDirectoryRecursive(extractedReceiptsDir, receiptsDir);
                     }
                 }
+
+                // Step 4: Verify restored DB is readable with active key (PRAGMA quick_check)
+                var verifyConnRes = await connectionFactory.OpenVaultConnectionAsync(vaultId, ct).ConfigureAwait(false);
+                if (!verifyConnRes.IsSuccess || verifyConnRes.Value is null)
+                {
+                    throw new IOException("Restored database failed verification open.");
+                }
+                await using (var verifyConn = verifyConnRes.Value)
+                await using (var checkCmd = verifyConn.CreateCommand())
+                {
+                    checkCmd.CommandText = "PRAGMA quick_check(1);";
+                    var checkVal = await checkCmd.ExecuteScalarAsync(ct).ConfigureAwait(false) as string;
+                    if (!string.Equals(checkVal, "ok", StringComparison.OrdinalIgnoreCase))
+                    {
+                        throw new IOException($"Restored database failed quick_check: {checkVal}");
+                    }
+                }
+
+                // P1-22: Invalidate bootstrapper cache so older restored schemas run pending migrations
+                databaseBootstrapper?.InvalidateCache(vaultId);
+            }
+            catch
+            {
+                if (mutatedState)
+                {
+                    logger.LogWarning("Restore failed mid-flight for vault {VaultId}; rolling back to previous state.", vaultId);
+                    Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+                    receiptVaultService?.ClearMemoryCache();
+
+                    if (previousVmkBytes is not null && keyStore is not null)
+                    {
+                        _ = await keyStore.SaveVaultKeyAsync(vaultId, previousVmkBytes, CancellationToken.None).ConfigureAwait(false);
+                    }
+                    if (!string.IsNullOrEmpty(rollbackEnvelopePath) && File.Exists(rollbackEnvelopePath))
+                    {
+                        File.Copy(rollbackEnvelopePath, envelopePath, overwrite: true);
+                    }
+                    if (!string.IsNullOrEmpty(preRestoreDbPath) && File.Exists(preRestoreDbPath))
+                    {
+                        File.Copy(preRestoreDbPath, dbPath, overwrite: true);
+                        TryDeleteTempFile(dbPath + "-wal");
+                        TryDeleteTempFile(dbPath + "-shm");
+                    }
+                    if (!string.IsNullOrEmpty(rollbackReceiptsDir) && Directory.Exists(rollbackReceiptsDir))
+                    {
+                        if (Directory.Exists(receiptsDir))
+                        {
+                            foreach (var f in Directory.EnumerateFiles(receiptsDir, "*", SearchOption.AllDirectories))
+                            {
+                                TryDeleteTempFile(f);
+                            }
+                        }
+                        CopyDirectoryRecursive(rollbackReceiptsDir, receiptsDir);
+                    }
+                }
+                throw;
             }
             finally
             {
+                if (previousVmkBytes is not null)
+                {
+                    CryptographicOperations.ZeroMemory(previousVmkBytes);
+                }
+                TryDeleteDirectory(rollbackDir);
                 // Release WriteGate BEFORE AuditLogService.AppendAsync (prevents re-entrancy deadlock).
                 connectionFactory.WriteGate.Release();
             }
@@ -794,12 +907,19 @@ public sealed class BackupRestoreService(
         await using var fs = new FileStream(zipPath, FileMode.Open, FileAccess.Read, FileShare.Read);
         using var archive = new ZipArchive(fs, ZipArchiveMode.Read, leaveOpen: false);
 
+        long totalExtractedBytes = 0;
+        var buffer = new byte[81920];
         foreach (var entry in archive.Entries)
         {
             ct.ThrowIfCancellationRequested();
             if (string.IsNullOrEmpty(entry.Name))
             {
                 continue;
+            }
+
+            if (entry.Length > MaxZipEntryDecompressedBytes)
+            {
+                return ErrorCatalog.Fail<string>(ErrorCodes.IoFileTooLarge);
             }
 
             var targetPath = Path.GetFullPath(Path.Combine(extractDir, entry.FullName.Replace('/', Path.DirectorySeparatorChar)));
@@ -811,7 +931,21 @@ public sealed class BackupRestoreService(
             Directory.CreateDirectory(Path.GetDirectoryName(targetPath)!);
             await using var src = entry.Open();
             await using var dst = new FileStream(targetPath, FileMode.Create, FileAccess.Write, FileShare.None);
-            await src.CopyToAsync(dst, ct).ConfigureAwait(false);
+
+            // P0-13: Bounded streaming extraction to defeat ZIP bombs regardless of forged header Length
+            long entryBytes = 0;
+            int read;
+            while ((read = await src.ReadAsync(buffer.AsMemory(0, buffer.Length), ct).ConfigureAwait(false)) > 0)
+            {
+                entryBytes += read;
+                totalExtractedBytes += read;
+                if (entryBytes > MaxZipEntryDecompressedBytes || totalExtractedBytes > MaxZipTotalDecompressedBytes)
+                {
+                    return ErrorCatalog.Fail<string>(ErrorCodes.IoFileTooLarge);
+                }
+
+                await dst.WriteAsync(buffer.AsMemory(0, read), ct).ConfigureAwait(false);
+            }
         }
 
         var dbCandidate = Path.Combine(extractDir, DbEntryName);
@@ -832,8 +966,7 @@ public sealed class BackupRestoreService(
             return ErrorCatalog.Fail<string>(ErrorCodes.CryptoDecryptFailed);
         }
 
-        var dbBytes = await File.ReadAllBytesAsync(dbCandidate, ct).ConfigureAwait(false);
-        var actualDbHash = Convert.ToHexString(SHA256.HashData(dbBytes));
+        var actualDbHash = await ComputeFileSha256HexAsync(dbCandidate, ct).ConfigureAwait(false);
         if (!string.Equals(actualDbHash, manifest.DbSha256, StringComparison.OrdinalIgnoreCase))
         {
             return ErrorCatalog.Fail<string>(ErrorCodes.CryptoDecryptFailed);
@@ -848,8 +981,7 @@ public sealed class BackupRestoreService(
                 return ErrorCatalog.Fail<string>(ErrorCodes.CryptoDecryptFailed);
             }
 
-            var rcptBytes = await File.ReadAllBytesAsync(rcptPath, ct).ConfigureAwait(false);
-            var actualHash = Convert.ToHexString(SHA256.HashData(rcptBytes));
+            var actualHash = await ComputeFileSha256HexAsync(rcptPath, ct).ConfigureAwait(false);
             if (!string.Equals(actualHash, rcpt.Sha256, StringComparison.OrdinalIgnoreCase))
             {
                 return ErrorCatalog.Fail<string>(ErrorCodes.CryptoDecryptFailed);
@@ -967,6 +1099,25 @@ public sealed class BackupRestoreService(
         catch
         {
             // Ignore transient temp cleanup errors.
+        }
+    }
+
+    private static async Task<string> ComputeFileSha256HexAsync(string path, CancellationToken ct)
+    {
+        await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true);
+        var hash = await SHA256.HashDataAsync(stream, ct).ConfigureAwait(false);
+        return Convert.ToHexString(hash);
+    }
+
+    private static void CopyDirectoryRecursive(string sourceDir, string destDir)
+    {
+        Directory.CreateDirectory(destDir);
+        foreach (var srcFile in Directory.EnumerateFiles(sourceDir, "*", SearchOption.AllDirectories))
+        {
+            var rel = Path.GetRelativePath(sourceDir, srcFile);
+            var dstFile = Path.Combine(destDir, rel);
+            Directory.CreateDirectory(Path.GetDirectoryName(dstFile)!);
+            File.Copy(srcFile, dstFile, overwrite: true);
         }
     }
 

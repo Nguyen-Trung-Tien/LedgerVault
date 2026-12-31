@@ -102,6 +102,20 @@ public sealed class AccountServiceTests : IDisposable
         Assert.False(blockedDel.IsSuccess);
         Assert.Equal(ErrorCodes.LedgerAccountHasEntries, blockedDel.Error?.Code);
 
+        var blockedArchive = await accounts.SetArchivedAsync(vaultId, bankRes.Value.Account.Id, isArchived: true, expectedVersion: bankRes.Value.Account.Version);
+        Assert.False(blockedArchive.IsSuccess);
+        Assert.Equal(ErrorCodes.LedgerAccountNonZeroBalance, blockedArchive.Error?.Code);
+
+        // Zero out remaining balance (4,900,000 VND) before archiving so Net Worth stays accurate
+        var drainTarget = await accounts.CreateAccountAsync(new CreateAccountRequest(vaultId, "Settlement Wallet", AccountType.Asset, AccountSubType.Cash, "VND"));
+        Assert.True(drainTarget.IsSuccess);
+        Assert.True((await ledger.PostJournalEntryAsync(new LedgerVault.Application.Validation.PostJournalEntryRequest(
+            vaultId, "2026-12-16", "Zero out bank before archive", EntryType.Transfer,
+            [
+                new(drainTarget.Value!.Account.Id, null, LineDirection.Debit, 4_900_000, "VND", 4_900_000, "1", "Drain"),
+                new(bankRes.Value.Account.Id, null, LineDirection.Credit, 4_900_000, "VND", 4_900_000, "1", "Drain")
+            ]))).IsSuccess);
+
         var archiveBank = await accounts.SetArchivedAsync(vaultId, bankRes.Value.Account.Id, isArchived: true, expectedVersion: bankRes.Value.Account.Version);
         Assert.True(archiveBank.IsSuccess);
         Assert.True(archiveBank.Value!.IsArchived);
