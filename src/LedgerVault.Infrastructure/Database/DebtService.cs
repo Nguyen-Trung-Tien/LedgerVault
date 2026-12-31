@@ -57,7 +57,7 @@ public sealed class DebtService(
                 }
             }
 
-            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var today = DateOnly.FromDateTime(DateTime.Now);
             var debts = new List<DebtItemOverview>();
             var liabilityAccounts = accRes.Value.Where(a =>
                 a.Account.Type == AccountType.Liability
@@ -66,14 +66,17 @@ public sealed class DebtService(
 
             foreach (var acc in liabilityAccounts)
             {
-                var bal = Math.Max(0L, acc.CurrentBalanceMinor);
+                var rawBalance = acc.CurrentBalanceMinor;
+                var bal = Math.Max(0L, rawBalance);
                 var hasProf = profiles.TryGetValue(acc.Account.Id, out var prof);
                 var limit = hasProf ? prof.Limit : 0L;
                 var stmtDay = hasProf ? prof.StmtDay : 20;
                 var dueDay = hasProf ? prof.DueDay : 5;
                 var apr = hasProf ? prof.Apr : 18m;
                 var minFloor = string.Equals(acc.Account.Currency, "USD", StringComparison.OrdinalIgnoreCase) ? 2_500L : 100_000L;
-                var minPay = hasProf && prof.MinPay > 0 ? prof.MinPay : Math.Max(minFloor, bal / 20);
+                var minPay = bal <= 0
+                    ? 0L
+                    : (hasProf && prof.MinPay > 0 ? Math.Min(bal, prof.MinPay) : Math.Min(bal, Math.Max(minFloor, bal / 20)));
 
                 debts.Add(new DebtItemOverview(
                     AccountId: acc.Account.Id,
@@ -82,7 +85,7 @@ public sealed class DebtService(
                     Currency: acc.Account.Currency,
                     CurrentBalanceMinor: bal,
                     CreditLimitMinor: limit,
-                    AvailableCreditMinor: Math.Max(0L, limit - bal),
+                    AvailableCreditMinor: Math.Max(0L, limit - rawBalance),
                     StatementDay: stmtDay,
                     DueDay: dueDay,
                     NextStatementDate: ResolveNextMonthlyDate(today, stmtDay),
@@ -153,8 +156,8 @@ public sealed class DebtService(
                 """;
             cmd.Parameters.AddWithValue("@accId", request.AccountId);
             cmd.Parameters.AddWithValue("@limit", Math.Max(0L, request.CreditLimitMinor));
-            cmd.Parameters.AddWithValue("@stmt", Math.Clamp(request.StatementDay, 1, 28));
-            cmd.Parameters.AddWithValue("@due", Math.Clamp(request.DueDay, 1, 28));
+            cmd.Parameters.AddWithValue("@stmt", Math.Clamp(request.StatementDay, 1, 31));
+            cmd.Parameters.AddWithValue("@due", Math.Clamp(request.DueDay, 1, 31));
             cmd.Parameters.AddWithValue("@apr", request.AnnualInterestRatePercent.ToString("0.####", CultureInfo.InvariantCulture));
             cmd.Parameters.AddWithValue("@minPay", Math.Max(0L, request.MinimumPaymentMinor));
             cmd.Parameters.AddWithValue("@tot", Math.Max(0, request.TotalInstallments));
@@ -260,8 +263,23 @@ public sealed class DebtService(
 
                 if (string.IsNullOrWhiteSpace(interestAccountId))
                 {
-                    await tx.RollbackAsync(ct).ConfigureAwait(false);
-                    return Result<JournalEntry>.Fail(ErrorCodes.ValidationRequired, ErrorI18nKeys.ValidationRequired);
+                    // Auto-create system EXPENSE offset account for interest/fees so payment never fails on a fresh vault
+                    var newExpId = $"acc_{Guid.NewGuid():N}";
+                    var normCur = request.Currency.Trim().ToUpperInvariant();
+                    var expExp = string.Equals(normCur, "USD", StringComparison.OrdinalIgnoreCase) ? 2 : 0;
+                    await using var createExpCmd = conn.CreateCommand();
+                    createExpCmd.Transaction = tx;
+                    createExpCmd.CommandText = """
+                        INSERT INTO accounts (id, name, type, sub_type, currency, currency_exponent, is_liquid, is_archived, version, created_at, updated_at)
+                        VALUES (@id, @name, 'EXPENSE', 'CASH', @cur, @exp, 0, 0, 1, @now, @now);
+                        """;
+                    createExpCmd.Parameters.AddWithValue("@id", newExpId);
+                    createExpCmd.Parameters.AddWithValue("@name", $"Chi phí lãi vay ({normCur})");
+                    createExpCmd.Parameters.AddWithValue("@cur", normCur);
+                    createExpCmd.Parameters.AddWithValue("@exp", expExp);
+                    createExpCmd.Parameters.AddWithValue("@now", now);
+                    await createExpCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+                    interestAccountId = newExpId;
                 }
 
                 lines.Add((interestAccountId, "DEBIT", request.InterestMinor, "Interest / Fee"));
@@ -337,6 +355,20 @@ public sealed class DebtService(
                     """;
                 incCmd.Parameters.AddWithValue("@aid", request.DebtAccountId);
                 await incCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+            }
+
+            await using (var auditCmd = conn.CreateCommand())
+            {
+                auditCmd.Transaction = tx;
+                auditCmd.CommandText = """
+                    INSERT INTO audit_logs (id, occurred_at, event_code, entity_type, entity_id, metadata_json)
+                    VALUES (@id, @at, 'DEBT_PAYMENT_RECORDED', 'journal_entry', @eid, @meta);
+                    """;
+                auditCmd.Parameters.AddWithValue("@id", $"aud_{Guid.NewGuid():N}");
+                auditCmd.Parameters.AddWithValue("@at", now);
+                auditCmd.Parameters.AddWithValue("@eid", entryId);
+                auditCmd.Parameters.AddWithValue("@meta", $"{{\"debtAccountId\":\"{request.DebtAccountId}\",\"principalMinor\":{request.PrincipalMinor},\"interestMinor\":{request.InterestMinor}}}");
+                await auditCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
             }
 
             await tx.CommitAsync(ct).ConfigureAwait(false);
@@ -440,11 +472,13 @@ public sealed class DebtService(
             }
         }
 
+        var isUnpayable = balances.Any(b => b > 0.5m);
         return new PayoffStrategyResult(
             name,
             month,
             (long)Math.Round(totalInterest, MidpointRounding.AwayFromZero),
-            (long)Math.Round(totalPaid, MidpointRounding.AwayFromZero));
+            (long)Math.Round(totalPaid, MidpointRounding.AwayFromZero),
+            IsUnpayable: isUnpayable);
     }
 
     public static string ResolveNextMonthlyDate(DateOnly today, int targetDay)

@@ -37,12 +37,15 @@ public sealed partial class AccountsViewModel : ObservableObject, IDisposable
 {
     private readonly IAccountService _accountService;
     private readonly IVaultService _vaultService;
+    private readonly IFxRateService _fxRateService;
     private readonly IDatabaseBootstrapper _bootstrapper;
     private readonly LocalizationService _loc;
     private readonly PrivacyMaskService _privacyMask;
     private CancellationTokenSource? _cts;
     private string? _bootstrappedVaultId;
     private bool _disposed;
+
+    public string BaseCurrency { get; private set; } = "VND";
 
     public BatchObservableCollection<AccountListItem> Accounts { get; } = [];
 
@@ -68,12 +71,14 @@ public sealed partial class AccountsViewModel : ObservableObject, IDisposable
     public AccountsViewModel(
         IAccountService accountService,
         IVaultService vaultService,
+        IFxRateService fxRateService,
         IDatabaseBootstrapper bootstrapper,
         LocalizationService loc,
         PrivacyMaskService privacyMask)
     {
         _accountService = accountService;
         _vaultService = vaultService;
+        _fxRateService = fxRateService;
         _bootstrapper = bootstrapper;
         _loc = loc;
         _privacyMask = privacyMask;
@@ -154,11 +159,17 @@ public sealed partial class AccountsViewModel : ObservableObject, IDisposable
             }
 
             var lang = _loc.CurrentLanguage;
+            var vaultsRes = await _vaultService.ListVaultsAsync(ct);
+            var activeVault = vaultsRes.IsSuccess && vaultsRes.Value is not null
+                ? vaultsRes.Value.FirstOrDefault(v => string.Equals(v.Id, vaultId, StringComparison.Ordinal))
+                : null;
+            BaseCurrency = string.IsNullOrWhiteSpace(activeVault?.BaseCurrency) ? "VND" : activeVault.BaseCurrency;
+
             var nextAccounts = new List<AccountListItem>(res.Value.Count);
 
-            long totalAssetsVnd = 0;
-            long totalLiabilitiesVnd = 0;
-            var hasUsd = false;
+            long totalAssetsBase = 0;
+            long totalLiabilitiesBase = 0;
+            var hasUnconvertedForeign = false;
             var hasArchived = false;
 
             var liquidBadge = _loc.GetString("Accounts.BadgeLiquid", "LIQUID");
@@ -176,24 +187,38 @@ public sealed partial class AccountsViewModel : ObservableObject, IDisposable
                     continue;
                 }
 
-                if (string.Equals(a.Currency, "USD", StringComparison.OrdinalIgnoreCase))
-                {
-                    hasUsd = true;
-                }
-
                 if (a.IsArchived)
                 {
                     hasArchived = true;
                 }
-                else if (string.Equals(a.Currency, "VND", StringComparison.OrdinalIgnoreCase))
+                else
                 {
+                    long amountInBase;
+                    if (string.Equals(a.Currency, BaseCurrency, StringComparison.OrdinalIgnoreCase))
+                    {
+                        amountInBase = summary.CurrentBalanceMinor;
+                    }
+                    else
+                    {
+                        var convRes = await _fxRateService.ConvertToBaseAsync(vaultId, summary.CurrentBalanceMinor, a.Currency, null, ct);
+                        if (convRes.IsSuccess && convRes.Value is not null)
+                        {
+                            amountInBase = convRes.Value.BaseAmountMinor;
+                        }
+                        else
+                        {
+                            amountInBase = 0;
+                            hasUnconvertedForeign = true;
+                        }
+                    }
+
                     if (a.Type == AccountType.Asset)
                     {
-                        totalAssetsVnd += summary.CurrentBalanceMinor;
+                        totalAssetsBase += amountInBase;
                     }
                     else if (a.Type == AccountType.Liability)
                     {
-                        totalLiabilitiesVnd += summary.CurrentBalanceMinor;
+                        totalLiabilitiesBase += amountInBase;
                     }
                 }
 
@@ -219,8 +244,8 @@ public sealed partial class AccountsViewModel : ObservableObject, IDisposable
 
             Accounts.ReplaceAll(nextAccounts);
 
-            TotalAssetsText = _privacyMask.Apply(LocaleFormatter.FormatMoney(totalAssetsVnd, "VND", lang));
-            TotalLiabilitiesText = _privacyMask.Apply(LocaleFormatter.FormatMoney(totalLiabilitiesVnd, "VND", lang));
+            TotalAssetsText = _privacyMask.Apply(LocaleFormatter.FormatMoney(totalAssetsBase, BaseCurrency, lang));
+            TotalLiabilitiesText = _privacyMask.Apply(LocaleFormatter.FormatMoney(totalLiabilitiesBase, BaseCurrency, lang));
             AccountCountText = Accounts.Count.ToString(CultureInfo.InvariantCulture);
 
             if (Accounts.Count == 0)
@@ -235,10 +260,10 @@ public sealed partial class AccountsViewModel : ObservableObject, IDisposable
             }
 
             var notices = new List<string>();
-            if (hasUsd)
+            if (hasUnconvertedForeign)
             {
                 notices.Add(_loc.GetString("Accounts.PartialUsdNotice",
-                    "USD accounts detected — totals above only sum VND accounts."));
+                    "Foreign-currency accounts without a configured FX rate are excluded from totals."));
             }
 
             if (IncludeArchived && hasArchived)

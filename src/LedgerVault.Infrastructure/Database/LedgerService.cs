@@ -314,13 +314,26 @@ public sealed class LedgerService(
             {
                 await using var accCurCmd = connection.CreateCommand();
                 accCurCmd.Transaction = transaction;
-                accCurCmd.CommandText = "SELECT currency FROM accounts WHERE id = @id LIMIT 1;";
+                accCurCmd.CommandText = "SELECT currency, is_archived FROM accounts WHERE id = @id LIMIT 1;";
                 accCurCmd.Parameters.AddWithValue("@id", line.AccountId);
-                if (await accCurCmd.ExecuteScalarAsync(ct).ConfigureAwait(false) is string accCurrency
-                    && !string.Equals(accCurrency, line.Currency, StringComparison.OrdinalIgnoreCase))
+                await using (var accReader = await accCurCmd.ExecuteReaderAsync(ct).ConfigureAwait(false))
                 {
-                    await transaction.RollbackAsync(ct).ConfigureAwait(false);
-                    return ErrorCatalog.Fail<JournalEntry>(ErrorCodes.ValidationCurrencyMismatch);
+                    if (await accReader.ReadAsync(ct).ConfigureAwait(false))
+                    {
+                        var accCurrency = accReader.GetString(0);
+                        var isArchived = accReader.GetInt32(1) == 1;
+                        if (!string.Equals(accCurrency, line.Currency, StringComparison.OrdinalIgnoreCase))
+                        {
+                            await transaction.RollbackAsync(ct).ConfigureAwait(false);
+                            return ErrorCatalog.Fail<JournalEntry>(ErrorCodes.ValidationCurrencyMismatch);
+                        }
+
+                        if (isArchived && request.EntryType != EntryType.Reversal)
+                        {
+                            await transaction.RollbackAsync(ct).ConfigureAwait(false);
+                            return ErrorCatalog.Fail<JournalEntry>(ErrorCodes.LedgerAccountArchived);
+                        }
+                    }
                 }
 
                 await InsertJournalLineAsync(connection, transaction, entryId, line, ct).ConfigureAwait(false);
@@ -415,6 +428,12 @@ public sealed class LedgerService(
             {
                 await transaction.RollbackAsync(ct).ConfigureAwait(false);
                 return ErrorCatalog.Fail<JournalEntry>(ErrorCodes.LedgerAlreadyReversed);
+            }
+
+            if (existing.EntryType is EntryType.Reversal or EntryType.Opening)
+            {
+                await transaction.RollbackAsync(ct).ConfigureAwait(false);
+                return ErrorCatalog.Fail<JournalEntry>(ErrorCodes.LedgerSystemEntryLocked);
             }
 
             if (request.Lines is { Count: > 0 })
@@ -756,6 +775,12 @@ public sealed class LedgerService(
                 return ErrorCatalog.Fail<JournalEntry>(ErrorCodes.LedgerAlreadyReversed);
             }
 
+            if (existing.EntryType is EntryType.Reversal or EntryType.Opening)
+            {
+                await transaction.RollbackAsync(ct).ConfigureAwait(false);
+                return ErrorCatalog.Fail<JournalEntry>(ErrorCodes.LedgerSystemEntryLocked);
+            }
+
             var originalLines = await ReadLinesAsync(connection, transaction, entryId, ct).ConfigureAwait(false);
             var now = DateTimeOffset.UtcNow.ToString("O");
 
@@ -913,6 +938,12 @@ public sealed class LedgerService(
             {
                 await transaction.RollbackAsync(ct).ConfigureAwait(false);
                 return ErrorCatalog.Fail<JournalEntry>(ErrorCodes.LedgerAlreadyReversed);
+            }
+
+            if (existing.EntryType is EntryType.Reversal or EntryType.Opening)
+            {
+                await transaction.RollbackAsync(ct).ConfigureAwait(false);
+                return ErrorCatalog.Fail<JournalEntry>(ErrorCodes.LedgerSystemEntryLocked);
             }
 
             var now = DateTimeOffset.UtcNow.ToString("O");

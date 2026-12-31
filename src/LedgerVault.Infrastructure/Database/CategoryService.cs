@@ -98,6 +98,16 @@ public sealed class CategoryService(
             }
 
             await using var conn = connRes.Value;
+            var kindText = kind == CategoryKind.Income ? "INCOME" : "EXPENSE";
+            if (normalizedParentId is not null)
+            {
+                var parentCheck = await ValidateParentCategoryAsync(conn, null, normalizedParentId, kindText, ct).ConfigureAwait(false);
+                if (parentCheck is { } parentErr)
+                {
+                    return Result<Category>.Fail(parentErr);
+                }
+            }
+
             var id = $"cat_{Guid.NewGuid():N}";
             await using var cmd = conn.CreateCommand();
             cmd.CommandText = """
@@ -107,10 +117,12 @@ public sealed class CategoryService(
             cmd.Parameters.AddWithValue("@id", id);
             cmd.Parameters.AddWithValue("@parent", (object?)normalizedParentId ?? DBNull.Value);
             cmd.Parameters.AddWithValue("@name", trimmed);
-            cmd.Parameters.AddWithValue("@kind", kind == CategoryKind.Income ? "INCOME" : "EXPENSE");
+            cmd.Parameters.AddWithValue("@kind", kindText);
             cmd.Parameters.AddWithValue("@ess", isEssential ? 1 : 0);
             cmd.Parameters.AddWithValue("@icon", (object?)iconKey ?? DBNull.Value);
             await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
+
+            await InsertCategoryAuditAsync(conn, "CATEGORY_CREATED", id, $"{{\"name\":\"{trimmed.Replace("\"", "\\\"")}\",\"kind\":\"{kindText}\"}}", ct).ConfigureAwait(false);
 
             return Result<Category>.Ok(new Category(id, normalizedParentId, trimmed, kind, isEssential, iconKey, null, 100));
         }
@@ -158,6 +170,40 @@ public sealed class CategoryService(
             }
 
             await using var conn = connRes.Value;
+            var kindText = kind == CategoryKind.Income ? "INCOME" : "EXPENSE";
+
+            // Check existing kind; block switching Kind if category is already referenced
+            string? existingKind = null;
+            await using (var curCmd = conn.CreateCommand())
+            {
+                curCmd.CommandText = "SELECT kind FROM categories WHERE id = @id LIMIT 1;";
+                curCmd.Parameters.AddWithValue("@id", categoryId);
+                existingKind = await curCmd.ExecuteScalarAsync(ct).ConfigureAwait(false) as string;
+            }
+
+            if (existingKind is null)
+            {
+                return Result<Category>.Fail(ErrorCodes.ValidationRequired, ErrorI18nKeys.ValidationRequired);
+            }
+
+            if (!string.Equals(existingKind, kindText, StringComparison.OrdinalIgnoreCase))
+            {
+                var usage = await CountCategoryUsageAsync(conn, categoryId, ct).ConfigureAwait(false);
+                if (usage > 0)
+                {
+                    return Result<Category>.Fail(new AppError(ErrorCodes.ValidationRequired, "Categories.Error.InUse"));
+                }
+            }
+
+            if (normalizedParentId is not null)
+            {
+                var parentCheck = await ValidateParentCategoryAsync(conn, categoryId, normalizedParentId, kindText, ct).ConfigureAwait(false);
+                if (parentCheck is { } parentErr)
+                {
+                    return Result<Category>.Fail(parentErr);
+                }
+            }
+
             await using var cmd = conn.CreateCommand();
             cmd.CommandText = """
                 UPDATE categories
@@ -171,7 +217,7 @@ public sealed class CategoryService(
             cmd.Parameters.AddWithValue("@id", categoryId);
             cmd.Parameters.AddWithValue("@parent", (object?)normalizedParentId ?? DBNull.Value);
             cmd.Parameters.AddWithValue("@name", trimmed);
-            cmd.Parameters.AddWithValue("@kind", kind == CategoryKind.Income ? "INCOME" : "EXPENSE");
+            cmd.Parameters.AddWithValue("@kind", kindText);
             cmd.Parameters.AddWithValue("@ess", isEssential ? 1 : 0);
             cmd.Parameters.AddWithValue("@icon", (object?)iconKey ?? DBNull.Value);
 
@@ -180,6 +226,8 @@ public sealed class CategoryService(
             {
                 return Result<Category>.Fail(ErrorCodes.ValidationRequired, ErrorI18nKeys.ValidationRequired);
             }
+
+            await InsertCategoryAuditAsync(conn, "CATEGORY_UPDATED", categoryId, $"{{\"name\":\"{trimmed.Replace("\"", "\\\"")}\",\"kind\":\"{kindText}\"}}", ct).ConfigureAwait(false);
 
             return Result<Category>.Ok(new Category(categoryId, normalizedParentId, trimmed, kind, isEssential, iconKey, null, 100));
         }
@@ -237,6 +285,8 @@ public sealed class CategoryService(
             delCmd.Parameters.AddWithValue("@id", categoryId);
             await delCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
 
+            await InsertCategoryAuditAsync(conn, "CATEGORY_DELETED", categoryId, null, ct).ConfigureAwait(false);
+
             return Result<Unit>.Ok(Unit.Value);
         }
         catch (Exception ex)
@@ -248,5 +298,84 @@ public sealed class CategoryService(
         {
             connectionFactory.WriteGate.Release();
         }
+    }
+
+    private static async Task<long> CountCategoryUsageAsync(
+        Microsoft.Data.Sqlite.SqliteConnection conn,
+        string categoryId,
+        CancellationToken ct)
+    {
+        await using var checkCmd = conn.CreateCommand();
+        checkCmd.CommandText = """
+            SELECT (SELECT COUNT(*) FROM journal_lines WHERE category_id = @id)
+                 + (SELECT COUNT(*) FROM budget_envelopes WHERE category_id = @id)
+                 + (SELECT COUNT(*) FROM auto_rules WHERE target_category_id = @id)
+                 + (SELECT COUNT(*) FROM categories WHERE parent_id = @id);
+            """;
+        checkCmd.Parameters.AddWithValue("@id", categoryId);
+        return Convert.ToInt64(await checkCmd.ExecuteScalarAsync(ct).ConfigureAwait(false));
+    }
+
+    private static async Task<AppError?> ValidateParentCategoryAsync(
+        Microsoft.Data.Sqlite.SqliteConnection conn,
+        string? selfCategoryId,
+        string parentId,
+        string expectedKind,
+        CancellationToken ct)
+    {
+        var visited = new HashSet<string>(StringComparer.Ordinal);
+        if (!string.IsNullOrEmpty(selfCategoryId))
+        {
+            visited.Add(selfCategoryId);
+        }
+
+        string? currentId = parentId;
+        var depth = 0;
+        while (!string.IsNullOrEmpty(currentId))
+        {
+            if (++depth > 32 || !visited.Add(currentId))
+            {
+                return ErrorCatalog.Create(ErrorCodes.ValidationRequired);
+            }
+
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = "SELECT parent_id, kind FROM categories WHERE id = @id LIMIT 1;";
+            cmd.Parameters.AddWithValue("@id", currentId);
+            await using var reader = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            if (!await reader.ReadAsync(ct).ConfigureAwait(false))
+            {
+                return ErrorCatalog.Create(ErrorCodes.ValidationRequired);
+            }
+
+            var kind = reader.GetString(1);
+            if (depth == 1 && !string.Equals(kind, expectedKind, StringComparison.OrdinalIgnoreCase))
+            {
+                return ErrorCatalog.Create(ErrorCodes.ValidationRequired);
+            }
+
+            currentId = reader.IsDBNull(0) ? null : reader.GetString(0);
+        }
+
+        return null;
+    }
+
+    private static async Task InsertCategoryAuditAsync(
+        Microsoft.Data.Sqlite.SqliteConnection conn,
+        string eventCode,
+        string categoryId,
+        string? metadataJson,
+        CancellationToken ct)
+    {
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO audit_logs (id, occurred_at, event_code, entity_type, entity_id, metadata_json)
+            VALUES (@id, @at, @code, 'category', @eid, @meta);
+            """;
+        cmd.Parameters.AddWithValue("@id", LedgerVault.Domain.Primitives.EntityId.New());
+        cmd.Parameters.AddWithValue("@at", DateTimeOffset.UtcNow.ToString("O"));
+        cmd.Parameters.AddWithValue("@code", eventCode);
+        cmd.Parameters.AddWithValue("@eid", categoryId);
+        cmd.Parameters.AddWithValue("@meta", (object?)metadataJson ?? DBNull.Value);
+        await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
     }
 }

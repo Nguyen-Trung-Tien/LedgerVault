@@ -31,6 +31,8 @@ public static class ErrorCodes
     public const string LedgerReconciledLocked = "LEDGER_RECONCILED_LOCKED";
     public const string LedgerAccountHasEntries = "LEDGER_ACCOUNT_HAS_ENTRIES";
     public const string LedgerAccountNonZeroBalance = "LEDGER_ACCOUNT_NON_ZERO_BALANCE";
+    public const string LedgerAccountArchived = "LEDGER_ACCOUNT_ARCHIVED";
+    public const string LedgerSystemEntryLocked = "LEDGER_SYSTEM_ENTRY_LOCKED";
     public const string LedgerAlreadyReversed = "LEDGER_ALREADY_REVERSED";
     public const string SavingsAlreadySettled = "SAVINGS_ALREADY_SETTLED";
 
@@ -80,6 +82,8 @@ public static class ErrorI18nKeys
     public const string LedgerReconciledLocked = "Error.Ledger.ReconciledLocked";
     public const string LedgerAccountHasEntries = "Error.Ledger.AccountHasEntries";
     public const string LedgerAccountNonZeroBalance = "Error.Ledger.AccountNonZeroBalance";
+    public const string LedgerAccountArchived = "Error.Ledger.AccountArchived";
+    public const string LedgerSystemEntryLocked = "Error.Ledger.SystemEntryLocked";
     public const string LedgerAlreadyReversed = "Error.Ledger.AlreadyReversed";
     public const string SavingsAlreadySettled = "Error.Savings.AlreadySettled";
 

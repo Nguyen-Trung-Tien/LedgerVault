@@ -83,6 +83,7 @@
                                                                 VerticalAlignment="Center"
                                                                 Tag="{x:Bind}"
                                                                 Click="OnPayDebtClick"
+                                                                AutomationProperties.Name="Record debt payment"
                                                                 ToolTipService.ToolTip="Thanh toán">
                                                             <FontIcon Glyph="&#xE8C7;" FontSize="12" />
                                                         </Button>
@@ -91,6 +92,7 @@
                                                                 VerticalAlignment="Center"
                                                                 Tag="{x:Bind}"
                                                                 Click="OnEditDebtClick"
+                                                                AutomationProperties.Name="Edit debt profile"
                                                                 ToolTipService.ToolTip="Sửa">
                                                             <FontIcon Glyph="&#xE70F;" FontSize="12" />
                                                         </Button>
@@ -99,6 +101,7 @@
                                                                 VerticalAlignment="Center"
                                                                 Tag="{x:Bind}"
                                                                 Click="OnDeleteDebtProfileClick"
+                                                                AutomationProperties.Name="Delete debt profile"
                                                                 ToolTipService.ToolTip="Xóa cấu hình hồ sơ nợ">
                                                             <FontIcon Glyph="&#xE74D;" FontSize="12" />
                                                         </Button>

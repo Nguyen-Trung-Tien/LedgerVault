@@ -9,7 +9,7 @@
     xmlns:ui="using:LedgerVault.App.WinUI.Controls.UI"
     Background="{ThemeResource Brush.Canvas}">
 
-    <layout:AdaptivePageShell x:Name="PageShell" FillViewport="True">
+    <layout:AdaptivePageShell x:Name="PageShell" FillViewport="True" AllowStackedFallbackScroll="False">
         <layout:AdaptivePageShell.HeaderActions>
             <layout:ResponsiveWrapPanel HorizontalSpacing="8" VerticalSpacing="6">
                 <Button x:Name="SaveSettingsButton" Style="{StaticResource LedgerPrimaryButtonStyle}" Click="OnSaveGeneralClick">
@@ -255,6 +255,7 @@
                                                         MinHeight="28" Height="28" MinWidth="30" Padding="0"
                                                         Tag="{x:Bind}"
                                                         Click="OnDeleteVaultClick"
+                                                        AutomationProperties.Name="Delete vault"
                                                         ToolTipService.ToolTip="Xóa két">
                                                     <FontIcon Glyph="&#xE74D;" FontSize="12" />
                                                 </Button>
@@ -414,10 +415,10 @@
                                                     <TextBlock Text="{x:Bind FileName}" FontSize="11.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                                     <TextBlock Text="{x:Bind DisplaySummary}" Style="{StaticResource TabularValueTextStyle}" FontSize="10.5" Foreground="{ThemeResource Brush.Text.Secondary}" />
                                                 </StackPanel>
-                                                <Button Grid.Column="1" Style="{StaticResource LedgerButtonStyle}" MinHeight="26" Height="26" Padding="8,0" Tag="{x:Bind FilePath}" Click="OnRestoreListedBackupClick">
+                                                <Button Grid.Column="1" Style="{StaticResource LedgerButtonStyle}" MinHeight="26" Height="26" Padding="8,0" Tag="{x:Bind FilePath}" Click="OnRestoreListedBackupClick" AutomationProperties.Name="Restore backup">
                                                     <FontIcon Glyph="&#xE777;" FontSize="11" />
                                                 </Button>
-                                                <Button Grid.Column="2" Style="{StaticResource LedgerDangerButtonStyle}" MinHeight="26" Height="26" MinWidth="28" Padding="0" Tag="{x:Bind}" Click="OnDeleteBackupClick">
+                                                <Button Grid.Column="2" Style="{StaticResource LedgerDangerButtonStyle}" MinHeight="26" Height="26" MinWidth="28" Padding="0" Tag="{x:Bind}" Click="OnDeleteBackupClick" AutomationProperties.Name="Delete backup">
                                                     <FontIcon Glyph="&#xE74D;" FontSize="11" />
                                                 </Button>
                                             </Grid>

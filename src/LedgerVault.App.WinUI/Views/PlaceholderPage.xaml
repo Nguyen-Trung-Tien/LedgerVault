@@ -20,11 +20,17 @@
                            Style="{StaticResource PageTitleTextStyle}"
                            HorizontalAlignment="Center" />
                 <TextBlock x:Name="ModuleDescription"
-                           Text="Navigation shell is ready for this module and full vertical slice implementation will land in Phase 4."
+                           Text="This section is not available yet."
                            FontSize="13"
                            TextWrapping="Wrap"
                            TextAlignment="Center"
                            Foreground="{ThemeResource Brush.Text.Secondary}" />
+                <Button x:Name="BackToDashboardButton"
+                        Content="Back to Dashboard"
+                        Style="{StaticResource LedgerPrimaryButtonStyle}"
+                        HorizontalAlignment="Center"
+                        Margin="0,8,0,0"
+                        Click="OnBackToDashboardClick" />
             </StackPanel>
         </Border>
     </Grid>

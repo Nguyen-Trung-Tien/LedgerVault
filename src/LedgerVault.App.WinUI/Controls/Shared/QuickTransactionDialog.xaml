@@ -88,6 +88,12 @@
                            Foreground="{ThemeResource Brush.Text.Secondary}" />
             </StackPanel>
 
+            <!-- Optional Transfer Fee (Transfer mode only) -->
+            <ui:CurrencyInput x:Name="TransferFeeInput"
+                              CurrencyCode="VND"
+                              ShowQuickChips="False"
+                              Visibility="Collapsed" />
+
             <!-- Friendly guard when Transfer mode has < 2 wallet accounts -->
             <StackPanel x:Name="TransferNeedTwoWalletsPanel" Spacing="6" Visibility="Collapsed">
                 <shared:NoticeStrip x:Name="NeedTwoWalletsStrip"
@@ -147,6 +153,8 @@
 
             <!-- Category (Expense/Income mode only) + Quick-create inline -->
             <StackPanel x:Name="CategorySection" Spacing="6">
+                <CheckBox x:Name="RefundCheckBox"
+                          Visibility="Collapsed" />
                 <CheckBox x:Name="SplitModeCheckBox"
                           Checked="OnSplitModeToggled"
                           Unchecked="OnSplitModeToggled" />
@@ -167,6 +175,7 @@
                                 VerticalAlignment="Bottom"
                                 MinHeight="34"
                                 Padding="10,0"
+                                AutomationProperties.Name="Quick add category"
                                 Click="OnToggleQuickCategoryClick">
                             <FontIcon Glyph="&#xE710;" FontSize="12" />
                         </Button>

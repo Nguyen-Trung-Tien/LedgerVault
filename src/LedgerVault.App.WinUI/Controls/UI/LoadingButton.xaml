@@ -21,6 +21,7 @@
             <ProgressRing x:Name="Spinner"
                           Width="14"
                           Height="14"
+                          Foreground="{Binding Foreground, ElementName=InnerButton}"
                           IsActive="False"
                           Visibility="Collapsed"
                           HorizontalAlignment="Center"

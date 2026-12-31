@@ -119,8 +119,8 @@ public sealed partial class DebtsPage : Page, IPageShortcutTarget
         aprBox.SetPresets(12, 18, 24, 30);
         var minPayInput = new Controls.UI.CurrencyInput { Header = isEn ? "Minimum Monthly Payment" : "Thanh toán tối thiểu / tháng", CurrencyCode = ViewModel.BaseCurrency };
 
-        var stmtBox = new Controls.UI.SmartNumberInput { Header = isEn ? "Statement Day (1-28)" : "Ngày chốt sao kê (1-28)", Minimum = 1, Maximum = 28, DefaultValue = 20, IsInteger = true, Value = 20 };
-        var dueBox = new Controls.UI.SmartNumberInput { Header = isEn ? "Due Day (1-28)" : "Ngày đến hạn thanh toán (1-28)", Minimum = 1, Maximum = 28, DefaultValue = 5, IsInteger = true, Value = 5 };
+        var stmtBox = new Controls.UI.SmartNumberInput { Header = isEn ? "Statement Day (1-31)" : "Ngày chốt sao kê (1-31)", Minimum = 1, Maximum = 31, DefaultValue = 20, IsInteger = true, Value = 20 };
+        var dueBox = new Controls.UI.SmartNumberInput { Header = isEn ? "Due Day (1-31)" : "Ngày đến hạn thanh toán (1-31)", Minimum = 1, Maximum = 31, DefaultValue = 5, IsInteger = true, Value = 5 };
 
         // UI-P0-07: Sync currency & prefill existing debt profile (preserving installment progress so re-configuring never wipes installments!)
         int preservedTotalInst = 0;
@@ -188,8 +188,8 @@ public sealed partial class DebtsPage : Page, IPageShortcutTarget
             await ViewModel.SaveProfileAsync(new UpsertDebtProfileRequest(
                 vaultId, acc.Account.Id,
                 Math.Max(0, limitMinor),
-                Math.Clamp(stmtBox.IntValue, 1, 28),
-                Math.Clamp(dueBox.IntValue, 1, 28),
+                Math.Clamp(stmtBox.IntValue, 1, 31),
+                Math.Clamp(dueBox.IntValue, 1, 31),
                 aprBox.Value,
                 Math.Max(0, minPayMinor),
                 TotalInstallments: preservedTotalInst,
@@ -210,8 +210,8 @@ public sealed partial class DebtsPage : Page, IPageShortcutTarget
         var minPayInput = new Controls.UI.CurrencyInput { Header = _loc.GetString("Debts.Dialog.MinPayment", "Thanh toán tối thiểu / tháng"), CurrencyCode = debt.Currency };
         minPayInput.SetMinorValue(debt.RawMinPaymentMinor);
 
-        var stmtBox = new Controls.UI.SmartNumberInput { Header = _loc.GetString("Debts.Dialog.StatementDay", "Ngày chốt sao kê (1-28)"), Minimum = 1, Maximum = 28, DefaultValue = 20, IsInteger = true, Value = debt.RawStatementDay };
-        var dueBox = new Controls.UI.SmartNumberInput { Header = _loc.GetString("Debts.Dialog.DueDay", "Ngày đến hạn thanh toán (1-28)"), Minimum = 1, Maximum = 28, DefaultValue = 5, IsInteger = true, Value = debt.RawDueDay };
+        var stmtBox = new Controls.UI.SmartNumberInput { Header = _loc.GetString("Debts.Dialog.StatementDay", "Ngày chốt sao kê (1-31)"), Minimum = 1, Maximum = 31, DefaultValue = 20, IsInteger = true, Value = debt.RawStatementDay };
+        var dueBox = new Controls.UI.SmartNumberInput { Header = _loc.GetString("Debts.Dialog.DueDay", "Ngày đến hạn thanh toán (1-31)"), Minimum = 1, Maximum = 31, DefaultValue = 5, IsInteger = true, Value = debt.RawDueDay };
         var totalInstBox = new Controls.UI.SmartNumberInput { Header = _loc.GetString("Debts.Dialog.TotalInstallments", "Tổng số kỳ trả góp (0 = không)"), Minimum = 0, Maximum = 360, DefaultValue = 0, IsInteger = true, Value = debt.RawTotalInstallments, Suffix = "kỳ" };
         totalInstBox.SetPresets(0, 6, 12, 24);
         var paidInstBox = new Controls.UI.SmartNumberInput { Header = _loc.GetString("Debts.Dialog.PaidInstallments", "Số kỳ đã trả"), Minimum = 0, Maximum = 360, DefaultValue = 0, IsInteger = true, Value = debt.RawPaidInstallments, Suffix = "kỳ" };
@@ -244,8 +244,8 @@ public sealed partial class DebtsPage : Page, IPageShortcutTarget
             await ViewModel.SaveProfileAsync(new UpsertDebtProfileRequest(
                 vaultId, debt.AccountId,
                 Math.Max(0, limitMinor),
-                Math.Clamp(stmtBox.IntValue, 1, 28),
-                Math.Clamp(dueBox.IntValue, 1, 28),
+                Math.Clamp(stmtBox.IntValue, 1, 31),
+                Math.Clamp(dueBox.IntValue, 1, 31),
                 aprBox.Value,
                 Math.Max(0, minPayMinor),
                 Math.Max(0, totalInstBox.IntValue),

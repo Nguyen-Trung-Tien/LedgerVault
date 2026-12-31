@@ -3,6 +3,32 @@
 All notable changes to **LedgerVault** are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0] - 2026-12-31
+
+### Financial Engine, Fluent UI Polish, Accessibility & Security Hardening
+- **Refunds, Transfer Fees & Ledger/Category Guards:**
+  - Added `IVaultClock` (`SystemVaultClock`) separating user-local financial calendar dates from UTC audit timestamps.
+  - Added **Refund** mode (`DR Asset / CR Expense`) and optional **Transfer Fee** (`DR Expense / CR FromAccount`) inside `QuickTransactionDialog`.
+  - Blocked posting into archived accounts (`LEDGER_ACCOUNT_ARCHIVED`) and blocked mutating/voiding system `OPENING` or `REVERSAL` entries (`LEDGER_SYSTEM_ENTRY_LOCKED`) in `LedgerService`.
+  - Hardened `CategoryService` with full ancestor cycle detection, parent-child `Kind` matching, kind-change lock when in use, and `audit_logs` on Create/Update/Delete.
+- **Migration `0004_debt_days_and_investment_lots.sql`, Debt 1–31, Savings & Crypto Precision:**
+  - Relaxed `debt_profiles.statement_day` and `due_day` from `1..28` to `1..31` (auto-clamped per month), added `investment_trades` table (strictly `INTEGER`/`TEXT`), added `IsUnpayable` payoff detection, set `MinimumPaymentMinor = 0` on paid-off cards, preserved credit overpayments in `AvailableCreditMinor`, auto-created `EXPENSE` offset accounts for debt interest, and logged debt payments to `audit_logs`.
+  - Updated `AssetService` to compute expected savings interest from live `CurrentBalanceMinor`, prevented `UpsertSavingsProfileAsync` from resurrecting `SETTLED` profiles, and increased investment/crypto quantity precision to **8 decimal places** (`0.########`).
+- **Budgets, Forecast, Financial Health & VN Bank Statement Import:**
+  - Added parent-child category tree rollup (without double-counting dedicated child envelopes), future-month `DayOfMonth = 0`, and non-negative burn-rate clamping in `BudgetService`.
+  - Added maturing savings cashflows, Month-0 remaining-flow projection (eliminating double-counting), and `WriteGate` synchronization in `ForecastService`.
+  - Improved `FinancialHealthService` Runway (completed-months average + negative liquid clamp), DTI (active positive-balance debts + 3-month completed income fallback), and Net Worth 6-month curve (preserving refund net cashflow).
+  - Upgraded `StatementImportService` with RFC-4180 multiline CSV parsing, UTF-16/Win-1258/Win-1252 encoding detection, raw `decimal` XLSX number extraction, parenthesized negative amounts `(500,000)`, currency suffixes (`VND`/`đ`/`USD`), timestamped dates, and per-rule regex error isolation.
+  - Upgraded `SmartAmountParser` to support VN decimal commas on USD (`"10,50"`), reject ambiguous VND decimals (`"1.5"`), and support `"x"`/`"X"` multipliers (`"50k x 2"`).
+- **Fluent UI Motion, WCAG AA Contrast, Charts, Smart Inputs & 100% Icon A11y:**
+  - Added GPU `ScalarTransition`/`Vector3Transition` slide-in/out + `Esc`/focus handling on `AsymmetricSplitView`, GPU Composition pulse animation on `SkeletonBlock` (respecting `IsReducedMotion`), and maximized window restore in `MainWindow`.
+  - Upgraded `LedgerPrimaryButtonStyle` (`#047857`) & `LedgerDangerButtonStyle` (`#BE123C`) to WCAG AA contrast with `ControlTemplate` `VisualStateManager` states; fixed `ErrorState` wrapping, `SettingsPage` double-scroll/shortcuts/restore cache invalidation, `AppLock` live countdown, `Logs`/`PaginationBar` cached-frame lifecycle, `Dashboard` full Privacy Mask (hiding progress bars & charts), `Accounts`/`Budgets` dynamic `BaseCurrency`, and `PlaceholderPage` fallback CTA.
+  - Polished all 4 native Canvas charts (deduplicated `ActualThemeChanged`, rounded `AllocationBarChart` ends, `ForecastLineChart` Y-axis ticks & 20×20 hit targets, localized empty hints), fixed `SmartDateInput`/`SmartMonthInput`/`SmartNumberInput`/`LoadingButton`, added `Clipboard.Flush()` on `ErrorFallbackPage`, and achieved **100% `AutomationProperties.Name` coverage** (`a11yMissing=0`) on all icon buttons.
+- **Security Hardening & Concurrency:**
+  - Hardened `SafePathValidator` against UNC (`\\server\share`), Win32 device (`\\.\`), drive-relative (`C:foo`), multi-dot reserved names (`CON.tar.gz`), and `ReparsePoint` symlinks/junctions.
+  - Added HTTPS GitHub host allowlist and pre-launch SHA-256 re-verification (anti-TOCTOU) in `AppUpdateService`; single-row lookup + decrypted SHA-256 verification in `ReceiptVaultService`; recursive `StructureValue`/`SequenceValue`/exception masking in `SensitiveDataMasker`; `Volatile.Read`/`Volatile.Write` in `SettingsStore` and disposal-safe `BackgroundTaskRunner`.
+- **Verification:** **139/139 tests PASS** (`5` Architecture, `108` Unit, `26` Integration), `Release win-x64` build `0 Warning, 0 Error`, `vi=738 / en=738` i18n parity.
+
 ## [1.3.2] - 2026-12-31
 
 ### Vault Creation, UI/UX Stability & In-App Release Notes

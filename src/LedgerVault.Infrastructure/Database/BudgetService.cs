@@ -49,10 +49,11 @@ public sealed class BudgetService(
             }
 
             var daysInMonth = DateTime.DaysInMonth(monthStart.Year, monthStart.Month);
-            var today = DateOnly.FromDateTime(DateTime.UtcNow);
-            var dayOfMonth = (today.Year == monthStart.Year && today.Month == monthStart.Month)
-                ? Math.Clamp(today.Day, 1, daysInMonth)
-                : daysInMonth;
+            var today = DateOnly.FromDateTime(DateTime.Now);
+            var currentMonthStart = new DateOnly(today.Year, today.Month, 1);
+            var dayOfMonth = monthStart > currentMonthStart
+                ? 0
+                : (monthStart == currentMonthStart ? Math.Clamp(today.Day, 1, daysInMonth) : daysInMonth);
 
             var spentByCategory = new Dictionary<string, long>(StringComparer.Ordinal);
             await using (var spentCmd = conn.CreateCommand())
@@ -78,8 +79,13 @@ public sealed class BudgetService(
             }
 
             var catMap = catRes.Value.ToDictionary(c => c.Id, c => c.Name, StringComparer.Ordinal);
+            var childrenByParent = catRes.Value
+                .Where(c => !string.IsNullOrWhiteSpace(c.ParentId))
+                .GroupBy(c => c.ParentId!, StringComparer.Ordinal)
+                .ToDictionary(g => g.Key, g => g.Select(x => x.Id).ToList(), StringComparer.Ordinal);
+
+            var rawEnvelopes = new List<(string EnvId, string CatId, long Allocated, bool Rollover, long Carry)>();
             var allocatedIds = new HashSet<string>(StringComparer.Ordinal);
-            var envelopes = new List<BudgetEnvelopeStatus>();
 
             await using (var envCmd = conn.CreateCommand())
             {
@@ -93,36 +99,70 @@ public sealed class BudgetService(
                 await using var r = await envCmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 while (await r.ReadAsync(ct).ConfigureAwait(false))
                 {
-                    var envId = r.GetString(0);
                     var catId = r.GetString(1);
-                    var allocated = r.GetInt64(2);
-                    var rollover = r.GetInt32(3) == 1;
-                    var carry = r.GetInt64(4);
-                    var effective = Math.Max(0L, allocated + carry);
-                    var spent = spentByCategory.GetValueOrDefault(catId, 0L);
-                    var remaining = effective - spent;
-                    var dailyBurn = dayOfMonth > 0 ? (long)Math.Round(spent / (decimal)dayOfMonth, MidpointRounding.AwayFromZero) : 0L;
-                    var projected = dailyBurn * daysInMonth;
-                    var pct = effective > 0 ? Math.Round(spent * 100m / effective, 1, MidpointRounding.AwayFromZero) : (spent > 0 ? 100m : 0m);
-                    var alert = pct >= 100m ? "OverBudget" : pct >= 80m ? "Warning" : "Normal";
-
                     allocatedIds.Add(catId);
-                    envelopes.Add(new BudgetEnvelopeStatus(
-                        EnvelopeId: envId,
-                        MonthKey: monthKey,
-                        CategoryId: catId,
-                        CategoryName: catMap.GetValueOrDefault(catId, catId),
-                        AllocatedMinor: allocated,
-                        RolloverEnabled: rollover,
-                        RolloverCarryMinor: carry,
-                        EffectiveBudgetMinor: effective,
-                        SpentMinor: spent,
-                        RemainingMinor: remaining,
-                        DailyBurnRateMinor: dailyBurn,
-                        ProjectedMonthEndMinor: projected,
-                        UsagePercent: pct,
-                        AlertLevel: alert));
+                    rawEnvelopes.Add((r.GetString(0), catId, r.GetInt64(2), r.GetInt32(3) == 1, r.GetInt64(4)));
                 }
+            }
+
+            long ResolveCategoryTreeSpend(string rootCatId)
+            {
+                var total = spentByCategory.GetValueOrDefault(rootCatId, 0L);
+                var stack = new Stack<string>();
+                if (childrenByParent.TryGetValue(rootCatId, out var directChildren))
+                {
+                    foreach (var child in directChildren) stack.Push(child);
+                }
+
+                var visited = new HashSet<string>(StringComparer.Ordinal) { rootCatId };
+                while (stack.Count > 0)
+                {
+                    var cur = stack.Pop();
+                    if (!visited.Add(cur)) continue;
+                    // Skip child subtrees that have their own dedicated envelope to avoid double-counting
+                    if (allocatedIds.Contains(cur)) continue;
+
+                    total += spentByCategory.GetValueOrDefault(cur, 0L);
+                    if (childrenByParent.TryGetValue(cur, out var grandChildren))
+                    {
+                        foreach (var gc in grandChildren) stack.Push(gc);
+                    }
+                }
+
+                return total;
+            }
+
+            var envelopes = new List<BudgetEnvelopeStatus>(rawEnvelopes.Count);
+            foreach (var (envId, catId, allocated, rollover, carry) in rawEnvelopes)
+            {
+                var effective = Math.Max(0L, allocated + carry);
+                var spent = ResolveCategoryTreeSpend(catId);
+                var remaining = effective - spent;
+                var clampedSpentForBurn = Math.Max(0L, spent);
+                var dailyBurn = dayOfMonth > 0
+                    ? (long)Math.Round(clampedSpentForBurn / (decimal)dayOfMonth, MidpointRounding.AwayFromZero)
+                    : 0L;
+                var projected = dayOfMonth > 0 ? dailyBurn * daysInMonth : 0L;
+                var pct = effective > 0
+                    ? Math.Round(clampedSpentForBurn * 100m / effective, 1, MidpointRounding.AwayFromZero)
+                    : (clampedSpentForBurn > 0 ? 100m : 0m);
+                var alert = pct >= 100m ? "OverBudget" : pct >= 80m ? "Warning" : "Normal";
+
+                envelopes.Add(new BudgetEnvelopeStatus(
+                    EnvelopeId: envId,
+                    MonthKey: monthKey,
+                    CategoryId: catId,
+                    CategoryName: catMap.GetValueOrDefault(catId, catId),
+                    AllocatedMinor: allocated,
+                    RolloverEnabled: rollover,
+                    RolloverCarryMinor: carry,
+                    EffectiveBudgetMinor: effective,
+                    SpentMinor: spent,
+                    RemainingMinor: remaining,
+                    DailyBurnRateMinor: dailyBurn,
+                    ProjectedMonthEndMinor: projected,
+                    UsagePercent: pct,
+                    AlertLevel: alert));
             }
 
             var unallocated = catRes.Value.Where(c => !allocatedIds.Contains(c.Id)).ToList();

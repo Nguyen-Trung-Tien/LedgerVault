@@ -26,20 +26,28 @@
         </Grid>
 
         <!-- Overlay Drawer (used in Compact/Narrow when CompactMode == OverlayDrawer) -->
-        <Grid x:Name="OverlayHost" Visibility="Collapsed">
+        <Grid x:Name="OverlayHost" Visibility="Collapsed" PreviewKeyDown="OnOverlayPreviewKeyDown">
             <Border x:Name="OverlayBackdrop"
                     Background="{ThemeResource Brush.Overlay.Scrim}"
-                    Tapped="OnOverlayBackdropTapped" />
+                    Opacity="0"
+                    Tapped="OnOverlayBackdropTapped">
+                <Border.OpacityTransition>
+                    <ScalarTransition Duration="0:0:0.18" />
+                </Border.OpacityTransition>
+            </Border>
 
             <Border x:Name="OverlayDrawerBorder"
                     Style="{StaticResource ObsidianSurfaceL3Style}"
-                    Translation="0,0,24"
+                    Translation="40,0,24"
                     HorizontalAlignment="Right"
                     VerticalAlignment="Stretch"
                     Width="380"
                     MaxWidth="440"
                     Margin="12"
                     Padding="0">
+                <Border.TranslationTransition>
+                    <Vector3Transition Duration="0:0:0.22" />
+                </Border.TranslationTransition>
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -57,7 +65,8 @@
                         <TextBlock x:Name="DrawerTitleBlock"
                                    Style="{StaticResource SectionTitleTextStyle}"
                                    VerticalAlignment="Center" />
-                        <Button Grid.Column="1"
+                        <Button x:Name="CloseDrawerButton"
+                                Grid.Column="1"
                                 Style="{StaticResource LedgerButtonStyle}"
                                 MinHeight="28"
                                 Padding="8,2"

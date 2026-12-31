@@ -11,7 +11,7 @@
     <layout:AdaptivePageShell x:Name="PageShell" FillViewport="True">
         <layout:AdaptivePageShell.HeaderActions>
             <layout:ResponsiveWrapPanel HorizontalSpacing="8" VerticalSpacing="8">
-                <Button Style="{StaticResource LedgerButtonStyle}" Command="{x:Bind ViewModel.PreviousMonthCommand}">
+                <Button Style="{StaticResource LedgerButtonStyle}" Command="{x:Bind ViewModel.PreviousMonthCommand}" AutomationProperties.Name="Previous month">
                     <FontIcon Glyph="&#xE76B;" FontSize="12" />
                 </Button>
                 <Button x:Name="MonthPickerButton"
@@ -33,7 +33,7 @@
                                    FontWeight="SemiBold" />
                     </StackPanel>
                 </Button>
-                <Button Style="{StaticResource LedgerButtonStyle}" Command="{x:Bind ViewModel.NextMonthCommand}">
+                <Button Style="{StaticResource LedgerButtonStyle}" Command="{x:Bind ViewModel.NextMonthCommand}" AutomationProperties.Name="Next month">
                     <FontIcon Glyph="&#xE76C;" FontSize="12" />
                 </Button>
                 <Button Style="{StaticResource LedgerButtonStyle}" Command="{x:Bind ViewModel.RolloverToNextMonthCommand}">
@@ -128,6 +128,7 @@
                                                                     MinHeight="26" Height="26" MinWidth="28" Padding="0"
                                                                     Tag="{x:Bind}"
                                                                     Click="OnDeleteEnvelopeClick"
+                                                                    AutomationProperties.Name="Delete budget envelope"
                                                                     ToolTipService.ToolTip="Xóa phong bì ngân sách">
                                                                 <FontIcon Glyph="&#xE74D;" FontSize="11.5" />
                                                             </Button>

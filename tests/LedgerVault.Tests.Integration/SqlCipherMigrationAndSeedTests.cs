@@ -35,8 +35,8 @@ public sealed class SqlCipherMigrationAndSeedTests : IDisposable
         Assert.NotNull(bootResult.Value);
         Assert.True(bootResult.Value.IsSqlCipherEncrypted);
         Assert.Equal("wal", bootResult.Value.JournalMode, ignoreCase: true);
-        Assert.Equal(3, bootResult.Value.SchemaVersion);
-        Assert.Equal(3, bootResult.Value.AppliedMigrationsCount);
+        Assert.Equal(4, bootResult.Value.SchemaVersion);
+        Assert.Equal(4, bootResult.Value.AppliedMigrationsCount);
 
         // 2. Double-check SQLite header is NOT plaintext "SQLite format 3"
         Assert.True(DatabaseBootstrapper.IsDatabaseEncrypted(paths.GetVaultDatabasePath(vaultId)));

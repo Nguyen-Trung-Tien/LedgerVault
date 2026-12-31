@@ -737,6 +737,10 @@ public sealed partial class MainWindow : Window
         var y = isVisible ? saved.Y : workArea.Y + (workArea.Height - height) / 2;
 
         _appWindow.MoveAndResize(new RectInt32(x, y, width, height));
+        if (saved.IsMaximized && _appWindow.Presenter is OverlappedPresenter overlapped)
+        {
+            overlapped.Maximize();
+        }
         _themeService.ApplyTheme(RootGrid, _settingsService.Current.ThemeMode);
         _loc.SetLanguage(_settingsService.Current.Language);
     }
@@ -1039,7 +1043,11 @@ public sealed partial class MainWindow : Window
             {
                 _currentTag = "settings";
                 SyncNavSelection("settings");
-                ContentFrame.Navigate(typeof(SettingsPage), "vaults:create");
+                var reduced = App.Services.GetService<MotionPreferences>()?.IsReducedMotion ?? false;
+                Microsoft.UI.Xaml.Media.Animation.NavigationTransitionInfo navTransition = reduced
+                    ? new Microsoft.UI.Xaml.Media.Animation.SuppressNavigationTransitionInfo()
+                    : new Microsoft.UI.Xaml.Media.Animation.EntranceNavigationTransitionInfo();
+                ContentFrame.Navigate(typeof(SettingsPage), "vaults:create", navTransition);
             }
         };
         flyout.Items.Add(createItem);
@@ -1055,7 +1063,11 @@ public sealed partial class MainWindow : Window
             {
                 _currentTag = "settings";
                 SyncNavSelection("settings");
-                ContentFrame.Navigate(typeof(SettingsPage), "vaults");
+                var reduced = App.Services.GetService<MotionPreferences>()?.IsReducedMotion ?? false;
+                Microsoft.UI.Xaml.Media.Animation.NavigationTransitionInfo navTransition = reduced
+                    ? new Microsoft.UI.Xaml.Media.Animation.SuppressNavigationTransitionInfo()
+                    : new Microsoft.UI.Xaml.Media.Animation.EntranceNavigationTransitionInfo();
+                ContentFrame.Navigate(typeof(SettingsPage), "vaults", navTransition);
             }
         };
         flyout.Items.Add(manageItem);

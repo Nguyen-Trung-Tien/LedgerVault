@@ -33,6 +33,21 @@ public sealed class AppUpdateService(
 
     private readonly bool _ownsHttpClient = httpClient is null;
     private readonly HttpClient _httpClient = httpClient ?? CreateHttpClient();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _verifiedHashes = new(StringComparer.OrdinalIgnoreCase);
+
+    public static bool IsAllowedUpdateHost(Uri uri)
+    {
+        if (!string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var host = uri.Host;
+        return string.Equals(host, "github.com", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(host, "api.github.com", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(host, "objects.githubusercontent.com", StringComparison.OrdinalIgnoreCase)
+            || host.EndsWith(".githubusercontent.com", StringComparison.OrdinalIgnoreCase);
+    }
 
     private static HttpClient CreateHttpClient()
     {
@@ -266,9 +281,9 @@ public sealed class AppUpdateService(
             return ErrorCatalog.Fail<string>(ErrorCodes.ValidationRequired);
         }
 
-        // Enforce HTTPS only for update payloads.
+        // Enforce HTTPS + GitHub host allowlist for update payloads.
         if (!Uri.TryCreate(update.InstallerDownloadUrl, UriKind.Absolute, out var installerUri) ||
-            !string.Equals(installerUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+            !IsAllowedUpdateHost(installerUri))
         {
             return ErrorCatalog.Fail<string>(ErrorCodes.IoPathTraversal);
         }
@@ -277,7 +292,7 @@ public sealed class AppUpdateService(
         if (!string.IsNullOrWhiteSpace(update.Sha256ChecksumUrl))
         {
             if (!Uri.TryCreate(update.Sha256ChecksumUrl, UriKind.Absolute, out checksumUri) ||
-                !string.Equals(checksumUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+                !IsAllowedUpdateHost(checksumUri))
             {
                 return ErrorCatalog.Fail<string>(ErrorCodes.IoPathTraversal);
             }
@@ -359,6 +374,10 @@ public sealed class AppUpdateService(
             }
 
             File.Move(tempPath, destinationPath, overwrite: true);
+            if (!string.IsNullOrWhiteSpace(expectedHash))
+            {
+                _verifiedHashes[Path.GetFullPath(destinationPath)] = expectedHash;
+            }
             logger.LogInformation("Downloaded update installer ready: {FileName}.", safeFileName);
             return Result<string>.Ok(destinationPath);
         }
@@ -398,6 +417,15 @@ public sealed class AppUpdateService(
         if (!File.Exists(verifiedInstallerPath))
         {
             return ErrorCatalog.Fail<Unit>(ErrorCodes.IoFileNotFound);
+        }
+
+        // Anti-TOCTOU: re-verify SHA-256 immediately before launching installer if hash was recorded
+        if (_verifiedHashes.TryGetValue(Path.GetFullPath(verifiedInstallerPath), out var expectedSha)
+            && !VerifySha256(verifiedInstallerPath, expectedSha))
+        {
+            TryDelete(verifiedInstallerPath);
+            logger.LogError("Installer SHA-256 re-verification failed immediately before launch.");
+            return ErrorCatalog.Fail<Unit>(ErrorCodes.CryptoDecryptFailed);
         }
 
         // 1. Safely flush SQLite WAL and clear all connection pools.

@@ -9,8 +9,35 @@ using Microsoft.UI.Xaml.Navigation;
 
 namespace LedgerVault.App.WinUI.Views;
 
-public sealed partial class SettingsPage : Page
+public sealed partial class SettingsPage : Page, IPageShortcutTarget
 {
+    public void OnSaveShortcut()
+    {
+        if (_activeSection == "general")
+        {
+            OnSaveGeneralClick(this, new RoutedEventArgs());
+        }
+    }
+
+    public void OnFocusSearchShortcut()
+    {
+        if (_activeSection == "logs" && LogsFrame.Content is IPageShortcutTarget logsTarget)
+        {
+            logsTarget.OnFocusSearchShortcut();
+        }
+    }
+
+    public void OnRefreshShortcut()
+    {
+        if (_activeSection == "logs" && LogsFrame.Content is IPageShortcutTarget logsTarget)
+        {
+            logsTarget.OnRefreshShortcut();
+        }
+        else
+        {
+            _ = ViewModel.LoadAsync();
+        }
+    }
     private sealed record SettingsSnapshot(
         string Language,
         string ThemeMode,
@@ -52,6 +79,8 @@ public sealed partial class SettingsPage : Page
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
+        ActualThemeChanged -= OnActualThemeChanged;
+        ActualThemeChanged += OnActualThemeChanged;
         ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
         ViewModel.PropertyChanged += OnViewModelPropertyChanged;
         _loc.LanguageChanged -= OnLanguageChanged;
@@ -107,8 +136,12 @@ public sealed partial class SettingsPage : Page
     {
         ViewModel.PropertyChanged -= OnViewModelPropertyChanged;
         _loc.LanguageChanged -= OnLanguageChanged;
+        ActualThemeChanged -= OnActualThemeChanged;
         _dirtyStateService.Clear(DirtyKey);
     }
+
+    private void OnActualThemeChanged(FrameworkElement sender, object args) =>
+        DispatcherQueue.TryEnqueue(UpdatePinLockUi);
 
     protected override void OnNavigatedTo(NavigationEventArgs e)
     {

@@ -107,12 +107,7 @@ public sealed class StatementImportService(
                 }
 
                 var delimiter = string.IsNullOrEmpty(mapping.Delimiter) ? ',' : mapping.Delimiter[0];
-                var lines = text.Split(["\r\n", "\n"], StringSplitOptions.RemoveEmptyEntries);
-                rawTable = new List<IReadOnlyList<string>>(lines.Length);
-                foreach (var line in lines)
-                {
-                    rawTable.Add(SplitCsvLine(line, delimiter));
-                }
+                rawTable = ParseCsvDocument(text, delimiter);
             }
         }
         catch (IOException ex)
@@ -198,7 +193,7 @@ public sealed class StatementImportService(
                 ? cols[mapping.RefCodeColumnIndex.Value].Trim()
                 : null;
 
-            if (!TryParseFlexibleDate(rawDate, out var parsedDate))
+            if (!TryParseFlexibleDate(rawDate, null, out var parsedDate))
             {
                 errCount++;
                 rows.Add(new ImportPreviewRow(i + 1, rawDate, desc, 0, currency, string.Empty, false, null, null, "Import.Error.InvalidDate"));
@@ -848,9 +843,19 @@ public sealed class StatementImportService(
             return false;
         }
 
-        var cleaned = raw.Trim()
+        var trimmed = raw.Trim();
+        var isParenNegative = trimmed.StartsWith('(') && trimmed.EndsWith(')');
+        if (isParenNegative)
+        {
+            trimmed = trimmed[1..^1].Trim();
+        }
+
+        var cleaned = trimmed
             .Replace(" ", string.Empty, StringComparison.Ordinal)
+            .Replace("VND", string.Empty, StringComparison.OrdinalIgnoreCase)
+            .Replace("USD", string.Empty, StringComparison.OrdinalIgnoreCase)
             .Replace("₫", string.Empty, StringComparison.Ordinal)
+            .Replace("đ", string.Empty, StringComparison.OrdinalIgnoreCase)
             .Replace("$", string.Empty, StringComparison.Ordinal);
 
         if (decimalSeparator == ",")
@@ -865,11 +870,21 @@ public sealed class StatementImportService(
             cleaned = cleaned.Replace(",", string.Empty, StringComparison.Ordinal);
         }
 
-        return decimal.TryParse(
-            cleaned,
-            NumberStyles.Number | NumberStyles.AllowLeadingSign,
-            CultureInfo.InvariantCulture,
-            out amount);
+        if (!decimal.TryParse(
+                cleaned,
+                NumberStyles.Number | NumberStyles.AllowLeadingSign,
+                CultureInfo.InvariantCulture,
+                out amount))
+        {
+            return false;
+        }
+
+        if (isParenNegative && amount > 0m)
+        {
+            amount = -amount;
+        }
+
+        return true;
     }
 
     public static Result<bool> EvaluateRule(AutoRule rule, string description, long amountMinor, string? refCode = null)
@@ -877,7 +892,7 @@ public sealed class StatementImportService(
         var subject = rule.MatchField switch
         {
             MatchField.Amount => amountMinor.ToString(CultureInfo.InvariantCulture),
-            MatchField.RefCode => refCode ?? description,
+            MatchField.RefCode => refCode ?? string.Empty,
             _ => description
         };
 
@@ -898,6 +913,10 @@ public sealed class StatementImportService(
                 catch (RegexMatchTimeoutException)
                 {
                     return Result<bool>.Fail(ErrorCodes.ImportRegexTimeout, ErrorI18nKeys.ImportRegexTimeout);
+                }
+                catch (ArgumentException)
+                {
+                    return Result<bool>.Ok(false);
                 }
 
             case MatchOperator.Range:
@@ -943,15 +962,30 @@ public sealed class StatementImportService(
 
     private static Encoding ResolveEncoding(byte[] bytes, string? encodingName)
     {
-        // Detect UTF-8 BOM first.
+        // Detect BOMs first (UTF-8, UTF-16 LE, UTF-16 BE).
         if (bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
         {
             return Encoding.UTF8;
         }
 
+        if (bytes.Length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE)
+        {
+            return Encoding.Unicode;
+        }
+
+        if (bytes.Length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF)
+        {
+            return Encoding.BigEndianUnicode;
+        }
+
         if (string.Equals(encodingName, "windows-1258", StringComparison.OrdinalIgnoreCase))
         {
             return Encoding.GetEncoding(1258);
+        }
+
+        if (string.Equals(encodingName, "windows-1252", StringComparison.OrdinalIgnoreCase))
+        {
+            return Encoding.GetEncoding(1252);
         }
 
         return Encoding.UTF8;
@@ -982,6 +1016,10 @@ public sealed class StatementImportService(
                 {
                     cellText = cell.GetDateTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
                 }
+                else if (cell.DataType == XLDataType.Number)
+                {
+                    cellText = cell.GetValue<decimal>().ToString(CultureInfo.InvariantCulture);
+                }
                 else
                 {
                     cellText = cell.GetFormattedString().Trim();
@@ -1003,13 +1041,39 @@ public sealed class StatementImportService(
         return rows;
     }
 
-    private static bool TryParseFlexibleDate(string raw, out string isoDate)
+    private static bool TryParseFlexibleDate(string raw, string? preferredFormat, out string isoDate)
     {
-        string[] formats = ["yyyy-MM-dd", "dd/MM/yyyy", "MM/dd/yyyy", "dd-MM-yyyy", "yyyy/MM/dd"];
-        if (DateOnly.TryParseExact(raw, formats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)
-            || DateOnly.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.None, out d))
+        if (!string.IsNullOrWhiteSpace(preferredFormat))
+        {
+            if (DateOnly.TryParseExact(raw, preferredFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var prefD))
+            {
+                isoDate = prefD.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                return true;
+            }
+            if (DateTime.TryParseExact(raw, preferredFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var prefDt))
+            {
+                isoDate = DateOnly.FromDateTime(prefDt).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                return true;
+            }
+        }
+
+        string[] dateFormats = ["yyyy-MM-dd", "dd/MM/yyyy", "d/M/yyyy", "MM/dd/yyyy", "dd-MM-yyyy", "yyyy/MM/dd"];
+        if (DateOnly.TryParseExact(raw, dateFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var d))
         {
             isoDate = d.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            return true;
+        }
+
+        string[] dateTimeFormats =
+        [
+            "dd/MM/yyyy HH:mm:ss", "dd/MM/yyyy HH:mm", "d/M/yyyy HH:mm:ss", "d/M/yyyy HH:mm",
+            "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm", "yyyy-MM-ddTHH:mm:ss",
+            "dd-MM-yyyy HH:mm:ss", "dd-MM-yyyy HH:mm", "MM/dd/yyyy HH:mm:ss"
+        ];
+        if (DateTime.TryParseExact(raw, dateTimeFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt)
+            || DateOnly.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.None, out d))
+        {
+            isoDate = (dt != default ? DateOnly.FromDateTime(dt) : d).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
             return true;
         }
 
@@ -1017,39 +1081,80 @@ public sealed class StatementImportService(
         return false;
     }
 
-    private static List<string> SplitCsvLine(string line, char delimiter)
+    /// <summary>
+    /// RFC-4180 compliant CSV parser supporting multiline quoted fields and escaped quotes ("").
+    /// </summary>
+    public static List<IReadOnlyList<string>> ParseCsvDocument(string text, char delimiter)
     {
-        var result = new List<string>();
-        var sb = new StringBuilder();
+        var rows = new List<IReadOnlyList<string>>();
+        var currentRow = new List<string>();
+        var field = new StringBuilder();
         var inQuotes = false;
 
-        for (var i = 0; i < line.Length; i++)
+        for (var i = 0; i < text.Length; i++)
         {
-            var ch = line[i];
-            if (ch == '"')
+            var ch = text[i];
+            if (inQuotes)
             {
-                if (inQuotes && i + 1 < line.Length && line[i + 1] == '"')
+                if (ch == '"')
                 {
-                    sb.Append('"');
-                    i++;
+                    if (i + 1 < text.Length && text[i + 1] == '"')
+                    {
+                        field.Append('"');
+                        i++;
+                    }
+                    else
+                    {
+                        inQuotes = false;
+                    }
                 }
                 else
                 {
-                    inQuotes = !inQuotes;
+                    field.Append(ch);
                 }
-            }
-            else if (ch == delimiter && !inQuotes)
-            {
-                result.Add(sb.ToString());
-                sb.Clear();
             }
             else
             {
-                sb.Append(ch);
+                if (ch == '"')
+                {
+                    inQuotes = true;
+                }
+                else if (ch == delimiter)
+                {
+                    currentRow.Add(field.ToString());
+                    field.Clear();
+                }
+                else if (ch == '\r' || ch == '\n')
+                {
+                    if (ch == '\r' && i + 1 < text.Length && text[i + 1] == '\n')
+                    {
+                        i++;
+                    }
+
+                    currentRow.Add(field.ToString());
+                    field.Clear();
+                    if (currentRow.Any(c => !string.IsNullOrWhiteSpace(c)))
+                    {
+                        rows.Add(currentRow);
+                    }
+                    currentRow = [];
+                }
+                else
+                {
+                    field.Append(ch);
+                }
             }
         }
 
-        result.Add(sb.ToString());
-        return result;
+        if (field.Length > 0 || currentRow.Count > 0)
+        {
+            currentRow.Add(field.ToString());
+            if (currentRow.Any(c => !string.IsNullOrWhiteSpace(c)))
+            {
+                rows.Add(currentRow);
+            }
+        }
+
+        return rows;
     }
 }

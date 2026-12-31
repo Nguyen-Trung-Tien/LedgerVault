@@ -99,11 +99,46 @@ public static class SmartAmountParser
         amountMinor = 0;
         if (isZeroDecimal)
         {
+            // Reject ambiguous fractional decimals on zero-decimal currencies (e.g. "1.5" or "10,5" on VND).
+            // Allow valid thousands-grouped integers like "1.500.000" or "50,000".
+            var lastSepIdx = Math.Max(input.LastIndexOf('.'), input.LastIndexOf(','));
+            if (lastSepIdx >= 0)
+            {
+                var trailingDigits = input[(lastSepIdx + 1)..];
+                if (trailingDigits.Length is 1 or 2 && trailingDigits.All(char.IsDigit))
+                {
+                    return false;
+                }
+            }
+
             var digits = new string(input.Where(char.IsDigit).ToArray());
             return digits.Length > 0 && long.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out amountMinor);
         }
 
-        var cleaned = input.Replace(",", string.Empty, StringComparison.Ordinal);
+        string cleaned;
+        var lastComma = input.LastIndexOf(',');
+        var lastDot = input.LastIndexOf('.');
+        if (lastComma >= 0 && lastDot >= 0)
+        {
+            // Both separators present: rightmost is decimal, the other is thousands separator
+            cleaned = lastDot > lastComma
+                ? input.Replace(",", string.Empty, StringComparison.Ordinal)
+                : input.Replace(".", string.Empty, StringComparison.Ordinal).Replace(',', '.');
+        }
+        else if (lastComma >= 0)
+        {
+            var commaCount = input.Count(c => c == ',');
+            var trailing = input[(lastComma + 1)..];
+            // Single comma with 1-2 trailing digits (e.g. "10,50" or "10,5") is a VN/EU decimal separator
+            cleaned = commaCount == 1 && trailing.Length is 1 or 2
+                ? input.Replace(',', '.')
+                : input.Replace(",", string.Empty, StringComparison.Ordinal);
+        }
+        else
+        {
+            cleaned = input;
+        }
+
         if (!decimal.TryParse(cleaned, NumberStyles.Number, CultureInfo.InvariantCulture, out var dec) || dec < 0m)
         {
             return false;
@@ -181,7 +216,7 @@ public static class SmartAmountParser
                 return false;
             }
 
-            while (_pos < _s.Length && (_s[_pos] is '*' or '/'))
+            while (_pos < _s.Length && (_s[_pos] is '*' or '/' or 'x' or 'X'))
             {
                 var op = _s[_pos++];
                 if (!TryParsePrimary(out var right))
@@ -191,7 +226,7 @@ public static class SmartAmountParser
 
                 try
                 {
-                    if (op == '*')
+                    if (op is '*' or 'x' or 'X')
                     {
                         left = checked(left * right);
                     }
@@ -305,18 +340,20 @@ public static class SmartAmountParser
             return TryApplyOptionalSuffix(ref value);
         }
 
+        private static bool IsSuffixLetter(char ch) => char.IsLetter(ch) && ch is not ('x' or 'X');
+
         private readonly bool HasSuffixAhead() =>
-            _pos < _s.Length && char.IsLetter(_s[_pos]);
+            _pos < _s.Length && IsSuffixLetter(_s[_pos]);
 
         private bool TryApplyOptionalSuffix(ref decimal value)
         {
-            if (_pos >= _s.Length || !char.IsLetter(_s[_pos]))
+            if (_pos >= _s.Length || !IsSuffixLetter(_s[_pos]))
             {
                 return true;
             }
 
             var start = _pos;
-            while (_pos < _s.Length && char.IsLetter(_s[_pos]))
+            while (_pos < _s.Length && IsSuffixLetter(_s[_pos]))
             {
                 _pos++;
             }

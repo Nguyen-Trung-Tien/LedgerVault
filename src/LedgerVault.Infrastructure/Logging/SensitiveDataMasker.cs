@@ -41,6 +41,22 @@ public static partial class SensitiveDataMasker
             return new ScalarValue(MaskText(text));
         }
 
+        if (value is StructureValue sv)
+        {
+            var maskedProps = sv.Properties
+                .Select(p => new LogEventProperty(p.Name, MaskPropertyValue(p.Name, p.Value)))
+                .ToList();
+            return new StructureValue(maskedProps, sv.TypeTag);
+        }
+
+        if (value is SequenceValue seq)
+        {
+            var maskedElems = seq.Elements
+                .Select(e => MaskPropertyValue(key, e))
+                .ToList();
+            return new SequenceValue(maskedElems);
+        }
+
         return value;
     }
 }
@@ -57,6 +73,15 @@ public sealed class SensitiveDataMaskingEnricher : ILogEventEnricher
             if (!ReferenceEquals(original, masked))
             {
                 logEvent.AddOrUpdateProperty(new LogEventProperty(key, masked));
+            }
+        }
+
+        if (logEvent.Exception is { Message: { Length: > 0 } exMsg })
+        {
+            var maskedEx = SensitiveDataMasker.MaskText(exMsg);
+            if (!string.Equals(maskedEx, exMsg, StringComparison.Ordinal))
+            {
+                logEvent.AddOrUpdateProperty(propertyFactory.CreateProperty("MaskedExceptionMessage", maskedEx));
             }
         }
     }

@@ -229,7 +229,8 @@ public sealed partial class SmartDateInput : UserControl
         }
 
         // Shorthand dd/MM or dd-MM (defaults to current year)
-        if (DateOnly.TryParseExact($"{text}/{DateTime.Now.Year}", ["dd/MM/yyyy", "d/M/yyyy"], CultureInfo.InvariantCulture, DateTimeStyles.None, out result))
+        var slashShorthand = text.Replace('-', '/');
+        if (DateOnly.TryParseExact($"{slashShorthand}/{DateTime.Now.Year}", ["dd/MM/yyyy", "d/M/yyyy"], CultureInfo.InvariantCulture, DateTimeStyles.None, out result))
         {
             return true;
         }

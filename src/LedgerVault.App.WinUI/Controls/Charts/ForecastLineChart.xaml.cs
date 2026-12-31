@@ -20,12 +20,11 @@ public sealed partial class ForecastLineChart : UserControl
 
     public static readonly DependencyProperty EmptyTextProperty = DependencyProperty.Register(
         nameof(EmptyText), typeof(string), typeof(ForecastLineChart),
-        new PropertyMetadata("No forecast points.", OnDataChanged));
+        new PropertyMetadata(string.Empty, OnDataChanged));
 
     public ForecastLineChart()
     {
         InitializeComponent();
-        ActualThemeChanged += (_, _) => Render();
     }
 
     public IReadOnlyList<ForecastChartPoint>? Points
@@ -66,7 +65,11 @@ public sealed partial class ForecastLineChart : UserControl
 
         if (data is null || data.Count < 2 || w < 80 || h < 70)
         {
-            EmptyHint.Text = EmptyText;
+            EmptyHint.Text = string.IsNullOrWhiteSpace(EmptyText)
+                ? Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions
+                    .GetService<Services.LocalizationService>(App.Services)?
+                    .GetString("Charts.ForecastEmpty", "Chưa có dữ liệu dự báo.") ?? "Chưa có dữ liệu dự báo."
+                : EmptyText;
             EmptyHint.Visibility = data is null || data.Count < 2 ? Visibility.Visible : Visibility.Collapsed;
             return;
         }
@@ -81,7 +84,7 @@ public sealed partial class ForecastLineChart : UserControl
             range = 1m;
         }
 
-        const double padLeft = 14;
+        const double padLeft = 58;
         const double padRight = 14;
         const double padTop = 14;
         const double padBottom = 26;
@@ -95,6 +98,36 @@ public sealed partial class ForecastLineChart : UserControl
         var warnBrush = ResolveBrush("Brush.Status.Warning");
         var dangerBrush = ResolveBrush("Brush.Status.Expense");
         var textBrush = ResolveBrush("Brush.Text.Secondary");
+
+        // Y-axis reference ticks (Max, Mid, Min)
+        var yTicks = new[] { maxVal, minVal + range / 2m, minVal };
+        foreach (var tickVal in yTicks)
+        {
+            var ty = MapY(tickVal);
+            PlotCanvas.Children.Add(new Line
+            {
+                X1 = padLeft,
+                X2 = w - padRight,
+                Y1 = ty,
+                Y2 = ty,
+                Stroke = gridBrush,
+                StrokeThickness = 1,
+                Opacity = 0.35
+            });
+
+            var yLbl = new TextBlock
+            {
+                Text = FormatCompactTick(tickVal),
+                FontSize = 10,
+                Foreground = textBrush,
+                Width = padLeft - 8,
+                TextAlignment = TextAlignment.Right
+            };
+            Microsoft.UI.Xaml.Documents.Typography.SetNumeralAlignment(yLbl, FontNumeralAlignment.Tabular);
+            Canvas.SetLeft(yLbl, 2);
+            Canvas.SetTop(yLbl, Math.Clamp(ty - 7, 0, Math.Max(0, h - padBottom - 12)));
+            PlotCanvas.Children.Add(yLbl);
+        }
 
         // Negative cash zone shading (below 0)
         if (minVal < 0m)
@@ -166,12 +199,24 @@ public sealed partial class ForecastLineChart : UserControl
             {
                 Width = 8,
                 Height = 8,
-                Fill = dotBrush
+                Fill = dotBrush,
+                IsHitTestVisible = false
             };
-            ToolTipService.SetToolTip(dot, data[i].TooltipText);
             Canvas.SetLeft(dot, pt.X - 4);
             Canvas.SetTop(dot, pt.Y - 4);
             PlotCanvas.Children.Add(dot);
+
+            // Expanded 20x20 transparent hit target so hovering data points is effortless
+            var hitTarget = new Ellipse
+            {
+                Width = 20,
+                Height = 20,
+                Fill = new SolidColorBrush(Microsoft.UI.Colors.Transparent)
+            };
+            ToolTipService.SetToolTip(hitTarget, data[i].TooltipText);
+            Canvas.SetLeft(hitTarget, pt.X - 10);
+            Canvas.SetTop(hitTarget, pt.Y - 10);
+            PlotCanvas.Children.Add(hitTarget);
 
             if (data.Count <= 7 || i % 2 == 0 || i == data.Count - 1)
             {
@@ -186,6 +231,16 @@ public sealed partial class ForecastLineChart : UserControl
                 PlotCanvas.Children.Add(lbl);
             }
         }
+    }
+
+    private static string FormatCompactTick(decimal value)
+    {
+        var abs = Math.Abs(value);
+        var sign = value < 0m ? "-" : string.Empty;
+        if (abs >= 1_000_000_000m) return $"{sign}{abs / 1_000_000_000m:0.#}B";
+        if (abs >= 1_000_000m) return $"{sign}{abs / 1_000_000m:0.#}M";
+        if (abs >= 1_000m) return $"{sign}{abs / 1_000m:0.#}K";
+        return $"{sign}{abs:0}";
     }
 
     private Brush ResolveBrush(string key) =>

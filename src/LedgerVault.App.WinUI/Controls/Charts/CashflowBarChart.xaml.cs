@@ -15,12 +15,11 @@ public sealed partial class CashflowBarChart : UserControl
 
     public static readonly DependencyProperty EmptyTextProperty = DependencyProperty.Register(
         nameof(EmptyText), typeof(string), typeof(CashflowBarChart),
-        new PropertyMetadata("No cashflow data yet.", OnDataChanged));
+        new PropertyMetadata(string.Empty, OnDataChanged));
 
     public CashflowBarChart()
     {
         InitializeComponent();
-        ActualThemeChanged += (_, _) => Render();
     }
 
     public IReadOnlyList<CashflowChartPoint>? Points
@@ -55,7 +54,11 @@ public sealed partial class CashflowBarChart : UserControl
 
         if (data is null || data.Count == 0 || w < 60 || h < 60)
         {
-            EmptyHint.Text = EmptyText;
+            EmptyHint.Text = string.IsNullOrWhiteSpace(EmptyText)
+                ? Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions
+                    .GetService<Services.LocalizationService>(App.Services)?
+                    .GetString("Charts.CashflowEmpty", "Chưa có dữ liệu dòng tiền.") ?? "Chưa có dữ liệu dòng tiền."
+                : EmptyText;
             EmptyHint.Visibility = data is null || data.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             return;
         }

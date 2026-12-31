@@ -215,11 +215,12 @@ public sealed partial class AccountsPage : Page, IPageShortcutTarget
         };
         ApplyStyleIfExists(typeCombo, "LedgerComboBoxStyle");
 
+        var defaultCurrency = string.Equals(ViewModel.BaseCurrency, "USD", StringComparison.OrdinalIgnoreCase) ? "USD" : "VND";
         var currencyCombo = new ComboBox
         {
             Header = _loc.GetString("Accounts.CurrencyHeader", "Currency"),
             ItemsSource = new[] { "VND", "USD" },
-            SelectedIndex = 0,
+            SelectedIndex = defaultCurrency == "USD" ? 1 : 0,
             HorizontalAlignment = HorizontalAlignment.Stretch
         };
         ApplyStyleIfExists(currencyCombo, "LedgerComboBoxStyle");
@@ -227,7 +228,7 @@ public sealed partial class AccountsPage : Page, IPageShortcutTarget
         var openingInput = new Controls.UI.CurrencyInput
         {
             Header = _loc.GetString("Accounts.OpeningBalanceHeaderVnd", "Số dư đầu kỳ"),
-            CurrencyCode = "VND"
+            CurrencyCode = defaultCurrency
         };
 
         var liquidCheck = new CheckBox
@@ -268,7 +269,7 @@ public sealed partial class AccountsPage : Page, IPageShortcutTarget
         {
             Header = _loc.GetString("Debts.Dialog.StatementDay", "Ngày chốt sao kê (1-28)"),
             Minimum = 1,
-            Maximum = 28,
+            Maximum = 31,
             DefaultValue = 20,
             IsInteger = true,
             Value = 20
@@ -277,7 +278,7 @@ public sealed partial class AccountsPage : Page, IPageShortcutTarget
         {
             Header = _loc.GetString("Debts.Dialog.DueDay", "Ngày đến hạn thanh toán (1-28)"),
             Minimum = 1,
-            Maximum = 28,
+            Maximum = 31,
             DefaultValue = 5,
             IsInteger = true,
             Value = 5
@@ -551,8 +552,8 @@ public sealed partial class AccountsPage : Page, IPageShortcutTarget
                     creditLimitInput.TryParseMinor(out var limitMinor);
                     minPayInput.TryParseMinor(out var minPayMinor);
                     var apr = aprBox.Value;
-                    var stmtDay = Math.Clamp(stmtDayBox.IntValue, 1, 28);
-                    var dueDay = Math.Clamp(dueDayBox.IntValue, 1, 28);
+                    var stmtDay = Math.Clamp(stmtDayBox.IntValue, 1, 31);
+                    var dueDay = Math.Clamp(dueDayBox.IntValue, 1, 31);
                     var totalInst = Math.Max(0, totalInstBox.IntValue);
 
                     var debtRes = await debtSvc.UpsertDebtProfileAsync(new UpsertDebtProfileRequest(
@@ -567,8 +568,10 @@ public sealed partial class AccountsPage : Page, IPageShortcutTarget
                         0));
                     if (!debtRes.IsSuccess && debtRes.Error is { } debtErr)
                     {
+                        args.Cancel = true;
                         inlineError.Message = _loc.GetErrorMessage(debtErr);
                         inlineError.IsOpen = true;
+                        return;
                     }
                 }
 
@@ -599,8 +602,10 @@ public sealed partial class AccountsPage : Page, IPageShortcutTarget
                         rollover));
                     if (!savRes.IsSuccess && savRes.Error is { } savErr)
                     {
+                        args.Cancel = true;
                         inlineError.Message = _loc.GetErrorMessage(savErr);
                         inlineError.IsOpen = true;
+                        return;
                     }
                 }
 

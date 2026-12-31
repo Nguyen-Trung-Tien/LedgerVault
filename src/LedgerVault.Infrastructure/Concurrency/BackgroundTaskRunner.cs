@@ -75,12 +75,26 @@ public sealed class BackgroundTaskRunner : IBackgroundTaskRunner, IDisposable
         {
             if (acquired)
             {
-                _concurrencyGate.Release();
+                try
+                {
+                    _concurrencyGate.Release();
+                }
+                catch (ObjectDisposedException)
+                {
+                    // Runner was disposed while this task was finishing.
+                }
             }
 
             if (_activeTasks.TryRemove(taskId, out var removed))
             {
-                removed.Dispose();
+                try
+                {
+                    removed.Dispose();
+                }
+                catch (ObjectDisposedException)
+                {
+                    // Already disposed by Dispose().
+                }
             }
         }
     }

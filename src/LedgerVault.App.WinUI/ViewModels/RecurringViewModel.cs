@@ -41,6 +41,7 @@ public sealed partial class RecurringViewModel : ObservableObject, IDisposable
     private readonly ToastNotificationService _toast;
     private string? _bootstrappedVaultId;
     private bool _hasLoadedOnce;
+    private bool _isMutating;
     private bool _disposed;
     private List<RecurringDisplayItem> _allRules = [];
 
@@ -81,13 +82,24 @@ public sealed partial class RecurringViewModel : ObservableObject, IDisposable
         _toast = toast;
         _privacyMask.MaskChanged += OnMaskChanged;
         _loc.LanguageChanged += OnExternalChanged;
-        _vaultService.ActiveVaultChanged += OnExternalChanged;
+        _vaultService.ActiveVaultChanged += OnActiveVaultChanged;
     }
 
     private void OnMaskChanged(object? sender, bool isMasked) =>
         UiThread.Run(() => { if (!_disposed) _ = LoadAsync(); });
     private void OnExternalChanged(object? sender, string value) =>
         UiThread.Run(() => { if (!_disposed) _ = LoadAsync(); });
+    private void OnActiveVaultChanged(object? sender, string vaultId) =>
+        UiThread.Run(() =>
+        {
+            if (!_disposed)
+            {
+                _hasLoadedOnce = false;
+                _bootstrappedVaultId = null;
+                CurrentPage = 1;
+                _ = LoadAsync();
+            }
+        });
 
     public void Dispose()
     {
@@ -96,7 +108,7 @@ public sealed partial class RecurringViewModel : ObservableObject, IDisposable
             _disposed = true;
             _privacyMask.MaskChanged -= OnMaskChanged;
             _loc.LanguageChanged -= OnExternalChanged;
-            _vaultService.ActiveVaultChanged -= OnExternalChanged;
+            _vaultService.ActiveVaultChanged -= OnActiveVaultChanged;
         }
     }
 
@@ -303,30 +315,56 @@ public sealed partial class RecurringViewModel : ObservableObject, IDisposable
 
     public async Task PostNowAsync(string ruleId)
     {
-        var res = await _recurringService.PostOccurrenceAsync(ActiveVaultId, ruleId);
-        if (!res.IsSuccess)
+        if (_isMutating)
         {
-            var errMsg = res.Error is { } e ? _loc.GetErrorMessage(e) : _loc.GetString("Error.Internal.Unexpected", "Không thể ghi sổ định kỳ.");
-            _toast.ShowError(_loc.GetString("Common.ErrorTitle", "Đã xảy ra lỗi"), errMsg);
             return;
         }
 
-        _toast.ShowSuccess(_loc.GetString("Recurring.Posted", "Đã ghi nhận giao dịch định kỳ vào sổ cái."));
-        await LoadAsync();
+        _isMutating = true;
+        try
+        {
+            var res = await _recurringService.PostOccurrenceAsync(ActiveVaultId, ruleId);
+            if (!res.IsSuccess)
+            {
+                var errMsg = res.Error is { } e ? _loc.GetErrorMessage(e) : _loc.GetString("Error.Internal.Unexpected", "Không thể ghi sổ định kỳ.");
+                _toast.ShowError(_loc.GetString("Common.ErrorTitle", "Đã xảy ra lỗi"), errMsg);
+                return;
+            }
+
+            _toast.ShowSuccess(_loc.GetString("Recurring.Posted", "Đã ghi nhận giao dịch định kỳ vào sổ cái."));
+            await LoadAsync();
+        }
+        finally
+        {
+            _isMutating = false;
+        }
     }
 
     public async Task SkipAsync(string ruleId)
     {
-        var res = await _recurringService.SkipOccurrenceAsync(ActiveVaultId, ruleId);
-        if (!res.IsSuccess)
+        if (_isMutating)
         {
-            var errMsg = res.Error is { } e ? _loc.GetErrorMessage(e) : _loc.GetString("Error.Internal.Unexpected", "Không thể bỏ qua kỳ này.");
-            _toast.ShowError(_loc.GetString("Common.ErrorTitle", "Đã xảy ra lỗi"), errMsg);
             return;
         }
 
-        _toast.ShowInfo(_loc.GetString("Recurring.Skipped", "Đã bỏ qua kỳ hiện tại và chuyển sang kỳ kế tiếp."));
-        await LoadAsync();
+        _isMutating = true;
+        try
+        {
+            var res = await _recurringService.SkipOccurrenceAsync(ActiveVaultId, ruleId);
+            if (!res.IsSuccess)
+            {
+                var errMsg = res.Error is { } e ? _loc.GetErrorMessage(e) : _loc.GetString("Error.Internal.Unexpected", "Không thể bỏ qua kỳ này.");
+                _toast.ShowError(_loc.GetString("Common.ErrorTitle", "Đã xảy ra lỗi"), errMsg);
+                return;
+            }
+
+            _toast.ShowInfo(_loc.GetString("Recurring.Skipped", "Đã bỏ qua kỳ hiện tại và chuyển sang kỳ kế tiếp."));
+            await LoadAsync();
+        }
+        finally
+        {
+            _isMutating = false;
+        }
     }
 
     public async Task DeleteAsync(string ruleId)

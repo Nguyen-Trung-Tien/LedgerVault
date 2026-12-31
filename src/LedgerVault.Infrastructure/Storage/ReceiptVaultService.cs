@@ -224,8 +224,40 @@ public sealed class ReceiptVaultService(
             }
         }
 
-        var listRes = await ListReceiptsAsync(vaultId, null, ct).ConfigureAwait(false);
-        var rcpt = listRes.Value?.FirstOrDefault(r => string.Equals(r.Id, receiptId, StringComparison.Ordinal));
+        Receipt? rcpt = null;
+        var connRes = await connectionFactory.OpenVaultConnectionAsync(vaultId, ct).ConfigureAwait(false);
+        if (!connRes.IsSuccess || connRes.Value is null)
+        {
+            return Result<byte[]>.Fail(
+                connRes.Error ?? new AppError(ErrorCodes.InternalUnexpected, ErrorI18nKeys.InternalUnexpected));
+        }
+
+        await using (var conn = connRes.Value)
+        {
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = """
+                SELECT id, entry_id, relative_path, original_mime, original_size_bytes, stored_size_bytes, sha256, is_encrypted, created_at
+                FROM receipts
+                WHERE id = @id
+                LIMIT 1;
+                """;
+            cmd.Parameters.AddWithValue("@id", receiptId);
+            await using var r = await cmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+            if (await r.ReadAsync(ct).ConfigureAwait(false))
+            {
+                rcpt = new Receipt(
+                    r.GetString(0),
+                    r.IsDBNull(1) ? string.Empty : r.GetString(1),
+                    r.GetString(2),
+                    r.GetString(3),
+                    r.GetInt64(4),
+                    r.GetInt64(5),
+                    r.GetString(6),
+                    r.GetInt32(7) == 1,
+                    r.GetString(8));
+            }
+        }
+
         if (rcpt is null)
         {
             return Result<byte[]>.Fail(ErrorCodes.IoFileNotFound, ErrorI18nKeys.IoFileNotFound);
@@ -260,6 +292,17 @@ public sealed class ReceiptVaultService(
             using (var aes = new AesGcm(keyRes.Value, 16))
             {
                 aes.Decrypt(nonce, cipher, tag, plain);
+            }
+
+            if (!string.IsNullOrWhiteSpace(rcpt.Sha256))
+            {
+                var actualSha = Convert.ToHexString(SHA256.HashData(plain));
+                if (!string.Equals(actualSha, rcpt.Sha256, StringComparison.OrdinalIgnoreCase))
+                {
+                    CryptographicOperations.ZeroMemory(plain);
+                    logger.LogError("Receipt SHA-256 integrity mismatch for {ReceiptId}.", receiptId);
+                    return Result<byte[]>.Fail(ErrorCodes.CryptoDecryptFailed, ErrorI18nKeys.CryptoDecryptFailed);
+                }
             }
 
             PutInLruCache(cacheKey, plain);

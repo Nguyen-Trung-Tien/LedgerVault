@@ -22,14 +22,7 @@ public sealed class SafePathValidator : ISafePathValidator
             return Result<string>.Fail(ErrorCodes.IoPathTraversal, ErrorI18nKeys.IoPathTraversal);
         }
 
-        if (candidatePath.Contains('\0', StringComparison.Ordinal))
-        {
-            return Result<string>.Fail(ErrorCodes.IoPathTraversal, ErrorI18nKeys.IoPathTraversal);
-        }
-
-        // Block NTFS Alternate Data Streams (ignore drive colon at index 1 like "C:\")
-        var colonIndex = candidatePath.IndexOf(':', 2);
-        if (colonIndex >= 0)
+        if (HasUnsafeRawPathSyntax(candidatePath))
         {
             return Result<string>.Fail(ErrorCodes.IoPathTraversal, ErrorI18nKeys.IoPathTraversal);
         }
@@ -52,8 +45,7 @@ public sealed class SafePathValidator : ISafePathValidator
             return Result<string>.Fail(ErrorCodes.IoPathTraversal, ErrorI18nKeys.IoPathTraversal);
         }
 
-        var fileNameWithoutExt = Path.GetFileNameWithoutExtension(normalizedCandidate);
-        if (!string.IsNullOrEmpty(fileNameWithoutExt) && ReservedDeviceNames.Contains(fileNameWithoutExt))
+        if (IsReservedDeviceName(normalizedCandidate) || HasReparsePointInHierarchy(normalizedCandidate, normalizedRoot))
         {
             return Result<string>.Fail(ErrorCodes.IoPathTraversal, ErrorI18nKeys.IoPathTraversal);
         }
@@ -75,19 +67,7 @@ public sealed class SafePathValidator : ISafePathValidator
         string candidatePath,
         IReadOnlyCollection<string>? allowedExtensions = null)
     {
-        if (string.IsNullOrWhiteSpace(candidatePath))
-        {
-            return Result<string>.Fail(ErrorCodes.IoPathTraversal, ErrorI18nKeys.IoPathTraversal);
-        }
-
-        if (candidatePath.Contains('\0', StringComparison.Ordinal))
-        {
-            return Result<string>.Fail(ErrorCodes.IoPathTraversal, ErrorI18nKeys.IoPathTraversal);
-        }
-
-        // Block NTFS Alternate Data Streams (ignore drive colon at index 1 like "C:\")
-        var colonIndex = candidatePath.IndexOf(':', 2);
-        if (colonIndex >= 0)
+        if (string.IsNullOrWhiteSpace(candidatePath) || HasUnsafeRawPathSyntax(candidatePath))
         {
             return Result<string>.Fail(ErrorCodes.IoPathTraversal, ErrorI18nKeys.IoPathTraversal);
         }
@@ -102,8 +82,7 @@ public sealed class SafePathValidator : ISafePathValidator
             return Result<string>.Fail(ErrorCodes.IoPathTraversal, ErrorI18nKeys.IoPathTraversal);
         }
 
-        var fileNameWithoutExt = Path.GetFileNameWithoutExtension(normalizedCandidate);
-        if (!string.IsNullOrEmpty(fileNameWithoutExt) && ReservedDeviceNames.Contains(fileNameWithoutExt))
+        if (IsReservedDeviceName(normalizedCandidate) || HasReparsePointInHierarchy(normalizedCandidate, stopAtRoot: null))
         {
             return Result<string>.Fail(ErrorCodes.IoPathTraversal, ErrorI18nKeys.IoPathTraversal);
         }
@@ -119,6 +98,88 @@ public sealed class SafePathValidator : ISafePathValidator
         }
 
         return Result<string>.Ok(normalizedCandidate);
+    }
+
+    private static bool HasUnsafeRawPathSyntax(string rawPath)
+    {
+        var trimmed = rawPath.Trim();
+        if (trimmed.Contains('\0', StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        // Block UNC paths (\\server\share) and Win32 device paths (\\.\, \\?\)
+        if (trimmed.StartsWith(@"\\", StringComparison.Ordinal) || trimmed.StartsWith("//", StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        // Block drive-relative paths like "C:foo" (must be "C:\" or "C:/")
+        if (trimmed.Length >= 2 && trimmed[1] == ':' && (trimmed.Length == 2 || (trimmed[2] != '\\' && trimmed[2] != '/')))
+        {
+            return true;
+        }
+
+        // Block NTFS Alternate Data Streams (ignore drive colon at index 1 like "C:\")
+        if (trimmed.IndexOf(':', 2) >= 0)
+        {
+            return true;
+        }
+
+        return false;
+    }
+
+    private static bool IsReservedDeviceName(string fullPath)
+    {
+        var fileName = Path.GetFileName(fullPath);
+        if (string.IsNullOrEmpty(fileName))
+        {
+            return false;
+        }
+
+        // Check segment before the FIRST dot so "CON.tar.gz" or "NUL.pdf.txt" are also blocked
+        var dotIdx = fileName.IndexOf('.');
+        var stem = (dotIdx >= 0 ? fileName[..dotIdx] : fileName).TrimEnd(' ');
+        return !string.IsNullOrEmpty(stem) && ReservedDeviceNames.Contains(stem);
+    }
+
+    private static bool HasReparsePointInHierarchy(string fullPath, string? stopAtRoot)
+    {
+        try
+        {
+            var cur = fullPath;
+            while (!string.IsNullOrEmpty(cur))
+            {
+                if (File.Exists(cur) || Directory.Exists(cur))
+                {
+                    var attrs = File.GetAttributes(cur);
+                    if ((attrs & FileAttributes.ReparsePoint) != 0)
+                    {
+                        return true;
+                    }
+                }
+
+                if (stopAtRoot is not null && string.Equals(cur.TrimEnd('\\', '/'), stopAtRoot.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase))
+                {
+                    break;
+                }
+
+                var parent = Path.GetDirectoryName(cur);
+                if (string.IsNullOrEmpty(parent) || string.Equals(parent, cur, StringComparison.OrdinalIgnoreCase))
+                {
+                    break;
+                }
+
+                cur = parent;
+            }
+        }
+        catch
+        {
+            // If attributes cannot be read due to permissions, fail safe.
+            return true;
+        }
+
+        return false;
     }
 
     public bool HasValidMagicBytes(ReadOnlySpan<byte> headerBytes, string extension) =>

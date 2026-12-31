@@ -331,6 +331,8 @@ public sealed partial class SettingsViewModel : ObservableObject
 
         StatusMessage = _loc.GetString("Settings.BackupRestored", "Vault restored from encrypted backup.");
         HasStatusMessage = true;
+        // Trigger ActiveVaultChanged so MainWindow clears cached pages & all screens reload the restored DB
+        _ = await _vaultService.SwitchVaultAsync(ActiveVaultId);
         await LoadAsync();
         return true;
     }

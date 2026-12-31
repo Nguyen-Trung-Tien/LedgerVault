@@ -44,7 +44,8 @@
   <data name="Dashboard.RefreshButton" xml:space="preserve"><value>Refresh Status</value></data>
   <data name="Dashboard.ThemeToggle" xml:space="preserve"><value>Switch Light / Dark Theme</value></data>
   <data name="Dashboard.LanguageToggle" xml:space="preserve"><value>Switch Language (VI/EN)</value></data>
-  <data name="Placeholder.Description" xml:space="preserve"><value>Navigation shell is ready for this module and full features will be implemented in Phase 4.</value></data>
+  <data name="Placeholder.Description" xml:space="preserve"><value>This feature is not available in the current version.</value></data>
+  <data name="Placeholder.BackToDashboard" xml:space="preserve"><value>Back to Dashboard</value></data>
   <data name="CommandPalette.Title" xml:space="preserve"><value>Command Palette</value></data>
   <data name="CommandPalette.Placeholder" xml:space="preserve"><value>Type a page or command...</value></data>
 
@@ -1184,5 +1185,26 @@
   </data>
   <data name="Settings.ResetDefaultsConfirmMsg" xml:space="preserve">
     <value>All general preferences will return to defaults (Language: Vietnamese, Theme: System, Auto-lock: 3 min, Privacy mask: Off, Ask vault on startup: Off). Your vault data will not be deleted.</value>
+  </data>
+  <data name="Charts.CashflowEmpty" xml:space="preserve">
+    <value>No cashflow data yet.</value>
+  </data>
+  <data name="Charts.ForecastEmpty" xml:space="preserve">
+    <value>No forecast data yet.</value>
+  </data>
+  <data name="Error.Ledger.AccountArchived" xml:space="preserve">
+    <value>This account is archived. Restore it before posting new transactions.</value>
+  </data>
+  <data name="Error.Ledger.SystemEntryLocked" xml:space="preserve">
+    <value>System entries (Opening Balance / Reversal) cannot be edited or voided.</value>
+  </data>
+  <data name="QuickTx.RefundCheck" xml:space="preserve">
+    <value>Refund (reduces expense instead of counting as income)</value>
+  </data>
+  <data name="QuickTx.TransferFeeHeader" xml:space="preserve">
+    <value>Transfer Fee (optional)</value>
+  </data>
+  <data name="QuickTx.TransferFeeDesc" xml:space="preserve">
+    <value>Transfer fee</value>
   </data>
 </root>

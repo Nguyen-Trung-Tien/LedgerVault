@@ -21,6 +21,7 @@
                     Width="32"
                     MinHeight="32"
                     Padding="0"
+                    AutomationProperties.Name="Decrease value"
                     Click="OnDecrementClick">
                 <FontIcon Glyph="&#xE738;" FontSize="11" />
             </Button>
@@ -53,6 +54,7 @@
                     Width="32"
                     MinHeight="32"
                     Padding="0"
+                    AutomationProperties.Name="Increase value"
                     Click="OnIncrementClick">
                 <FontIcon Glyph="&#xE710;" FontSize="11" />
             </Button>

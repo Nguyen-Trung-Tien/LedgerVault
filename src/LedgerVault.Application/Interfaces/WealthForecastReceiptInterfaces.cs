@@ -27,7 +27,8 @@ public sealed record PayoffStrategyResult(
     string StrategyName,
     int MonthsToPayoff,
     long TotalInterestMinor,
-    long TotalPaidMinor);
+    long TotalPaidMinor,
+    bool IsUnpayable = false);
 
 public sealed record DebtPayoffComparison(
     PayoffStrategyResult Snowball,

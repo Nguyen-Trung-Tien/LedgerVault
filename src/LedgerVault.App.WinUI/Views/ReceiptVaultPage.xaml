@@ -101,6 +101,7 @@
                                         MinHeight="28" Padding="8,2"
                                         HorizontalAlignment="Right"
                                         Visibility="{x:Bind ViewModel.HasSelectedReceipt, Mode=OneWay}"
+                                        AutomationProperties.Name="Delete selected receipt"
                                         Click="OnDeleteSelectedClick">
                                     <FontIcon Glyph="&#xE74D;" FontSize="12" />
                                 </Button>

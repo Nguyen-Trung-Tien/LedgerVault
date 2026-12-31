@@ -72,7 +72,7 @@ public sealed class AssetService(
                 SavingsProfileSummary? sp = null;
                 if (savingsMap.TryGetValue(acc.Account.Id, out var rawSp))
                 {
-                    var effectivePrincipal = rawSp.PrincipalMinor > 0 ? rawSp.PrincipalMinor : Math.Max(0L, book);
+                    var effectivePrincipal = book > 0 ? book : rawSp.PrincipalMinor;
                     var expectedInterest = 0L;
                     int? daysUntil = null;
                     if (string.Equals(rawSp.Status, "ACTIVE", StringComparison.OrdinalIgnoreCase)
@@ -82,7 +82,7 @@ public sealed class AssetService(
                     {
                         var termDays = Math.Max(0, md.DayNumber - sd.DayNumber);
                         expectedInterest = CalculateSavingsMaturityInterest(effectivePrincipal, rawSp.AnnualRatePercent, termDays);
-                        daysUntil = md.DayNumber - DateOnly.FromDateTime(DateTime.UtcNow).DayNumber;
+                        daysUntil = md.DayNumber - DateOnly.FromDateTime(DateTime.Now).DayNumber;
                     }
                     sp = rawSp with
                     {
@@ -167,7 +167,7 @@ public sealed class AssetService(
         }
 
         var totalMinor = (long)Math.Round(quantity * unitPriceMinor, MidpointRounding.AwayFromZero);
-        var qtyText = quantity.ToString("0.####", CultureInfo.InvariantCulture);
+        var qtyText = quantity.ToString("0.########", CultureInfo.InvariantCulture);
         var id = $"val_{Guid.NewGuid():N}";
 
         await connectionFactory.WriteGate.WaitAsync(ct).ConfigureAwait(false);
@@ -288,7 +288,7 @@ public sealed class AssetService(
                     maturity_date = excluded.maturity_date,
                     rollover_mode = excluded.rollover_mode,
                     payout_account_id = excluded.payout_account_id,
-                    status = 'ACTIVE',
+                    status = CASE WHEN savings_profiles.status = 'SETTLED' THEN 'SETTLED' ELSE 'ACTIVE' END,
                     version = savings_profiles.version + 1,
                     updated_at = excluded.updated_at;
                 """;
@@ -594,7 +594,10 @@ public sealed class AssetService(
         }
     }
 
-    public long CalculateSavingsMaturityInterest(long principalMinor, decimal annualRatePercent, int termDays)
+    public long CalculateSavingsMaturityInterest(long principalMinor, decimal annualRatePercent, int termDays) =>
+        ComputeSavingsMaturityInterest(principalMinor, annualRatePercent, termDays);
+
+    public static long ComputeSavingsMaturityInterest(long principalMinor, decimal annualRatePercent, int termDays)
     {
         if (principalMinor <= 0 || annualRatePercent <= 0m || termDays <= 0)
         {

@@ -45,24 +45,31 @@ public sealed partial class AllocationBarChart : UserControl
             return;
         }
 
-        for (var i = 0; i < items.Count; i++)
+        var positiveItems = items.Where(s => s.Percent > 0m).ToList();
+        for (var i = 0; i < positiveItems.Count; i++)
         {
-            var seg = items[i];
-            if (seg.Percent <= 0m)
-            {
-                continue;
-            }
-
+            var seg = positiveItems[i];
             var colIndex = BarSegmentsGrid.ColumnDefinitions.Count;
             BarSegmentsGrid.ColumnDefinitions.Add(new ColumnDefinition
             {
                 Width = new GridLength((double)seg.Percent, GridUnitType.Star)
             });
 
+            var isFirst = i == 0;
+            var isLast = i == positiveItems.Count - 1;
+            var radius = (isFirst, isLast) switch
+            {
+                (true, true) => new CornerRadius(3),
+                (true, false) => new CornerRadius(3, 0, 0, 3),
+                (false, true) => new CornerRadius(0, 3, 3, 0),
+                _ => new CornerRadius(0)
+            };
+
             var brush = ResolveBrush(seg.BrushKey);
             var bar = new Border
             {
                 Background = brush,
+                CornerRadius = radius,
                 Margin = colIndex > 0 ? new Thickness(1, 0, 0, 0) : new Thickness(0)
             };
             ToolTipService.SetToolTip(bar, $"{seg.Label}: {seg.Percent:0.0}% ({seg.FormattedAmount})");

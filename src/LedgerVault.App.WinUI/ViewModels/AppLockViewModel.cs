@@ -344,6 +344,8 @@ public sealed partial class AppLockViewModel : ObservableObject, IDisposable
                 }
 
                 RemainingLockoutSeconds--;
+                ErrorMessage = $"{_loc.GetErrorMessage(ErrorI18nKeys.CryptoLockedOut, ErrorCodes.CryptoLockedOut)} ({RemainingLockoutSeconds}s)";
+                HasError = true;
             }
         }
         catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException)

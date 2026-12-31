@@ -20,10 +20,15 @@ public sealed class SettingsStore(
     };
 
     private readonly SemaphoreSlim _gate = new(1, 1);
+    private AppSettings _current = AppSettings.CreateDefault();
 
     public void Dispose() => _gate.Dispose();
 
-    public AppSettings Current { get; private set; } = AppSettings.CreateDefault();
+    public AppSettings Current
+    {
+        get => Volatile.Read(ref _current);
+        private set => Volatile.Write(ref _current, value);
+    }
     public bool WasRecoveredFromCorruption { get; private set; }
 
     public async Task<Result<AppSettings>> LoadAsync(CancellationToken ct = default)

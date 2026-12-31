@@ -56,13 +56,14 @@ public sealed partial class LogsDiagnosticsPage : Page, IPageShortcutTarget
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
-        Loaded -= OnLoaded;
-        Unloaded -= OnUnloaded;
         _loc.LanguageChanged -= OnLanguageChanged;
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
+        _loc.LanguageChanged -= OnLanguageChanged;
+        _loc.LanguageChanged += OnLanguageChanged;
+        ApplyLocalizedText();
         await ViewModel.RefreshAsync();
         PageShell.Subtitle = ViewModel.LogsDirectory;
     }

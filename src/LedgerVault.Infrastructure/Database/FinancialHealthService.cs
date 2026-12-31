@@ -106,8 +106,8 @@ public sealed class FinancialHealthService(
 
             var netWorth = totalAssets - totalLiabilities;
 
-            // Build month keys ending at current month
-            var now = DateTime.UtcNow;
+            // Build month keys ending at current local month
+            var now = DateTime.Now;
             var monthKeys = new List<string>(months);
             for (var i = months - 1; i >= 0; i--)
             {
@@ -172,16 +172,17 @@ public sealed class FinancialHealthService(
             }
 
             // Reconstruct trailing Net Worth curve backwards from current Net Worth
+            // Do not clamp expenseByMonth[mk] to >= 0 before computing net so refund months preserve true net cashflow.
             var series = new List<MonthlyCashflowSnapshot>(months);
             var runningNw = netWorth;
             var reverseList = new List<MonthlyCashflowSnapshot>(months);
             for (var i = monthKeys.Count - 1; i >= 0; i--)
             {
                 var mk = monthKeys[i];
-                var inc = Math.Max(0L, incomeByMonth[mk]);
-                var exp = Math.Max(0L, expenseByMonth[mk]);
+                var inc = incomeByMonth[mk];
+                var exp = expenseByMonth[mk];
                 var net = inc - exp;
-                reverseList.Add(new MonthlyCashflowSnapshot(mk, inc, exp, net, runningNw));
+                reverseList.Add(new MonthlyCashflowSnapshot(mk, Math.Max(0L, inc), Math.Max(0L, exp), net, runningNw));
                 runningNw -= net;
             }
             reverseList.Reverse();
@@ -191,47 +192,88 @@ public sealed class FinancialHealthService(
             var monthlyIncome = Math.Max(0L, incomeByMonth[currentMonthKey]);
             var monthlyExpense = Math.Max(0L, expenseByMonth[currentMonthKey]);
 
-            var avgEssentialExpense = activeMonths.Count > 0
-                ? activeMonths.Average(mk => (decimal)Math.Max(0L, essentialExpenseByMonth[mk]))
+            // Runway: prefer completed months with actual expense > 0 so an incomplete 1st-of-month doesn't distort runway
+            var completedExpenseMonths = monthKeys
+                .Where(mk => !string.Equals(mk, currentMonthKey, StringComparison.Ordinal) && expenseByMonth[mk] > 0)
+                .ToList();
+            var runwaySampleMonths = completedExpenseMonths.Count > 0
+                ? completedExpenseMonths
+                : activeMonths.Where(mk => expenseByMonth[mk] > 0).ToList();
+
+            var avgEssentialExpense = runwaySampleMonths.Count > 0
+                ? runwaySampleMonths.Average(mk => (decimal)Math.Max(0L, essentialExpenseByMonth[mk]))
                 : 0m;
-            var avgMonthlyExpense = activeMonths.Count > 0
-                ? series.Where(s => activeMonths.Contains(s.MonthKey)).Average(s => (decimal)s.ExpenseMinor)
+            var avgMonthlyExpense = runwaySampleMonths.Count > 0
+                ? runwaySampleMonths.Average(mk => (decimal)Math.Max(0L, expenseByMonth[mk]))
                 : 0m;
             var runwayDenominator = avgEssentialExpense > 0m ? avgEssentialExpense : avgMonthlyExpense;
 
-            // Safe financial formulas (zero division guarded)
-            var runwayMonths = runwayDenominator > 0m
-                ? Math.Round(liquidAssets / runwayDenominator, 1, MidpointRounding.AwayFromZero)
-                : (liquidAssets > 0 ? 99.9m : 0m);
+            // Safe financial formulas (clamp negative liquid assets to 0 runway)
+            var clampedLiquid = Math.Max(0L, liquidAssets);
+            var runwayMonths = clampedLiquid <= 0
+                ? 0m
+                : (runwayDenominator > 0m
+                    ? Math.Round(clampedLiquid / runwayDenominator, 1, MidpointRounding.AwayFromZero)
+                    : 99.9m);
 
             var savingsRate = monthlyIncome > 0
                 ? Math.Round((monthlyIncome - monthlyExpense) * 100m / monthlyIncome, 1, MidpointRounding.AwayFromZero)
                 : 0m;
 
-            // Monthly debt obligation estimate from debt_profiles (converted to baseCurrency via canonical major/major FX rates)
+            // Monthly debt obligation estimate: only include active liabilities with positive balance (> 0)
             long monthlyDebtMinPayment = 0;
             await using (var debtCmd = conn.CreateCommand())
             {
                 debtCmd.CommandText = """
-                    SELECT dp.minimum_payment_minor, a.currency
+                    SELECT dp.minimum_payment_minor,
+                           a.currency,
+                           COALESCE(SUM(
+                               CASE
+                                   WHEN je.id IS NULL THEN 0
+                                   WHEN jl.direction = 'CREDIT' THEN jl.amount_minor
+                                   ELSE -jl.amount_minor
+                               END
+                           ), 0) AS bal
                     FROM debt_profiles dp
                     INNER JOIN accounts a ON a.id = dp.account_id
-                    WHERE a.is_archived = 0;
+                    LEFT JOIN journal_lines jl ON jl.account_id = a.id
+                    LEFT JOIN journal_entries je ON je.id = jl.entry_id AND je.status IN ('POSTED', 'RECONCILED', 'REVERSED')
+                    WHERE a.is_archived = 0
+                    GROUP BY dp.account_id, dp.minimum_payment_minor, a.currency;
                     """;
                 await using var dr = await debtCmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
                 while (await dr.ReadAsync(ct).ConfigureAwait(false))
                 {
                     var minPay = dr.GetInt64(0);
                     var cur = dr.GetString(1);
+                    var bal = dr.GetInt64(2);
+                    if (bal <= 0 || minPay <= 0) continue;
+
+                    var effectiveMin = Math.Min(bal, minPay);
                     var rate = fxRates.TryGetValue(cur, out var r) && r > 0m
                         ? r
                         : LedgerVault.Domain.Primitives.CurrencyConverter.GetDefaultMajorRate(cur, baseCurrency);
-                    monthlyDebtMinPayment += LedgerVault.Domain.Primitives.CurrencyConverter.ConvertMinor(minPay, cur, baseCurrency, rate);
+                    monthlyDebtMinPayment += LedgerVault.Domain.Primitives.CurrencyConverter.ConvertMinor(effectiveMin, cur, baseCurrency, rate);
                 }
             }
 
-            var dtiPercent = monthlyIncome > 0
-                ? Math.Round(monthlyDebtMinPayment * 100m / monthlyIncome, 1, MidpointRounding.AwayFromZero)
+            // DTI: fall back to trailing 3-month completed income average when current month has no income yet (e.g. 1st of month)
+            var dtiIncomeDenominator = (decimal)monthlyIncome;
+            if (dtiIncomeDenominator <= 0m)
+            {
+                var recentCompletedIncomes = monthKeys
+                    .Where(mk => !string.Equals(mk, currentMonthKey, StringComparison.Ordinal) && incomeByMonth[mk] > 0)
+                    .TakeLast(3)
+                    .Select(mk => (decimal)incomeByMonth[mk])
+                    .ToList();
+                if (recentCompletedIncomes.Count > 0)
+                {
+                    dtiIncomeDenominator = recentCompletedIncomes.Average();
+                }
+            }
+
+            var dtiPercent = dtiIncomeDenominator > 0m
+                ? Math.Round(monthlyDebtMinPayment * 100m / dtiIncomeDenominator, 1, MidpointRounding.AwayFromZero)
                 : (monthlyDebtMinPayment > 0 ? 100m : 0m);
 
             // Action Rail items

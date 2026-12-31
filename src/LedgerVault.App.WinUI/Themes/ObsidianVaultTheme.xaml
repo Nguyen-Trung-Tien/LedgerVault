@@ -41,6 +41,12 @@
             <SolidColorBrush x:Key="Brush.Accent.Signature" Color="#9A6B2F" />
             <SolidColorBrush x:Key="NavigationViewSelectionIndicatorForeground" Color="#9A6B2F" />
             <SolidColorBrush x:Key="Brush.Accent.Emerald" Color="#059669" />
+            <SolidColorBrush x:Key="Brush.Button.Primary.Bg" Color="#047857" />
+            <SolidColorBrush x:Key="Brush.Button.Primary.Hover" Color="#065F46" />
+            <SolidColorBrush x:Key="Brush.Button.Primary.Pressed" Color="#064E3B" />
+            <SolidColorBrush x:Key="Brush.Button.Danger.Bg" Color="#BE123C" />
+            <SolidColorBrush x:Key="Brush.Button.Danger.Hover" Color="#9F1239" />
+            <SolidColorBrush x:Key="Brush.Button.Danger.Pressed" Color="#881337" />
 
             <!-- Subtle 3D Specular Bevel & Emerald Gradient Tokens -->
             <LinearGradientBrush x:Key="Brush.Border.Specular" StartPoint="0,0" EndPoint="0,1">
@@ -121,6 +127,12 @@
             <SolidColorBrush x:Key="Brush.Accent.Signature" Color="#D4A55A" />
             <SolidColorBrush x:Key="NavigationViewSelectionIndicatorForeground" Color="#D4A55A" />
             <SolidColorBrush x:Key="Brush.Accent.Emerald" Color="#10B981" />
+            <SolidColorBrush x:Key="Brush.Button.Primary.Bg" Color="#047857" />
+            <SolidColorBrush x:Key="Brush.Button.Primary.Hover" Color="#059669" />
+            <SolidColorBrush x:Key="Brush.Button.Primary.Pressed" Color="#065F46" />
+            <SolidColorBrush x:Key="Brush.Button.Danger.Bg" Color="#BE123C" />
+            <SolidColorBrush x:Key="Brush.Button.Danger.Hover" Color="#E11D48" />
+            <SolidColorBrush x:Key="Brush.Button.Danger.Pressed" Color="#9F1239" />
 
             <!-- Subtle 3D Specular Bevel & Emerald Gradient Tokens -->
             <LinearGradientBrush x:Key="Brush.Border.Specular" StartPoint="0,0" EndPoint="0,1">
@@ -247,20 +259,106 @@
         <Setter Property="UseSystemFocusVisuals" Value="True" />
     </Style>
 
-    <!-- Primary Emerald-Teal Tactile Button (solid crisp border, anti-layout-shift) -->
+    <!-- Primary Emerald-Teal Tactile Button (WCAG AA >= 5.4:1 contrast, custom hover/pressed, anti-layout-shift) -->
     <Style x:Key="LedgerPrimaryButtonStyle" TargetType="Button" BasedOn="{StaticResource LedgerButtonStyle}">
-        <Setter Property="Background" Value="{ThemeResource Brush.Accent.Emerald}" />
-        <Setter Property="BorderBrush" Value="{ThemeResource Brush.Accent.Emerald}" />
+        <Setter Property="Background" Value="{ThemeResource Brush.Button.Primary.Bg}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource Brush.Button.Primary.Bg}" />
         <Setter Property="Foreground" Value="{ThemeResource Brush.Text.OnAccent}" />
         <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <ContentPresenter x:Name="ContentPresenter"
+                                      Background="{TemplateBinding Background}"
+                                      BorderBrush="{TemplateBinding BorderBrush}"
+                                      BorderThickness="{TemplateBinding BorderThickness}"
+                                      CornerRadius="{TemplateBinding CornerRadius}"
+                                      Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      ContentTransitions="{TemplateBinding ContentTransitions}"
+                                      Padding="{TemplateBinding Padding}"
+                                      HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                      VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                                      AutomationProperties.AccessibilityView="Raw">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="ContentPresenter.Background" Value="{ThemeResource Brush.Button.Primary.Hover}" />
+                                        <Setter Target="ContentPresenter.BorderBrush" Value="{ThemeResource Brush.Button.Primary.Hover}" />
+                                        <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource Brush.Text.OnAccent}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="ContentPresenter.Background" Value="{ThemeResource Brush.Button.Primary.Pressed}" />
+                                        <Setter Target="ContentPresenter.BorderBrush" Value="{ThemeResource Brush.Button.Primary.Pressed}" />
+                                        <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource Brush.Text.OnAccent}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Disabled">
+                                    <VisualState.Setters>
+                                        <Setter Target="ContentPresenter.Opacity" Value="0.45" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                    </ContentPresenter>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
-    <!-- Danger Button (anti-layout-shift) -->
+    <!-- Danger Button (WCAG AA >= 6.2:1 contrast, custom hover/pressed, anti-layout-shift) -->
     <Style x:Key="LedgerDangerButtonStyle" TargetType="Button" BasedOn="{StaticResource LedgerButtonStyle}">
-        <Setter Property="Background" Value="{ThemeResource Brush.Status.Expense}" />
-        <Setter Property="BorderBrush" Value="{ThemeResource Brush.Status.Expense}" />
+        <Setter Property="Background" Value="{ThemeResource Brush.Button.Danger.Bg}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource Brush.Button.Danger.Bg}" />
         <Setter Property="Foreground" Value="{ThemeResource Brush.Text.OnAccent}" />
         <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <ContentPresenter x:Name="ContentPresenter"
+                                      Background="{TemplateBinding Background}"
+                                      BorderBrush="{TemplateBinding BorderBrush}"
+                                      BorderThickness="{TemplateBinding BorderThickness}"
+                                      CornerRadius="{TemplateBinding CornerRadius}"
+                                      Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      ContentTransitions="{TemplateBinding ContentTransitions}"
+                                      Padding="{TemplateBinding Padding}"
+                                      HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                      VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                                      AutomationProperties.AccessibilityView="Raw">
+                        <VisualStateManager.VisualStateGroups>
+                            <VisualStateGroup x:Name="CommonStates">
+                                <VisualState x:Name="Normal" />
+                                <VisualState x:Name="PointerOver">
+                                    <VisualState.Setters>
+                                        <Setter Target="ContentPresenter.Background" Value="{ThemeResource Brush.Button.Danger.Hover}" />
+                                        <Setter Target="ContentPresenter.BorderBrush" Value="{ThemeResource Brush.Button.Danger.Hover}" />
+                                        <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource Brush.Text.OnAccent}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Pressed">
+                                    <VisualState.Setters>
+                                        <Setter Target="ContentPresenter.Background" Value="{ThemeResource Brush.Button.Danger.Pressed}" />
+                                        <Setter Target="ContentPresenter.BorderBrush" Value="{ThemeResource Brush.Button.Danger.Pressed}" />
+                                        <Setter Target="ContentPresenter.Foreground" Value="{ThemeResource Brush.Text.OnAccent}" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                                <VisualState x:Name="Disabled">
+                                    <VisualState.Setters>
+                                        <Setter Target="ContentPresenter.Opacity" Value="0.45" />
+                                    </VisualState.Setters>
+                                </VisualState>
+                            </VisualStateGroup>
+                        </VisualStateManager.VisualStateGroups>
+                    </ContentPresenter>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
     <!-- Standard Input Box (1px border, Radius.SM) -->

@@ -37,6 +37,7 @@ public static class DependencyInjection
 
         services.AddSingleton<ISafePathValidator, SafePathValidator>();
         services.AddSingleton<IFileSystemGuard, FileSystemGuard>();
+        services.AddSingleton<LedgerVault.Application.Common.IVaultClock, LedgerVault.Application.Common.SystemVaultClock>();
         services.AddSingleton<IKeyStore, DpapiKeyStore>();
         services.AddSingleton<ISecretStorePort, DpapiSecretStorePort>();
         services.AddSingleton<ISettingsService, SettingsStore>();

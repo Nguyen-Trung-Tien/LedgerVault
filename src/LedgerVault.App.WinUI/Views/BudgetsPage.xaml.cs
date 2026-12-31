@@ -164,7 +164,7 @@ public sealed partial class BudgetsPage : Page, IPageShortcutTarget
         var amountInput = new CurrencyInput
         {
             Header = _loc.GetString("Budgets.AmountMinor", isEn ? "Monthly Budget Limit" : "Hạn mức ngân sách / tháng"),
-            CurrencyCode = "VND"
+            CurrencyCode = ViewModel.BaseCurrency
         };
         amountInput.SetMinorValue(existingEnv is not null ? existingEnv.AllocatedMinor : 2_000_000);
 

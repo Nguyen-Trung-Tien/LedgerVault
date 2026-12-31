@@ -27,6 +27,14 @@ public sealed partial class PlaceholderPage : Page
         }
         ModuleDescription.Text = _loc.GetString(
             "Placeholder.Description",
-            "Navigation shell is ready for this module and full vertical slice implementation will land in Phase 4.");
+            "Tính năng này hiện chưa khả dụng trong phiên bản hiện tại.");
+        BackToDashboardButton.Content = _loc.GetString(
+            "Placeholder.BackToDashboard",
+            "Quay về Tổng quan");
+    }
+
+    private void OnBackToDashboardClick(object sender, Microsoft.UI.Xaml.RoutedEventArgs e)
+    {
+        MainWindow.CurrentInstance?.NavigateToTag("dashboard");
     }
 }

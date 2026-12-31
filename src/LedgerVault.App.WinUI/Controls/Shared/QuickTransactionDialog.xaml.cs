@@ -143,6 +143,7 @@ public sealed partial class QuickTransactionDialog : ContentDialog
         else
         {
             SetMode(_mode);
+            AmountInput.Focus(FocusState.Programmatic);
         }
     }
 
@@ -307,6 +308,8 @@ public sealed partial class QuickTransactionDialog : ContentDialog
         CategoryCombo.Header = _loc.GetString("QuickTx.Category", "Danh mục");
         SplitModeCheckBox.Content = _loc.GetString("QuickTx.SplitMode", "Chia nhiều danh mục (Split)");
         AddSplitRowText.Text = _loc.GetString("QuickTx.AddSplitLine", "Thêm dòng chia");
+        RefundCheckBox.Content = _loc.GetString("QuickTx.RefundCheck", "Hoàn tiền (ghi giảm chi tiêu thay vì tăng thu nhập)");
+        TransferFeeInput.Header = _loc.GetString("QuickTx.TransferFeeHeader", "Phí chuyển khoản (tuỳ chọn)");
         NewCategoryNameBox.PlaceholderText = _loc.GetString("QuickTx.NewCategoryPlaceholder", "Tên danh mục mới...");
         CreateQuickCatBtnText.Text = _loc.GetString("Common.Add", "Thêm");
         DescriptionBox.Header = _loc.GetString("Transactions.DescriptionLabel", "Mô tả");
@@ -494,11 +497,21 @@ public sealed partial class QuickTransactionDialog : ContentDialog
         var isTransfer = mode == QuickTransactionMode.Transfer;
         var hasEnoughWallets = _walletAccounts.Count >= 2;
         DestinationAccountCombo.Visibility = isTransfer && hasEnoughWallets ? Visibility.Visible : Visibility.Collapsed;
+        TransferFeeInput.Visibility = isTransfer && hasEnoughWallets ? Visibility.Visible : Visibility.Collapsed;
         TransferNeedTwoWalletsPanel.Visibility = isTransfer && !hasEnoughWallets ? Visibility.Visible : Visibility.Collapsed;
         QuickWalletRow.Visibility = Visibility.Collapsed;
         CategorySection.Visibility = isTransfer ? Visibility.Collapsed : Visibility.Visible;
+        RefundCheckBox.Visibility = mode == QuickTransactionMode.Expense ? Visibility.Visible : Visibility.Collapsed;
+        if (mode != QuickTransactionMode.Expense)
+        {
+            RefundCheckBox.IsChecked = false;
+        }
         QuickCategoryRow.Visibility = Visibility.Collapsed;
         IsPrimaryButtonEnabled = !isTransfer || hasEnoughWallets;
+        if (PrimaryAccountCombo.SelectedItem is AccountOption curPrimary)
+        {
+            TransferFeeInput.CurrencyCode = curPrimary.Value.Account.Currency;
+        }
 
         PrimaryAccountCombo.Header = mode switch
         {
@@ -796,26 +809,41 @@ public sealed partial class QuickTransactionDialog : ContentDialog
         }
     }
 
+    private bool _isCreatingQuickEntity;
+
     private async void OnCreateQuickCategoryClick(object sender, RoutedEventArgs e)
     {
+        if (_isCreatingQuickEntity)
+        {
+            return;
+        }
+
         var name = NewCategoryNameBox.Text?.Trim() ?? string.Empty;
         if (string.IsNullOrWhiteSpace(name))
         {
             return;
         }
 
-        var kind = _mode == QuickTransactionMode.Income ? CategoryKind.Income : CategoryKind.Expense;
-        var res = await _categoryService.CreateCategoryAsync(ActiveVaultId, name, kind);
-        if (res.IsSuccess && res.Value is not null)
+        _isCreatingQuickEntity = true;
+        try
         {
-            _categories.Add(res.Value);
-            NewCategoryNameBox.Text = string.Empty;
-            QuickCategoryRow.Visibility = Visibility.Collapsed;
-            PopulateCategories(res.Value.Id);
+            var kind = _mode == QuickTransactionMode.Income ? CategoryKind.Income : CategoryKind.Expense;
+            var res = await _categoryService.CreateCategoryAsync(ActiveVaultId, name, kind);
+            if (res.IsSuccess && res.Value is not null)
+            {
+                _categories.Add(res.Value);
+                NewCategoryNameBox.Text = string.Empty;
+                QuickCategoryRow.Visibility = Visibility.Collapsed;
+                PopulateCategories(res.Value.Id);
+            }
+            else if (res.Error is { } err)
+            {
+                ShowError(_loc.GetErrorMessage(err));
+            }
         }
-        else if (res.Error is { } err)
+        finally
         {
-            ShowError(_loc.GetErrorMessage(err));
+            _isCreatingQuickEntity = false;
         }
     }
 
@@ -930,6 +958,25 @@ public sealed partial class QuickTransactionDialog : ContentDialog
                         new(primaryOpt.Value.Account.Id, null, LineDirection.Credit, amountMinor, currency, fxConv.BaseAmountMinor, fxConv.RateText, description)
                     ];
                 }
+
+                // Optional Transfer Fee: DR ExpenseOffset(fee) / CR FromAccount(fee) in same balanced entry
+                if (!string.IsNullOrWhiteSpace(TransferFeeInput.Text)
+                    && TransferFeeInput.TryParseMinor(out var feeMinor)
+                    && feeMinor > 0)
+                {
+                    var feeOffset = await EnsureSystemOffsetAccountAsync(AccountType.Expense, fromCur);
+                    if (feeOffset is null)
+                    {
+                        args.Cancel = true;
+                        ShowError(_loc.GetString("Error.Internal.Unexpected", "Không thể tạo tài khoản đối ứng."));
+                        return;
+                    }
+
+                    var feeFx = await ResolveBaseAmountAsync(feeMinor, fromCur);
+                    var feeMemo = _loc.GetString("QuickTx.TransferFeeDesc", "Phí chuyển khoản");
+                    lines.Add(new(feeOffset.Id, null, LineDirection.Debit, feeMinor, fromCur, feeFx.BaseAmountMinor, feeFx.RateText, feeMemo));
+                    lines.Add(new(primaryOpt.Value.Account.Id, null, LineDirection.Credit, feeMinor, fromCur, feeFx.BaseAmountMinor, feeFx.RateText, feeMemo));
+                }
             }
             else if (SplitModeCheckBox.IsChecked == true)
             {
@@ -1028,7 +1075,8 @@ public sealed partial class QuickTransactionDialog : ContentDialog
                     : DescriptionBox.Text.Trim();
 
                 var fxConv = await ResolveBaseAmountAsync(amountMinor, currency);
-                if (_mode == QuickTransactionMode.Expense)
+                var isRefund = _mode == QuickTransactionMode.Expense && RefundCheckBox.IsChecked == true;
+                if (_mode == QuickTransactionMode.Expense && !isRefund)
                 {
                     lines =
                     [
@@ -1038,6 +1086,7 @@ public sealed partial class QuickTransactionDialog : ContentDialog
                 }
                 else
                 {
+                    // Income (DR Asset / CR Income) OR Expense Refund (DR Asset / CR Expense)
                     lines =
                     [
                         new(primaryOpt.Value.Account.Id, null, LineDirection.Debit, amountMinor, currency, fxConv.BaseAmountMinor, fxConv.RateText, description),

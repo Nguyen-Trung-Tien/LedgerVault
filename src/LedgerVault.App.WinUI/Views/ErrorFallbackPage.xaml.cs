@@ -55,6 +55,7 @@ public sealed partial class ErrorFallbackPage : Page
         var dp = new DataPackage();
         dp.SetText($"Code: {_args?.ErrorCode ?? "UNKNOWN"}\nCorrelationId: {_args?.CorrelationId ?? "none"}\nMessage: {MessageText.Text}");
         Clipboard.SetContent(dp);
+        Clipboard.Flush();
     }
 
     private void OnOpenRecoveryClick(object sender, RoutedEventArgs e) => MainWindow.CurrentInstance?.NavigateToTag("lock");

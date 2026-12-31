@@ -38,6 +38,8 @@ public static class ErrorCatalog
             [ErrorCodes.LedgerReconciledLocked] = ErrorI18nKeys.LedgerReconciledLocked,
             [ErrorCodes.LedgerAccountHasEntries] = ErrorI18nKeys.LedgerAccountHasEntries,
             [ErrorCodes.LedgerAccountNonZeroBalance] = ErrorI18nKeys.LedgerAccountNonZeroBalance,
+            [ErrorCodes.LedgerAccountArchived] = ErrorI18nKeys.LedgerAccountArchived,
+            [ErrorCodes.LedgerSystemEntryLocked] = ErrorI18nKeys.LedgerSystemEntryLocked,
             [ErrorCodes.LedgerAlreadyReversed] = ErrorI18nKeys.LedgerAlreadyReversed,
             [ErrorCodes.SavingsAlreadySettled] = ErrorI18nKeys.SavingsAlreadySettled,
 

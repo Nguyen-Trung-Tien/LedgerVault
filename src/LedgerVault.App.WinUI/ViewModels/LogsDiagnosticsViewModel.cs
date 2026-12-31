@@ -16,7 +16,7 @@ public sealed partial class LogsDiagnosticsViewModel(
     private List<string> _allLoadedLines = [];
     private List<string> _filteredLines = [];
 
-    public ObservableCollection<string> RecentLogLines { get; } = [];
+    public BatchObservableCollection<string> RecentLogLines { get; } = [];
 
     [ObservableProperty] public partial string LogsDirectory { get; set; } = string.Empty;
     [ObservableProperty] public partial string ActiveCorrelationId { get; set; } = string.Empty;
@@ -141,11 +141,7 @@ public sealed partial class LogsDiagnosticsViewModel(
         var pageItems = PaginationBar.Slice(_filteredLines, CurrentPage, PageSize, out var clampedPage, out _);
         CurrentPage = clampedPage;
 
-        RecentLogLines.Clear();
-        foreach (var line in pageItems)
-        {
-            RecentLogLines.Add(line);
-        }
+        RecentLogLines.ReplaceAll(pageItems);
 
         IsEmpty = _filteredLines.Count == 0;
     }

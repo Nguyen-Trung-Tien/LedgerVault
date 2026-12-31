@@ -142,7 +142,7 @@ public sealed partial class SmartNumberInput : UserControl
             return;
         }
 
-        var raw = (NumberBoxInput.Text ?? string.Empty).Trim().Replace(',', '.');
+        var raw = NormalizeNumericText(NumberBoxInput.Text, IsInteger);
         if (string.IsNullOrEmpty(raw))
         {
             _value = Math.Clamp(DefaultValue, Minimum, Maximum);
@@ -155,6 +155,38 @@ public sealed partial class SmartNumberInput : UserControl
             _value = Math.Clamp(IsInteger ? decimal.Round(parsed, 0, MidpointRounding.AwayFromZero) : parsed, Minimum, Maximum);
             ValueChanged?.Invoke(this, _value);
         }
+    }
+
+    private static string NormalizeNumericText(string? input, bool isInteger)
+    {
+        var raw = (input ?? string.Empty).Trim().Replace(" ", string.Empty);
+        if (string.IsNullOrEmpty(raw))
+        {
+            return string.Empty;
+        }
+
+        var lastComma = raw.LastIndexOf(',');
+        var lastDot = raw.LastIndexOf('.');
+        if (lastComma >= 0 && lastDot >= 0)
+        {
+            // Both separators present: the rightmost one is the decimal separator, the other is thousands.
+            return lastDot > lastComma
+                ? raw.Replace(",", string.Empty)
+                : raw.Replace(".", string.Empty).Replace(',', '.');
+        }
+
+        if (lastComma >= 0)
+        {
+            var commaCount = raw.Count(c => c == ',');
+            if (isInteger || commaCount > 1)
+            {
+                return raw.Replace(",", string.Empty);
+            }
+
+            return raw.Replace(',', '.');
+        }
+
+        return raw;
     }
 
     private void OnLostFocus(object sender, RoutedEventArgs e)

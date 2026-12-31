@@ -35,6 +35,7 @@ public sealed partial class BudgetsViewModel : ObservableObject, IDisposable
 
     public BatchObservableCollection<BudgetEnvelopeDisplayItem> Envelopes { get; } = [];
     public BatchObservableCollection<Category> UnallocatedCategories { get; } = [];
+    public string BaseCurrency { get; private set; } = "VND";
 
     [ObservableProperty] public partial string MonthKey { get; set; } = string.Empty;
     [ObservableProperty] public partial string TotalAllocatedText { get; set; } = "0 ₫";
@@ -122,6 +123,7 @@ public sealed partial class BudgetsViewModel : ObservableObject, IDisposable
             }
 
             var ov = res.Value;
+            BaseCurrency = string.IsNullOrWhiteSpace(ov.BaseCurrency) ? "VND" : ov.BaseCurrency;
             var lang = _loc.CurrentLanguage;
             var masked = _privacyMask.IsMasked;
             string Fmt(long m) => LocaleFormatter.FormatMoney(m, ov.BaseCurrency, lang, masked);

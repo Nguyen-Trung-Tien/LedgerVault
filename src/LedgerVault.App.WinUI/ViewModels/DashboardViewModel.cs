@@ -166,15 +166,15 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 
             var monthsUnit = _loc.GetString("Dashboard.MonthsUnit", "months");
             RunwayText = masked ? "•••" : $"{h.RunwayMonths:0.0} {monthsUnit}";
-            RunwayProgress = Math.Clamp((double)(h.RunwayMonths / 12m * 100m), 0, 100);
+            RunwayProgress = masked ? 0 : Math.Clamp((double)(h.RunwayMonths / 12m * 100m), 0, 100);
 
             SavingsRateText = masked
                 ? "•••"
                 : (h.MonthlyIncomeMinor == 0 ? "N/A" : $"{h.SavingsRatePercent:0.0}%");
-            SavingsRateProgress = h.MonthlyIncomeMinor == 0 ? 0 : Math.Clamp((double)h.SavingsRatePercent, 0, 100);
+            SavingsRateProgress = masked || h.MonthlyIncomeMinor == 0 ? 0 : Math.Clamp((double)h.SavingsRatePercent, 0, 100);
 
             DtiText = masked ? "•••" : $"{h.DebtToIncomePercent:0.0}%";
-            DtiProgress = Math.Clamp((double)h.DebtToIncomePercent, 0, 100);
+            DtiProgress = masked ? 0 : Math.Clamp((double)h.DebtToIncomePercent, 0, 100);
 
             HasPartialHistoryNotice = !h.HasSufficientHistory;
             PartialHistoryText = _loc.GetString(
@@ -182,11 +182,13 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
                 "Less than 3 months of transaction history available. Emergency Runway will become more accurate as you record more months.");
 
             var divisor = h.BaseCurrencyExponent == 2 ? 100m : 1m;
-            NetWorthSparkline = h.MonthlySeries.Select(m => m.CumulativeNetWorthMinor / divisor).ToList();
+            NetWorthSparkline = masked
+                ? h.MonthlySeries.Select(_ => 0m).ToList()
+                : h.MonthlySeries.Select(m => m.CumulativeNetWorthMinor / divisor).ToList();
             CashflowPoints = h.MonthlySeries.Select(m => new CashflowChartPoint(
                 Label: m.MonthKey.Length >= 7 ? m.MonthKey[5..7] + "/" + m.MonthKey[2..4] : m.MonthKey,
-                Income: m.IncomeMinor / divisor,
-                Expense: m.ExpenseMinor / divisor,
+                Income: masked ? 0m : m.IncomeMinor / divisor,
+                Expense: masked ? 0m : m.ExpenseMinor / divisor,
                 TooltipText: $"{m.MonthKey} — +{(masked ? "•••" : Fmt(m.IncomeMinor))} / -{(masked ? "•••" : Fmt(m.ExpenseMinor))}")).ToList();
 
             var nextActionItems = h.ActionItems.Select(LocalizeActionItem).ToList();

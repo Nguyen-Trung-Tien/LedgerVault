@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
@@ -250,9 +251,51 @@ public sealed partial class AsymmetricSplitView : UserControl
         }
     }
 
+    private Control? _previousDrawerFocus;
+
+    private void OnOverlayPreviewKeyDown(object sender, Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e)
+    {
+        if (e.Key == Windows.System.VirtualKey.Escape && IsDrawerOpen)
+        {
+            IsDrawerOpen = false;
+            e.Handled = true;
+        }
+    }
+
     private void UpdateOverlayVisibility()
     {
         var show = _isCompactLayout && CompactMode == SplitCompactMode.OverlayDrawer && IsDrawerOpen;
-        OverlayHost.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        var reduced = App.Services.GetService<Services.MotionPreferences>()?.IsReducedMotion ?? false;
+        OverlayBackdrop.OpacityTransition = reduced ? null : new ScalarTransition { Duration = TimeSpan.FromMilliseconds(180) };
+        OverlayDrawerBorder.TranslationTransition = reduced ? null : new Vector3Transition { Duration = TimeSpan.FromMilliseconds(220) };
+
+        if (show)
+        {
+            if (OverlayHost.Visibility != Visibility.Visible)
+            {
+                _previousDrawerFocus = XamlRoot is not null
+                    ? Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(XamlRoot) as Control
+                    : null;
+                OverlayBackdrop.Opacity = reduced ? 1.0 : 0.0;
+                OverlayDrawerBorder.Translation = reduced
+                    ? new System.Numerics.Vector3(0, 0, 24)
+                    : new System.Numerics.Vector3(40, 0, 24);
+                OverlayHost.Visibility = Visibility.Visible;
+                DispatcherQueue.TryEnqueue(() =>
+                {
+                    OverlayBackdrop.Opacity = 1.0;
+                    OverlayDrawerBorder.Translation = new System.Numerics.Vector3(0, 0, 24);
+                    CloseDrawerButton.Focus(FocusState.Programmatic);
+                });
+            }
+        }
+        else if (OverlayHost.Visibility == Visibility.Visible)
+        {
+            OverlayBackdrop.Opacity = 0.0;
+            OverlayDrawerBorder.Translation = new System.Numerics.Vector3(40, 0, 24);
+            OverlayHost.Visibility = Visibility.Collapsed;
+            _previousDrawerFocus?.Focus(FocusState.Programmatic);
+            _previousDrawerFocus = null;
+        }
     }
 }

@@ -9,12 +9,17 @@
             CornerRadius="{StaticResource Radius.MD}"
             Padding="16">
         <StackPanel Spacing="10">
-            <StackPanel Orientation="Horizontal" Spacing="8">
-                <FontIcon Glyph="&#xEA39;" FontSize="16" Foreground="{ThemeResource Brush.Status.Expense}" />
+            <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <FontIcon Grid.Column="0" Glyph="&#xEA39;" FontSize="16" VerticalAlignment="Top" Margin="0,2,0,0" Foreground="{ThemeResource Brush.Status.Expense}" />
                 <TextBlock x:Name="MessageBlock"
+                           Grid.Column="1"
                            Style="{StaticResource SectionTitleTextStyle}"
                            TextWrapping="Wrap" />
-            </StackPanel>
+            </Grid>
 
             <StackPanel Orientation="Horizontal" Spacing="12">
                 <TextBlock x:Name="CodeBlock"

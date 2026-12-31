@@ -381,7 +381,16 @@ public sealed partial class AppLockPage : Page
                     return;
                 }
 
-                await _appLockService.SetPinAsync(ViewModel.SelectedVault.Id, newPinBox.Pin, currentPin: null);
+                var setPinRes = await _appLockService.SetPinAsync(ViewModel.SelectedVault.Id, newPinBox.Pin, currentPin: null);
+                if (!setPinRes.IsSuccess)
+                {
+                    errText.Text = setPinRes.Error is { } err
+                        ? _loc.GetErrorMessage(err)
+                        : _loc.GetString("Error.Internal.Unexpected", "Không thể đặt mã PIN mới.");
+                    errText.Visibility = Visibility.Visible;
+                    args.Cancel = true;
+                    return;
+                }
             }
             finally
             {
@@ -391,6 +400,8 @@ public sealed partial class AppLockPage : Page
 
         if (await dlg.ShowAsync() == ContentDialogResult.Primary)
         {
+            var vaultSvc = App.Services.GetRequiredService<IVaultService>();
+            _ = await vaultSvc.SwitchVaultAsync(ViewModel.SelectedVault.Id);
             OnVaultUnlocked(this, EventArgs.Empty);
         }
     }

@@ -167,9 +167,23 @@ public sealed class ForecastService(
         await using var conn = connRes.Value;
         try
         {
-            var resolvedScenarioId = string.IsNullOrWhiteSpace(scenarioId)
-                ? await EnsureBaselineScenarioAsync(conn, ct).ConfigureAwait(false)
-                : scenarioId;
+            string resolvedScenarioId;
+            if (string.IsNullOrWhiteSpace(scenarioId))
+            {
+                await connectionFactory.WriteGate.WaitAsync(ct).ConfigureAwait(false);
+                try
+                {
+                    resolvedScenarioId = await EnsureBaselineScenarioAsync(conn, ct).ConfigureAwait(false);
+                }
+                finally
+                {
+                    connectionFactory.WriteGate.Release();
+                }
+            }
+            else
+            {
+                resolvedScenarioId = scenarioId;
+            }
             var scenarioName = "Baseline";
             await using (var nameCmd = conn.CreateCommand())
             {
@@ -203,8 +217,58 @@ public sealed class ForecastService(
             }
 
             var h = healthRes.Value;
+            var fxRates = await FxRateService.LoadLatestRatesMapAsync(conn, null, h.BaseCurrency, ct).ConfigureAwait(false);
+
+            // Load active savings maturities mapped by yyyy-MM -> expected liquid cash inflow in base currency
+            var savingsInflowByMonth = new Dictionary<string, long>(StringComparer.Ordinal);
+            await using (var savCmd = conn.CreateCommand())
+            {
+                savCmd.CommandText = """
+                    SELECT sp.principal_minor, sp.annual_rate_text, sp.start_date, sp.maturity_date, sp.rollover_mode, a.currency
+                    FROM savings_profiles sp
+                    INNER JOIN accounts a ON a.id = sp.account_id
+                    WHERE sp.status = 'ACTIVE'
+                      AND sp.maturity_date IS NOT NULL
+                      AND a.is_archived = 0;
+                    """;
+                await using var sr = await savCmd.ExecuteReaderAsync(ct).ConfigureAwait(false);
+                while (await sr.ReadAsync(ct).ConfigureAwait(false))
+                {
+                    var principal = sr.GetInt64(0);
+                    var rate = decimal.TryParse(sr.GetString(1), NumberStyles.Number, CultureInfo.InvariantCulture, out var parsedRate) ? parsedRate : 0m;
+                    var startStr = sr.GetString(2);
+                    var matStr = sr.GetString(3);
+                    var rolloverMode = sr.GetString(4);
+                    var cur = sr.GetString(5);
+
+                    if (!DateOnly.TryParseExact(startStr, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var sd)
+                        || !DateOnly.TryParseExact(matStr, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var md))
+                    {
+                        continue;
+                    }
+
+                    var termDays = Math.Max(0, md.DayNumber - sd.DayNumber);
+                    var interest = AssetService.ComputeSavingsMaturityInterest(principal, rate, termDays);
+                    long liquidInflowNative = rolloverMode.ToUpperInvariant() switch
+                    {
+                        "NONE" => principal + interest,
+                        "PRINCIPAL_ONLY" => interest,
+                        _ => 0L
+                    };
+                    if (liquidInflowNative <= 0) continue;
+
+                    var fx = fxRates.TryGetValue(cur, out var r) && r > 0m
+                        ? r
+                        : LedgerVault.Domain.Primitives.CurrencyConverter.GetDefaultMajorRate(cur, h.BaseCurrency);
+                    var inflowBase = LedgerVault.Domain.Primitives.CurrencyConverter.ConvertMinor(liquidInflowNative, cur, h.BaseCurrency, fx);
+                    var matMk = md.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+                    savingsInflowByMonth[matMk] = savingsInflowByMonth.GetValueOrDefault(matMk, 0L) + inflowBase;
+                }
+            }
+
             // Use trailing completed months average for baseline so early-month days (1–5) don't project 0 income.
-            var currentMk = DateTime.UtcNow.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+            var nowLocal = DateTime.Now;
+            var currentMk = nowLocal.ToString("yyyy-MM", CultureInfo.InvariantCulture);
             var completedMonths = h.MonthlySeries
                 .Where(p => !string.Equals(p.MonthKey, currentMk, StringComparison.Ordinal) && (p.IncomeMinor > 0 || p.ExpenseMinor > 0))
                 .ToList();
@@ -217,7 +281,7 @@ public sealed class ForecastService(
                 : h.MonthlyExpenseMinor;
             var baselineMonthlyExpense = Math.Max(historicalAvgExpense, baselineMonthlyRecurring);
 
-            var startMonthDate = new DateOnly(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1);
+            var startMonthDate = new DateOnly(nowLocal.Year, nowLocal.Month, 1);
             var runningBalance = h.LiquidAssetsMinor;
             var months = new List<ForecastMonthPoint>(horizonMonths);
             var negCount = 0;
@@ -248,8 +312,16 @@ public sealed class ForecastService(
                     }
                 }
 
+                // Month 0: LiquidAssetsMinor already reflects posted cashflows so far this month — only add remaining projected flow
+                var expectedIncome = (m == 0
+                    ? Math.Max(0L, baselineMonthlyIncome - h.MonthlyIncomeMinor)
+                    : baselineMonthlyIncome) + savingsInflowByMonth.GetValueOrDefault(monthKey, 0L);
+                var expectedExpense = m == 0
+                    ? Math.Max(0L, baselineMonthlyExpense - h.MonthlyExpenseMinor)
+                    : baselineMonthlyExpense;
+
                 var startBal = runningBalance;
-                var endBal = startBal + baselineMonthlyIncome - baselineMonthlyExpense + whatIfNet;
+                var endBal = startBal + expectedIncome - expectedExpense + whatIfNet;
                 var isNeg = endBal < 0;
                 var isBelow = endBal < safetyBufferMinor;
                 if (isNeg) negCount++;
@@ -258,8 +330,8 @@ public sealed class ForecastService(
                 months.Add(new ForecastMonthPoint(
                     MonthKey: monthKey,
                     StartingBalanceMinor: startBal,
-                    ExpectedIncomeMinor: baselineMonthlyIncome,
-                    ExpectedExpenseMinor: baselineMonthlyExpense,
+                    ExpectedIncomeMinor: expectedIncome,
+                    ExpectedExpenseMinor: expectedExpense,
                     WhatIfNetMinor: whatIfNet,
                     EndingBalanceMinor: endBal,
                     IsNegative: isNeg,

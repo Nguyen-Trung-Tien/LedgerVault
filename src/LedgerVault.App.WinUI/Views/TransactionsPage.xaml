@@ -193,6 +193,7 @@
                                                             Visibility="{x:Bind CanReconcile}"
                                                             Tag="{x:Bind}"
                                                             Click="OnReconcileClick"
+                                                            AutomationProperties.Name="Reconcile entry"
                                                             ToolTipService.ToolTip="Khóa sổ đối soát">
                                                         <FontIcon Glyph="&#xE72E;" FontSize="12" />
                                                     </Button>
@@ -201,6 +202,7 @@
                                                             Visibility="{x:Bind CanReverse}"
                                                             Tag="{x:Bind}"
                                                             Click="OnReverseClick"
+                                                            AutomationProperties.Name="Reverse entry"
                                                             ToolTipService.ToolTip="Đảo bút toán">
                                                         <FontIcon Glyph="&#xE7A7;" FontSize="12" />
                                                     </Button>
@@ -209,6 +211,7 @@
                                                             Visibility="{x:Bind CanVoid}"
                                                             Tag="{x:Bind}"
                                                             Click="OnVoidClick"
+                                                            AutomationProperties.Name="Void entry"
                                                             ToolTipService.ToolTip="Hủy bút toán">
                                                         <FontIcon Glyph="&#xE74D;" FontSize="12" />
                                                     </Button>

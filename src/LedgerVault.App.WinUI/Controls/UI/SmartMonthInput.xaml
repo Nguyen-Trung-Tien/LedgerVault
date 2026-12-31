@@ -16,6 +16,7 @@
             <Button Grid.Column="0"
                     Style="{StaticResource LedgerButtonStyle}"
                     MinWidth="32" Width="32" MinHeight="32" Padding="0"
+                    AutomationProperties.Name="Previous month"
                     Click="OnPrevMonthClick">
                 <FontIcon Glyph="&#xE76B;" FontSize="11" />
             </Button>
@@ -26,10 +27,12 @@
                      Typography.NumeralStyle="Lining"
                      TextAlignment="Center"
                      PlaceholderText="yyyy-MM"
-                     LostFocus="OnMonthLostFocus" />
+                     LostFocus="OnMonthLostFocus"
+                     KeyDown="OnMonthKeyDown" />
             <Button Grid.Column="2"
                     Style="{StaticResource LedgerButtonStyle}"
                     MinWidth="32" Width="32" MinHeight="32" Padding="0"
+                    AutomationProperties.Name="Next month"
                     Click="OnNextMonthClick">
                 <FontIcon Glyph="&#xE76C;" FontSize="11" />
             </Button>

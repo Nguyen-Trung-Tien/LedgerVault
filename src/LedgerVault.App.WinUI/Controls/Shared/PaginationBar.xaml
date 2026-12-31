@@ -46,6 +46,7 @@
                         MinHeight="28"
                         Padding="7,2"
                         Click="OnFirstClick"
+                        AutomationProperties.Name="First page"
                         ToolTipService.ToolTip="Trang đầu">
                     <FontIcon Glyph="&#xE892;" FontSize="11" />
                 </Button>
@@ -54,6 +55,7 @@
                         MinHeight="28"
                         Padding="7,2"
                         Click="OnPrevClick"
+                        AutomationProperties.Name="Previous page"
                         ToolTipService.ToolTip="Trang trước">
                     <FontIcon Glyph="&#xE76B;" FontSize="11" />
                 </Button>
@@ -76,6 +78,7 @@
                         MinHeight="28"
                         Padding="7,2"
                         Click="OnNextClick"
+                        AutomationProperties.Name="Next page"
                         ToolTipService.ToolTip="Trang sau">
                     <FontIcon Glyph="&#xE76C;" FontSize="11" />
                 </Button>
@@ -84,6 +87,7 @@
                         MinHeight="28"
                         Padding="7,2"
                         Click="OnLastClick"
+                        AutomationProperties.Name="Last page"
                         ToolTipService.ToolTip="Trang cuối">
                     <FontIcon Glyph="&#xE893;" FontSize="11" />
                 </Button>

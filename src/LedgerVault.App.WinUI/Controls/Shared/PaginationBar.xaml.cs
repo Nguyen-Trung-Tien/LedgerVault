@@ -39,7 +39,13 @@ public sealed partial class PaginationBar : UserControl
         _loc = App.Services?.GetService<LocalizationService>();
         if (_loc is not null)
         {
-            _loc.LanguageChanged += OnLanguageChanged;
+            Loaded += (_, _) =>
+            {
+                _loc.LanguageChanged -= OnLanguageChanged;
+                _loc.LanguageChanged += OnLanguageChanged;
+                ApplyLocalization();
+                RefreshUi();
+            };
             Unloaded += (_, _) => _loc.LanguageChanged -= OnLanguageChanged;
         }
         ApplyLocalization();

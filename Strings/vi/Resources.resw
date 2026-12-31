@@ -44,7 +44,8 @@
   <data name="Dashboard.RefreshButton" xml:space="preserve"><value>Làm mới trạng thái</value></data>
   <data name="Dashboard.ThemeToggle" xml:space="preserve"><value>Đổi giao diện Sáng / Tối</value></data>
   <data name="Dashboard.LanguageToggle" xml:space="preserve"><value>Chuyển ngôn ngữ (VI/EN)</value></data>
-  <data name="Placeholder.Description" xml:space="preserve"><value>Module này đã sẵn sàng khung điều hướng và sẽ được triển khai đầy đủ ở Phase 4.</value></data>
+  <data name="Placeholder.Description" xml:space="preserve"><value>Tính năng này hiện chưa khả dụng trong phiên bản hiện tại.</value></data>
+  <data name="Placeholder.BackToDashboard" xml:space="preserve"><value>Quay về Tổng quan</value></data>
   <data name="CommandPalette.Title" xml:space="preserve"><value>Bảng lệnh nhanh</value></data>
   <data name="CommandPalette.Placeholder" xml:space="preserve"><value>Gõ tên trang hoặc lệnh...</value></data>
 
@@ -1184,5 +1185,26 @@
   </data>
   <data name="Settings.ResetDefaultsConfirmMsg" xml:space="preserve">
     <value>Toàn bộ tùy chọn chung sẽ trở về mặc định (Ngôn ngữ: Tiếng Việt, Giao diện: Hệ thống, Tự khóa: 3 phút, Ẩn số tiền: Tắt, Hỏi chọn két: Tắt). Dữ liệu két của bạn vẫn được giữ nguyên.</value>
+  </data>
+  <data name="Charts.CashflowEmpty" xml:space="preserve">
+    <value>Chưa có dữ liệu dòng tiền.</value>
+  </data>
+  <data name="Charts.ForecastEmpty" xml:space="preserve">
+    <value>Chưa có dữ liệu dự báo.</value>
+  </data>
+  <data name="Error.Ledger.AccountArchived" xml:space="preserve">
+    <value>Tài khoản đã được lưu trữ. Vui lòng khôi phục trước khi ghi giao dịch mới.</value>
+  </data>
+  <data name="Error.Ledger.SystemEntryLocked" xml:space="preserve">
+    <value>Không thể sửa hoặc hủy bút toán hệ thống (Số dư đầu kỳ / Đảo bút toán).</value>
+  </data>
+  <data name="QuickTx.RefundCheck" xml:space="preserve">
+    <value>Hoàn tiền (ghi giảm chi tiêu thay vì tăng thu nhập)</value>
+  </data>
+  <data name="QuickTx.TransferFeeHeader" xml:space="preserve">
+    <value>Phí chuyển khoản (tuỳ chọn)</value>
+  </data>
+  <data name="QuickTx.TransferFeeDesc" xml:space="preserve">
+    <value>Phí chuyển khoản</value>
   </data>
 </root>
