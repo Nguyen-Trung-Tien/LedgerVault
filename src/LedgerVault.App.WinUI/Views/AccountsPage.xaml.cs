@@ -306,12 +306,9 @@ public sealed partial class AccountsPage : Page, IPageShortcutTarget
             Visibility = Visibility.Collapsed
         };
         debtProfilePanel.Children.Add(debtSectionHeader);
-        debtProfilePanel.Children.Add(creditLimitInput);
-        debtProfilePanel.Children.Add(aprBox);
-        debtProfilePanel.Children.Add(minPayInput);
-        debtProfilePanel.Children.Add(stmtDayBox);
-        debtProfilePanel.Children.Add(dueDayBox);
-        debtProfilePanel.Children.Add(totalInstBox);
+        debtProfilePanel.Children.Add(DialogService.CreateTwoColumnRow(creditLimitInput, minPayInput));
+        debtProfilePanel.Children.Add(DialogService.CreateTwoColumnRow(aprBox, totalInstBox));
+        debtProfilePanel.Children.Add(DialogService.CreateTwoColumnRow(stmtDayBox, dueDayBox));
 
         // Optional Savings deposit profile fields shown automatically when SubType is Savings
         var savRateBox = new Controls.UI.SmartNumberInput
@@ -375,11 +372,9 @@ public sealed partial class AccountsPage : Page, IPageShortcutTarget
             Visibility = Visibility.Collapsed
         };
         savingsProfilePanel.Children.Add(savSectionHeader);
-        savingsProfilePanel.Children.Add(savRateBox);
-        savingsProfilePanel.Children.Add(savTermBox);
-        savingsProfilePanel.Children.Add(savStartPicker);
+        savingsProfilePanel.Children.Add(DialogService.CreateTwoColumnRow(savRateBox, savEarlyRateBox));
+        savingsProfilePanel.Children.Add(DialogService.CreateTwoColumnRow(savTermBox, savStartPicker));
         savingsProfilePanel.Children.Add(savRolloverCombo);
-        savingsProfilePanel.Children.Add(savEarlyRateBox);
 
         var inlineError = new Controls.Shared.NoticeStrip
         {
@@ -463,28 +458,25 @@ public sealed partial class AccountsPage : Page, IPageShortcutTarget
             minPayInput.CurrencyCode = cur;
         };
 
-        var panel = new StackPanel { Spacing = 8, MinWidth = 400 };
+        var checkRow = new Controls.Layout.ResponsiveWrapPanel { HorizontalSpacing = 16, VerticalSpacing = 2 };
+        liquidCheck.MinWidth = 0;
+        addAnotherCheck.MinWidth = 0;
+        checkRow.Children.Add(liquidCheck);
+        checkRow.Children.Add(addAnotherCheck);
+
+        var panel = new StackPanel { Spacing = 8, MinWidth = 560, MaxWidth = 620 };
         panel.Children.Add(inlineError);
         panel.Children.Add(inlineSuccess);
         panel.Children.Add(presetLabel);
         panel.Children.Add(presetPanel);
-        panel.Children.Add(nameBox);
-        panel.Children.Add(subTypeCombo);
-        panel.Children.Add(typeCombo);
-        panel.Children.Add(currencyCombo);
+        panel.Children.Add(DialogService.CreateTwoColumnRow(nameBox, subTypeCombo));
+        panel.Children.Add(DialogService.CreateTwoColumnRow(typeCombo, currencyCombo));
         panel.Children.Add(openingInput);
         panel.Children.Add(debtProfilePanel);
         panel.Children.Add(savingsProfilePanel);
-        panel.Children.Add(liquidCheck);
-        panel.Children.Add(addAnotherCheck);
+        panel.Children.Add(checkRow);
 
-        var dialogScroll = new ScrollViewer
-        {
-            Content = panel,
-            MaxHeight = 460,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
-        };
+        var dialogScroll = DialogService.WrapInAdaptiveScroll(panel, XamlRoot);
 
         var dialog = new ContentDialog
         {
@@ -496,7 +488,7 @@ public sealed partial class AccountsPage : Page, IPageShortcutTarget
             IsPrimaryButtonEnabled = false,
             XamlRoot = XamlRoot
         };
-        DialogService.ApplyObsidianDialogStyle(dialog);
+        DialogService.ApplyObsidianDialogStyle(dialog, DialogSize.Medium);
 
         nameBox.TextChanged += (_, _) => dialog.IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(nameBox.Text);
 

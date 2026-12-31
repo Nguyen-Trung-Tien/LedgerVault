@@ -161,24 +161,22 @@ public sealed partial class DebtsPage : Page, IPageShortcutTarget
         PrefillFromSelectedAccount();
         accCombo.SelectionChanged += (_, _) => PrefillFromSelectedAccount();
 
-        var panel = new StackPanel { Spacing = 8, MinWidth = 360 };
+        var panel = new StackPanel { Spacing = 8, MinWidth = 540, MaxWidth = 620 };
         panel.Children.Add(accCombo);
-        panel.Children.Add(limitInput);
-        panel.Children.Add(aprBox);
-        panel.Children.Add(minPayInput);
-        panel.Children.Add(stmtBox);
+        panel.Children.Add(DialogService.CreateTwoColumnRow(limitInput, minPayInput));
+        panel.Children.Add(DialogService.CreateTwoColumnRow(aprBox, stmtBox));
         panel.Children.Add(dueBox);
 
         var dlg = new ContentDialog
         {
             Title = _loc.GetString("Debts.Configure", isEn ? "Configure Debt Profile" : "Cấu hình Thẻ & Khoản nợ"),
-            Content = panel,
+            Content = DialogService.WrapInAdaptiveScroll(panel, XamlRoot),
             PrimaryButtonText = _loc.GetString("Common.Save", isEn ? "Save" : "Lưu"),
             CloseButtonText = _loc.GetString("Common.Cancel", isEn ? "Cancel" : "Hủy"),
             DefaultButton = ContentDialogButton.Primary,
             XamlRoot = XamlRoot
         };
-        DialogService.ApplyObsidianDialogStyle(dlg);
+        DialogService.ApplyObsidianDialogStyle(dlg, DialogSize.Medium);
 
         if (await dlg.ShowAsync() == ContentDialogResult.Primary && accCombo.SelectedItem is AccountSummary acc)
         {
@@ -216,25 +214,22 @@ public sealed partial class DebtsPage : Page, IPageShortcutTarget
         totalInstBox.SetPresets(0, 6, 12, 24);
         var paidInstBox = new Controls.UI.SmartNumberInput { Header = _loc.GetString("Debts.Dialog.PaidInstallments", "Số kỳ đã trả"), Minimum = 0, Maximum = 360, DefaultValue = 0, IsInteger = true, Value = debt.RawPaidInstallments, Suffix = "kỳ" };
 
-        var panel = new StackPanel { Spacing = 8, MinWidth = 360 };
-        panel.Children.Add(limitInput);
-        panel.Children.Add(aprBox);
-        panel.Children.Add(minPayInput);
-        panel.Children.Add(stmtBox);
-        panel.Children.Add(dueBox);
-        panel.Children.Add(totalInstBox);
+        var panel = new StackPanel { Spacing = 8, MinWidth = 540, MaxWidth = 620 };
+        panel.Children.Add(DialogService.CreateTwoColumnRow(limitInput, minPayInput));
+        panel.Children.Add(DialogService.CreateTwoColumnRow(aprBox, stmtBox));
+        panel.Children.Add(DialogService.CreateTwoColumnRow(dueBox, totalInstBox));
         panel.Children.Add(paidInstBox);
 
         var dlg = new ContentDialog
         {
             Title = _loc.Format("Debts.EditTitle", "Sửa cấu hình — {0}", debt.AccountName),
-            Content = panel,
+            Content = DialogService.WrapInAdaptiveScroll(panel, XamlRoot),
             PrimaryButtonText = _loc.GetString("Common.Save", isEn ? "Save" : "Lưu"),
             CloseButtonText = _loc.GetString("Common.Cancel", isEn ? "Cancel" : "Hủy"),
             DefaultButton = ContentDialogButton.Primary,
             XamlRoot = XamlRoot
         };
-        DialogService.ApplyObsidianDialogStyle(dlg);
+        DialogService.ApplyObsidianDialogStyle(dlg, DialogSize.Medium);
 
         if (await dlg.ShowAsync() == ContentDialogResult.Primary)
         {
@@ -289,23 +284,21 @@ public sealed partial class DebtsPage : Page, IPageShortcutTarget
             Visibility = debt.RawTotalInstallments > 0 ? Visibility.Visible : Visibility.Collapsed
         };
 
-        var panel = new StackPanel { Spacing = 8, MinWidth = 360 };
-        panel.Children.Add(walletCombo);
-        panel.Children.Add(principalInput);
-        panel.Children.Add(interestInput);
-        panel.Children.Add(datePicker);
+        var panel = new StackPanel { Spacing = 8, MinWidth = 540, MaxWidth = 620 };
+        panel.Children.Add(DialogService.CreateTwoColumnRow(walletCombo, datePicker));
+        panel.Children.Add(DialogService.CreateTwoColumnRow(principalInput, interestInput));
         panel.Children.Add(incInstCheck);
 
         var dlg = new ContentDialog
         {
             Title = _loc.Format("Debts.PayDialog.Title", "Thanh toán — {0}", debt.AccountName),
-            Content = panel,
+            Content = DialogService.WrapInAdaptiveScroll(panel, XamlRoot),
             PrimaryButtonText = _loc.GetString("Debts.PayAction", "Thanh toán"),
             CloseButtonText = _loc.GetString("Common.Cancel", "Hủy"),
             DefaultButton = ContentDialogButton.Primary,
             XamlRoot = XamlRoot
         };
-        DialogService.ApplyObsidianDialogStyle(dlg);
+        DialogService.ApplyObsidianDialogStyle(dlg, DialogSize.Medium);
 
         if (await dlg.ShowAsync() == ContentDialogResult.Primary
             && walletCombo.SelectedItem is AccountSummary payWallet

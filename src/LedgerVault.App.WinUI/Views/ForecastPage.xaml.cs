@@ -216,24 +216,22 @@ public sealed partial class ForecastPage : Page, IPageShortcutTarget
         };
         durBox.SetPresets(1, 3, 6, 12);
 
-        var panel = new StackPanel { Spacing = 8, MinWidth = 340 };
-        panel.Children.Add(nameBox);
-        panel.Children.Add(kindCombo);
+        var panel = new StackPanel { Spacing = 8, MinWidth = 540, MaxWidth = 620 };
+        panel.Children.Add(DialogService.CreateTwoColumnRow(nameBox, kindCombo));
         panel.Children.Add(amtInput);
-        panel.Children.Add(startMonthBox);
-        panel.Children.Add(durBox);
+        panel.Children.Add(DialogService.CreateTwoColumnRow(startMonthBox, durBox));
 
         var dlg = new ContentDialog
         {
             Title = _loc.GetString("Forecast.AddWhatIf", "Thêm kịch bản giả định"),
-            Content = panel,
+            Content = DialogService.WrapInAdaptiveScroll(panel, XamlRoot),
             PrimaryButtonText = _loc.GetString("Common.Add", "Thêm"),
             CloseButtonText = _loc.GetString("Common.Cancel", "Hủy"),
             DefaultButton = ContentDialogButton.Primary,
             IsPrimaryButtonEnabled = false,
             XamlRoot = XamlRoot
         };
-        DialogService.ApplyObsidianDialogStyle(dlg);
+        DialogService.ApplyObsidianDialogStyle(dlg, DialogSize.Medium);
 
         nameBox.TextChanged += (_, _) => dlg.IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(nameBox.Text);
 

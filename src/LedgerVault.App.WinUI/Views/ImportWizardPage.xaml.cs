@@ -287,23 +287,21 @@ public sealed partial class ImportWizardPage : Page, IPageShortcutTarget
         };
         if (ViewModel.Categories.Count > 0) catCombo.SelectedIndex = 0;
 
-        var panel = new StackPanel { Spacing = 10, MinWidth = 360 };
-        panel.Children.Add(nameBox);
-        panel.Children.Add(opCombo);
-        panel.Children.Add(patternBox);
-        panel.Children.Add(catCombo);
+        var panel = new StackPanel { Spacing = 8, MinWidth = 520, MaxWidth = 600 };
+        panel.Children.Add(DialogService.CreateTwoColumnRow(nameBox, opCombo));
+        panel.Children.Add(DialogService.CreateTwoColumnRow(patternBox, catCombo));
 
         var dlg = new ContentDialog
         {
             Title = _loc.GetString("Import.AddRule", "Add Auto-Rule"),
-            Content = panel,
+            Content = DialogService.WrapInAdaptiveScroll(panel, XamlRoot),
             PrimaryButtonText = _loc.GetString("Common.Save", "Save"),
             CloseButtonText = _loc.GetString("Common.Cancel", "Cancel"),
             DefaultButton = ContentDialogButton.Primary,
             IsPrimaryButtonEnabled = false,
             XamlRoot = XamlRoot
         };
-        DialogService.ApplyObsidianDialogStyle(dlg);
+        DialogService.ApplyObsidianDialogStyle(dlg, DialogSize.Medium);
 
         void ValidateRule()
         {

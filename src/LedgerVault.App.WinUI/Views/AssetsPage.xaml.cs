@@ -159,23 +159,21 @@ public sealed partial class AssetsPage : Page, IPageShortcutTarget
         };
         var earlyRateBox = new Controls.UI.SmartNumberInput { Header = _loc.GetString("Savings.Dialog.EarlyRate", "Lãi suất rút trước hạn (%/năm)"), Minimum = 0, Maximum = 100, Step = 0.1m, DefaultValue = 0.1m, Value = sp is not null ? sp.EarlyRatePercent : 0.1m, Suffix = "%" };
 
-        var panel = new StackPanel { Spacing = 8, MinWidth = 340 };
-        panel.Children.Add(rateBox);
-        panel.Children.Add(termBox);
-        panel.Children.Add(startPicker);
+        var panel = new StackPanel { Spacing = 8, MinWidth = 540, MaxWidth = 620 };
+        panel.Children.Add(DialogService.CreateTwoColumnRow(rateBox, earlyRateBox));
+        panel.Children.Add(DialogService.CreateTwoColumnRow(termBox, startPicker));
         panel.Children.Add(rolloverCombo);
-        panel.Children.Add(earlyRateBox);
 
         var dlg = new ContentDialog
         {
             Title = _loc.Format("Savings.ConfigureTitle", "Cấu hình sổ — {0}", holding.AccountName),
-            Content = panel,
+            Content = DialogService.WrapInAdaptiveScroll(panel, XamlRoot),
             PrimaryButtonText = _loc.GetString("Common.Save", "Lưu"),
             CloseButtonText = _loc.GetString("Common.Cancel", "Hủy"),
             DefaultButton = ContentDialogButton.Primary,
             XamlRoot = XamlRoot
         };
-        DialogService.ApplyObsidianDialogStyle(dlg);
+        DialogService.ApplyObsidianDialogStyle(dlg, DialogSize.Medium);
 
         if (await dlg.ShowAsync() == ContentDialogResult.Primary)
         {
@@ -280,23 +278,21 @@ public sealed partial class AssetsPage : Page, IPageShortcutTarget
 
         var notesBox = new TextBox { Header = _loc.GetString("QuickTx.Notes", "Ghi chú (tùy chọn)") };
 
-        var panel = new StackPanel { Spacing = 8, MinWidth = 360 };
-        panel.Children.Add(modeCombo);
-        panel.Children.Add(payoutCombo);
-        panel.Children.Add(datePicker);
-        panel.Children.Add(interestInput);
+        var panel = new StackPanel { Spacing = 8, MinWidth = 540, MaxWidth = 620 };
+        panel.Children.Add(DialogService.CreateTwoColumnRow(modeCombo, payoutCombo));
+        panel.Children.Add(DialogService.CreateTwoColumnRow(datePicker, interestInput));
         panel.Children.Add(notesBox);
 
         var dlg = new ContentDialog
         {
             Title = _loc.Format("Savings.Settle.Title", "Đáo hạn / Tất toán — {0}", holding.AccountName),
-            Content = panel,
+            Content = DialogService.WrapInAdaptiveScroll(panel, XamlRoot),
             PrimaryButtonText = _loc.GetString("Savings.Settle.ConfirmBtn", "Xác nhận"),
             CloseButtonText = _loc.GetString("Common.Cancel", "Hủy"),
             DefaultButton = ContentDialogButton.Primary,
             XamlRoot = XamlRoot
         };
-        DialogService.ApplyObsidianDialogStyle(dlg);
+        DialogService.ApplyObsidianDialogStyle(dlg, DialogSize.Medium);
 
         if (await dlg.ShowAsync() == ContentDialogResult.Primary)
         {

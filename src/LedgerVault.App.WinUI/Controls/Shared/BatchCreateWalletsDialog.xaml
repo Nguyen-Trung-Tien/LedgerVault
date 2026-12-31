@@ -6,84 +6,119 @@
     xmlns:shared="using:LedgerVault.App.WinUI.Controls.Shared"
     DefaultButton="Primary">
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto"
-                  HorizontalScrollBarVisibility="Disabled"
-                  MaxHeight="560">
-        <StackPanel Spacing="10" MinWidth="480" MaxWidth="680">
-            <shared:NoticeStrip x:Name="ReportStrip"
-                                Severity="Info"
-                                IsClosable="False"
-                                IsOpen="False" />
+    <Grid RowSpacing="10" MinWidth="740" MaxWidth="820">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
 
-            <!-- Search + Category Group Filter -->
-            <Grid ColumnSpacing="8">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <TextBox x:Name="SearchTemplateBox"
-                         Grid.Column="0"
-                         Style="{StaticResource LedgerTextBoxStyle}"
-                         TextChanged="OnSearchTemplateChanged" />
-                <Button x:Name="SelectGroupBtn"
-                        Grid.Column="1"
-                        Style="{StaticResource LedgerButtonStyle}"
-                        MinHeight="32"
-                        Padding="10,0"
-                        Click="OnSelectGroupClick">
-                    <TextBlock x:Name="SelectGroupText" FontSize="12" />
-                </Button>
-                <Button x:Name="ClearQueueBtn"
-                        Grid.Column="2"
-                        Style="{StaticResource LedgerButtonStyle}"
-                        MinHeight="32"
-                        Padding="10,0"
-                        Click="OnClearQueueClick">
-                    <TextBlock x:Name="ClearQueueText" FontSize="12" />
-                </Button>
+        <shared:NoticeStrip x:Name="ReportStrip"
+                            Grid.Row="0"
+                            Severity="Info"
+                            IsClosable="False"
+                            IsOpen="False" />
+
+        <!-- Two-column split: Left = Template Catalog, Right = Editable Queue (no vertical scrolling back & forth) -->
+        <Grid Grid.Row="1" ColumnSpacing="14">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="320" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Left: Search + Group Chips + Template Catalog -->
+            <Grid Grid.Column="0" RowSpacing="8">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <Grid Grid.Row="0" ColumnSpacing="6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox x:Name="SearchTemplateBox"
+                             Grid.Column="0"
+                             Style="{StaticResource LedgerTextBoxStyle}"
+                             TextChanged="OnSearchTemplateChanged" />
+                    <Button x:Name="SelectGroupBtn"
+                            Grid.Column="1"
+                            Style="{StaticResource LedgerButtonStyle}"
+                            MinHeight="32"
+                            Padding="10,0"
+                            Click="OnSelectGroupClick">
+                        <TextBlock x:Name="SelectGroupText" FontSize="12" />
+                    </Button>
+                </Grid>
+
+                <layout:ResponsiveWrapPanel x:Name="GroupChipsPanel"
+                                            Grid.Row="1"
+                                            HorizontalSpacing="5"
+                                            VerticalSpacing="5" />
+
+                <Border Grid.Row="2"
+                        Background="{ThemeResource Brush.Surface.L1}"
+                        BorderBrush="{ThemeResource Brush.Border.Hairline}"
+                        BorderThickness="1"
+                        CornerRadius="6"
+                        Padding="8">
+                    <ScrollViewer x:Name="CatalogScroll"
+                                  VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled"
+                                  MaxHeight="360">
+                        <layout:ResponsiveWrapPanel x:Name="TemplateCatalogPanel"
+                                                    HorizontalSpacing="5"
+                                                    VerticalSpacing="5" />
+                    </ScrollViewer>
+                </Border>
             </Grid>
 
-            <!-- Group Filter Chips -->
-            <layout:ResponsiveWrapPanel x:Name="GroupChipsPanel"
-                                        HorizontalSpacing="6"
-                                        VerticalSpacing="6" />
+            <!-- Right: Queue Header + Editable Queue Rows -->
+            <Grid Grid.Column="1" RowSpacing="8">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
 
-            <!-- Template Catalog Chips -->
-            <Border Background="{ThemeResource Brush.Surface.L1}"
-                    BorderBrush="{ThemeResource Brush.Border.Hairline}"
-                    BorderThickness="1"
-                    CornerRadius="6"
-                    Padding="8">
-                <layout:ResponsiveWrapPanel x:Name="TemplateCatalogPanel"
-                                            HorizontalSpacing="6"
-                                            VerticalSpacing="6" />
-            </Border>
+                <Grid Grid.Row="0" ColumnSpacing="6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="QueueHeadingText"
+                               Grid.Column="0"
+                               Style="{StaticResource MicroLabelTextStyle}"
+                               VerticalAlignment="Center" />
+                    <Button Grid.Column="1"
+                            Style="{StaticResource LedgerButtonStyle}"
+                            MinHeight="28"
+                            Padding="9,0"
+                            Click="OnAddCustomRowClick">
+                        <StackPanel Orientation="Horizontal" Spacing="5">
+                            <FontIcon Glyph="&#xE710;" FontSize="11" />
+                            <TextBlock x:Name="AddCustomRowText" FontSize="12" />
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="ClearQueueBtn"
+                            Grid.Column="2"
+                            Style="{StaticResource LedgerButtonStyle}"
+                            MinHeight="28"
+                            Padding="9,0"
+                            Click="OnClearQueueClick">
+                        <TextBlock x:Name="ClearQueueText" FontSize="12" />
+                    </Button>
+                </Grid>
 
-            <!-- Queue Header -->
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <TextBlock x:Name="QueueHeadingText"
-                           Grid.Column="0"
-                           Style="{StaticResource MicroLabelTextStyle}"
-                           VerticalAlignment="Center" />
-                <Button Grid.Column="1"
-                        Style="{StaticResource LedgerButtonStyle}"
-                        MinHeight="28"
-                        Padding="10,0"
-                        Click="OnAddCustomRowClick">
-                    <StackPanel Orientation="Horizontal" Spacing="5">
-                        <FontIcon Glyph="&#xE710;" FontSize="11" />
-                        <TextBlock x:Name="AddCustomRowText" FontSize="12" />
-                    </StackPanel>
-                </Button>
+                <ScrollViewer x:Name="QueueScroll"
+                              Grid.Row="1"
+                              VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled"
+                              MaxHeight="420">
+                    <StackPanel x:Name="QueueRowsPanel" Spacing="8" />
+                </ScrollViewer>
             </Grid>
-
-            <!-- Editable Queue Rows -->
-            <StackPanel x:Name="QueueRowsPanel" Spacing="8" />
-        </StackPanel>
-    </ScrollViewer>
+        </Grid>
+    </Grid>
 </ContentDialog>

@@ -13,6 +13,16 @@ public enum DialogVariant
     Success
 }
 
+public enum DialogSize
+{
+    /// <summary>Default confirm / simple 1-3 field dialog (max 548px).</summary>
+    Compact,
+    /// <summary>2-column form modal (max 680px) to eliminate vertical scrolling.</summary>
+    Medium,
+    /// <summary>Split-pane / multi-row builder modal (max 880px).</summary>
+    Wide
+}
+
 /// <summary>
 /// Async modal dialog and feedback service supporting all 4 Obsidian Vault variants:
 /// 1) ConfirmDialog (Standard / Danger)
@@ -62,7 +72,7 @@ public sealed class DialogService(LocalizationService loc)
         }
     }
 
-    public static void ApplyObsidianDialogStyle(ContentDialog dialog)
+    public static void ApplyObsidianDialogStyle(ContentDialog dialog, DialogSize size = DialogSize.Compact)
     {
         if (dialog.XamlRoot?.Content is FrameworkElement rootElement)
         {
@@ -87,6 +97,61 @@ public sealed class DialogService(LocalizationService loc)
         {
             dialog.PrimaryButtonStyle = primaryStyle;
         }
+
+        double targetMaxWidth = size switch
+        {
+            DialogSize.Wide => 880,
+            DialogSize.Medium => 680,
+            _ => 548
+        };
+
+        double targetMaxHeight = 860;
+        if (dialog.XamlRoot is { Size.Width: > 0, Size.Height: > 0 } root)
+        {
+            targetMaxWidth = Math.Min(targetMaxWidth, Math.Max(360, root.Size.Width - 48));
+            targetMaxHeight = Math.Max(420, root.Size.Height - 48);
+        }
+
+        dialog.Resources["ContentDialogMaxWidth"] = targetMaxWidth;
+        dialog.Resources["ContentDialogMaxHeight"] = targetMaxHeight;
+        dialog.Resources["ContentDialogPadding"] = new Thickness(20, 16, 20, 16);
+        dialog.Resources["ContentDialogTitleMargin"] = new Thickness(0, 0, 0, 10);
+    }
+
+    /// <summary>
+    /// Creates an equal-width 2-column horizontal row for form modals to keep dialogs compact and scroll-free.
+    /// </summary>
+    public static Grid CreateTwoColumnRow(UIElement left, UIElement right, double spacing = 12)
+    {
+        var grid = new Grid { ColumnSpacing = spacing };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        Grid.SetColumn((FrameworkElement)left, 0);
+        Grid.SetColumn((FrameworkElement)right, 1);
+        grid.Children.Add(left);
+        grid.Children.Add(right);
+        return grid;
+    }
+
+    /// <summary>
+    /// Wraps modal content in a safety ScrollViewer whose MaxHeight adapts to the window viewport,
+    /// so normal dialogs render without scrollbars while very small displays remain safely scrollable.
+    /// </summary>
+    public static ScrollViewer WrapInAdaptiveScroll(FrameworkElement content, XamlRoot? xamlRoot, double chromeReserve = 190)
+    {
+        double maxHeight = 680;
+        if (xamlRoot is { Size.Height: > 0 } root)
+        {
+            maxHeight = Math.Max(300, root.Size.Height - chromeReserve);
+        }
+
+        return new ScrollViewer
+        {
+            Content = content,
+            MaxHeight = maxHeight,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
+        };
     }
 
     public async Task<bool> ConfirmAsync(

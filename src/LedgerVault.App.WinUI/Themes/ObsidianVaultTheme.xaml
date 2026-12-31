@@ -511,6 +511,12 @@
     </Style>
 
     <!-- Synchronized ContentDialog Style (Light/Dark L3 surface, 1px hairline border, Radius.LG 12px) -->
+    <!-- Tighter chrome padding so modal forms fit cleanly without unnecessary vertical scrolling -->
+    <Thickness x:Key="ContentDialogPadding">20,16,20,16</Thickness>
+    <Thickness x:Key="ContentDialogTitleMargin">0,0,0,10</Thickness>
+    <x:Double x:Key="ContentDialogMaxWidth">720</x:Double>
+    <x:Double x:Key="ContentDialogMaxHeight">860</x:Double>
+
     <Style x:Key="ObsidianContentDialogStyle" TargetType="ContentDialog">
         <Setter Property="Background" Value="{ThemeResource Brush.Surface.L2}" />
         <Setter Property="BorderBrush" Value="{ThemeResource Brush.Border.Hairline}" />

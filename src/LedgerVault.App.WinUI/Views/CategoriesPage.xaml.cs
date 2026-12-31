@@ -202,11 +202,9 @@ public sealed partial class CategoriesPage : Page, IPageShortcutTarget
             PopulateParents(isExpense ? CategoryKind.Expense : CategoryKind.Income);
         };
 
-        var panel = new StackPanel { Spacing = 10, MinWidth = 320 };
-        panel.Children.Add(nameBox);
-        panel.Children.Add(kindCombo);
-        panel.Children.Add(parentCombo);
-        panel.Children.Add(iconCombo);
+        var panel = new StackPanel { Spacing = 8, MinWidth = 520, MaxWidth = 600 };
+        panel.Children.Add(DialogService.CreateTwoColumnRow(nameBox, kindCombo));
+        panel.Children.Add(DialogService.CreateTwoColumnRow(parentCombo, iconCombo));
         panel.Children.Add(essentialToggle);
 
         var dlg = new ContentDialog
@@ -214,14 +212,14 @@ public sealed partial class CategoriesPage : Page, IPageShortcutTarget
             Title = existing is null
                 ? _loc.GetString("Categories.AddButton", "Thêm danh mục")
                 : _loc.GetString("Categories.EditButton", "Sửa danh mục"),
-            Content = panel,
+            Content = DialogService.WrapInAdaptiveScroll(panel, XamlRoot),
             PrimaryButtonText = _loc.GetString("Common.Save", "Lưu"),
             CloseButtonText = _loc.GetString("Common.Cancel", "Hủy"),
             DefaultButton = ContentDialogButton.Primary,
             IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(nameBox.Text),
             XamlRoot = XamlRoot
         };
-        DialogService.ApplyObsidianDialogStyle(dlg);
+        DialogService.ApplyObsidianDialogStyle(dlg, DialogSize.Medium);
 
         nameBox.TextChanged += (_, _) => dlg.IsPrimaryButtonEnabled = !string.IsNullOrWhiteSpace(nameBox.Text);
 

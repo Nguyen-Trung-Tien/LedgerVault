@@ -116,7 +116,11 @@ public sealed partial class QuickTransactionDialog : ContentDialog
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
-        DialogService.ApplyObsidianDialogStyle(this);
+        DialogService.ApplyObsidianDialogStyle(this, DialogSize.Medium);
+        if (XamlRoot is { Size.Height: > 0 } root)
+        {
+            DialogScroll.MaxHeight = Math.Max(340, root.Size.Height - 190);
+        }
         DestAmountInput.AmountMinorChanged += (_, _) => UpdateFxRatePreview();
         AmountInput.AmountMinorChanged += (_, _) =>
         {

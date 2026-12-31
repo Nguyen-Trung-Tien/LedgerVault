@@ -114,7 +114,13 @@ public sealed partial class BatchCreateWalletsDialog : ContentDialog
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
-        DialogService.ApplyObsidianDialogStyle(this);
+        DialogService.ApplyObsidianDialogStyle(this, DialogSize.Wide);
+        if (XamlRoot is { Size.Height: > 0 } root)
+        {
+            var avail = Math.Max(260, root.Size.Height - 240);
+            QueueScroll.MaxHeight = avail;
+            CatalogScroll.MaxHeight = Math.Max(200, avail - 76);
+        }
         var listRes = await _accountService.ListAccountsAsync(ActiveVaultId, includeArchived: true);
         _existingNames.Clear();
         if (listRes.IsSuccess && listRes.Value is not null)

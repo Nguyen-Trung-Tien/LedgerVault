@@ -7,8 +7,10 @@
     xmlns:layout="using:LedgerVault.App.WinUI.Controls.Layout"
     DefaultButton="Primary">
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="560">
-        <StackPanel Spacing="9" MinWidth="320" MaxWidth="460">
+    <ScrollViewer x:Name="DialogScroll"
+                  VerticalScrollBarVisibility="Auto"
+                  HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Spacing="8" MinWidth="540" MaxWidth="620">
             <!-- Mode Selector: Expense / Income / Transfer -->
             <Grid ColumnSpacing="6">
                 <Grid.ColumnDefinitions>
@@ -20,7 +22,7 @@
                               Grid.Column="0"
                               Style="{StaticResource LedgerToggleButtonStyle}"
                               HorizontalAlignment="Stretch"
-                              MinHeight="34"
+                              MinHeight="32"
                               IsChecked="True"
                               Tag="expense"
                               Click="OnModeTabClick">
@@ -33,7 +35,7 @@
                               Grid.Column="1"
                               Style="{StaticResource LedgerToggleButtonStyle}"
                               HorizontalAlignment="Stretch"
-                              MinHeight="34"
+                              MinHeight="32"
                               Tag="income"
                               Click="OnModeTabClick">
                     <StackPanel Orientation="Horizontal" Spacing="5">
@@ -45,7 +47,7 @@
                               Grid.Column="2"
                               Style="{StaticResource LedgerToggleButtonStyle}"
                               HorizontalAlignment="Stretch"
-                              MinHeight="34"
+                              MinHeight="32"
                               Tag="transfer"
                               Click="OnModeTabClick">
                     <StackPanel Orientation="Horizontal" Spacing="5">
@@ -64,7 +66,7 @@
             <ui:CurrencyInput x:Name="AmountInput" CurrencyCode="VND" ShowQuickChips="True" />
 
             <!-- Accounts & Date -->
-            <layout:ResponsiveFormGrid Columns="2" CollapseWidth="420" ColumnSpacing="10" RowSpacing="10">
+            <layout:ResponsiveFormGrid Columns="2" CollapseWidth="460" ColumnSpacing="12" RowSpacing="8">
                 <ComboBox x:Name="PrimaryAccountCombo"
                           Style="{StaticResource LedgerComboBoxStyle}"
                           HorizontalAlignment="Stretch"
@@ -72,12 +74,24 @@
                 <ui:SmartDateInput x:Name="EntryDatePicker" ShowQuickChips="True" />
             </layout:ResponsiveFormGrid>
 
-            <!-- Destination Account (Transfer mode only) -->
-            <ComboBox x:Name="DestinationAccountCombo"
-                      Style="{StaticResource LedgerComboBoxStyle}"
-                      HorizontalAlignment="Stretch"
-                      Visibility="Collapsed"
-                      SelectionChanged="OnDestinationAccountChanged" />
+            <!-- Destination Account & Transfer Fee (Transfer mode only, 2 columns) -->
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <ComboBox x:Name="DestinationAccountCombo"
+                          Grid.Column="0"
+                          Style="{StaticResource LedgerComboBoxStyle}"
+                          HorizontalAlignment="Stretch"
+                          Visibility="Collapsed"
+                          SelectionChanged="OnDestinationAccountChanged" />
+                <ui:CurrencyInput x:Name="TransferFeeInput"
+                                  Grid.Column="1"
+                                  CurrencyCode="VND"
+                                  ShowQuickChips="False"
+                                  Visibility="Collapsed" />
+            </Grid>
 
             <!-- Cross-Currency Transfer Amount (only shown when From.Currency != To.Currency) -->
             <StackPanel x:Name="FxTransferPanel" Spacing="4" Visibility="Collapsed">
@@ -87,12 +101,6 @@
                            FontSize="11.5"
                            Foreground="{ThemeResource Brush.Text.Secondary}" />
             </StackPanel>
-
-            <!-- Optional Transfer Fee (Transfer mode only) -->
-            <ui:CurrencyInput x:Name="TransferFeeInput"
-                              CurrencyCode="VND"
-                              ShowQuickChips="False"
-                              Visibility="Collapsed" />
 
             <!-- Friendly guard when Transfer mode has < 2 wallet accounts -->
             <StackPanel x:Name="TransferNeedTwoWalletsPanel" Spacing="6" Visibility="Collapsed">
@@ -153,12 +161,6 @@
 
             <!-- Category (Expense/Income mode only) + Quick-create inline -->
             <StackPanel x:Name="CategorySection" Spacing="6">
-                <CheckBox x:Name="RefundCheckBox"
-                          Visibility="Collapsed" />
-                <CheckBox x:Name="SplitModeCheckBox"
-                          Checked="OnSplitModeToggled"
-                          Unchecked="OnSplitModeToggled" />
-
                 <StackPanel x:Name="SingleCategoryRow" Spacing="6">
                     <Grid ColumnSpacing="6">
                         <Grid.ColumnDefinitions>
@@ -173,7 +175,7 @@
                                 Grid.Column="1"
                                 Style="{StaticResource LedgerButtonStyle}"
                                 VerticalAlignment="Bottom"
-                                MinHeight="34"
+                                MinHeight="32"
                                 Padding="10,0"
                                 AutomationProperties.Name="Quick add category"
                                 Click="OnToggleQuickCategoryClick">
@@ -191,13 +193,24 @@
                                  Style="{StaticResource LedgerTextBoxStyle}" />
                         <Button Grid.Column="1"
                                 Style="{StaticResource LedgerPrimaryButtonStyle}"
-                                MinHeight="34"
+                                MinHeight="32"
                                 Padding="12,0"
                                 Click="OnCreateQuickCategoryClick">
                             <TextBlock x:Name="CreateQuickCatBtnText" FontSize="12" />
                         </Button>
                     </Grid>
                 </StackPanel>
+
+                <!-- Compact inline toggles for Split & Refund -->
+                <layout:ResponsiveWrapPanel HorizontalSpacing="16" VerticalSpacing="2">
+                    <CheckBox x:Name="SplitModeCheckBox"
+                              MinWidth="0"
+                              Checked="OnSplitModeToggled"
+                              Unchecked="OnSplitModeToggled" />
+                    <CheckBox x:Name="RefundCheckBox"
+                              MinWidth="0"
+                              Visibility="Collapsed" />
+                </layout:ResponsiveWrapPanel>
 
                 <!-- Split Transaction Lines (shown when SplitModeCheckBox is checked) -->
                 <StackPanel x:Name="SplitLinesSection" Spacing="6" Visibility="Collapsed">
@@ -210,7 +223,7 @@
                         <Button x:Name="AddSplitRowBtn"
                                 Grid.Column="0"
                                 Style="{StaticResource LedgerButtonStyle}"
-                                MinHeight="30"
+                                MinHeight="28"
                                 Padding="10,0"
                                 Click="OnAddSplitRowClick">
                             <StackPanel Orientation="Horizontal" Spacing="5">
@@ -229,17 +242,20 @@
                 </StackPanel>
             </StackPanel>
 
-            <!-- Description & Notes -->
-            <AutoSuggestBox x:Name="DescriptionBox"
-                            TextChanged="OnDescriptionTextChanged"
-                            SuggestionChosen="OnDescriptionSuggestionChosen" />
-            <TextBox x:Name="NotesBox"
-                     Style="{StaticResource LedgerTextBoxStyle}"
-                     AcceptsReturn="True"
-                     TextWrapping="Wrap"
-                     MinHeight="56" />
+            <!-- Description & Notes side-by-side (2 columns to avoid vertical scroll) -->
+            <layout:ResponsiveFormGrid Columns="2" CollapseWidth="460" ColumnSpacing="12" RowSpacing="8">
+                <AutoSuggestBox x:Name="DescriptionBox"
+                                TextChanged="OnDescriptionTextChanged"
+                                SuggestionChosen="OnDescriptionSuggestionChosen" />
+                <TextBox x:Name="NotesBox"
+                         Style="{StaticResource LedgerTextBoxStyle}"
+                         AcceptsReturn="True"
+                         TextWrapping="Wrap"
+                         MinHeight="34"
+                         MaxHeight="72" />
+            </layout:ResponsiveFormGrid>
 
-            <CheckBox x:Name="AddAnotherCheckBox" IsChecked="False" />
+            <CheckBox x:Name="AddAnotherCheckBox" IsChecked="False" MinHeight="24" />
         </StackPanel>
     </ScrollViewer>
 </ContentDialog>

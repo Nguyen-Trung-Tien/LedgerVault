@@ -618,32 +618,24 @@ public sealed partial class SettingsPage : Page, IPageShortcutTarget
 
         var inlineError = new NoticeStrip { Severity = NoticeSeverity.Error, IsOpen = false };
 
-        var panel = new StackPanel { Spacing = 10, MinWidth = 380 };
-        panel.Children.Add(nameBox);
-        panel.Children.Add(currCombo);
+        var panel = new StackPanel { Spacing = 8, MinWidth = 540, MaxWidth = 620 };
+        panel.Children.Add(DialogService.CreateTwoColumnRow(nameBox, currCombo));
         panel.Children.Add(templateCombo);
-        panel.Children.Add(pinBox);
-        panel.Children.Add(confirmPinBox);
+        panel.Children.Add(DialogService.CreateTwoColumnRow(pinBox, confirmPinBox));
         panel.Children.Add(switchCheck);
         panel.Children.Add(inlineError);
 
         var dlg = new ContentDialog
         {
             Title = _loc.GetString("Vault.CreateTitle", "Tạo Vault mới"),
-            Content = new ScrollViewer
-            {
-                Content = panel,
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-                MaxHeight = 520
-            },
+            Content = DialogService.WrapInAdaptiveScroll(panel, XamlRoot),
             PrimaryButtonText = _loc.GetString("Common.Confirm", "Xác nhận"),
             CloseButtonText = _loc.GetString("Common.Cancel", "Hủy"),
             DefaultButton = ContentDialogButton.Primary,
             IsPrimaryButtonEnabled = false,
             XamlRoot = XamlRoot
         };
-        DialogService.ApplyObsidianDialogStyle(dlg);
+        DialogService.ApplyObsidianDialogStyle(dlg, DialogSize.Medium);
 
         void UpdateCreateEnabled()
         {

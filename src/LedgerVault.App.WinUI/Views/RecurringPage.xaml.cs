@@ -258,14 +258,11 @@ public sealed partial class RecurringPage : Page, IPageShortcutTarget
             HorizontalAlignment = HorizontalAlignment.Stretch
         };
 
-        var panel = new StackPanel { Spacing = 10, MinWidth = 340, MaxWidth = 440 };
+        var panel = new StackPanel { Spacing = 8, MinWidth = 540, MaxWidth = 620 };
         panel.Children.Add(inlineError);
-        panel.Children.Add(nameBox);
-        panel.Children.Add(amountInput);
-        panel.Children.Add(freqCombo);
-        panel.Children.Add(duePicker);
-        panel.Children.Add(fromCombo);
-        panel.Children.Add(toCombo);
+        panel.Children.Add(DialogService.CreateTwoColumnRow(nameBox, amountInput));
+        panel.Children.Add(DialogService.CreateTwoColumnRow(freqCombo, duePicker));
+        panel.Children.Add(DialogService.CreateTwoColumnRow(fromCombo, toCombo));
         panel.Children.Add(categoryCombo);
 
         var dlg = new ContentDialog
@@ -273,13 +270,13 @@ public sealed partial class RecurringPage : Page, IPageShortcutTarget
             Title = editing is not null
                 ? _loc.GetString("Recurring.EditRule", "Sửa lịch định kỳ")
                 : _loc.GetString("Recurring.AddRule", "Thêm lịch định kỳ"),
-            Content = new ScrollViewer { Content = panel, MaxHeight = 520, VerticalScrollBarVisibility = ScrollBarVisibility.Auto },
+            Content = DialogService.WrapInAdaptiveScroll(panel, XamlRoot),
             PrimaryButtonText = _loc.GetString("Common.Save", "Lưu"),
             CloseButtonText = _loc.GetString("Common.Cancel", "Hủy"),
             DefaultButton = ContentDialogButton.Primary,
             XamlRoot = XamlRoot
         };
-        DialogService.ApplyObsidianDialogStyle(dlg);
+        DialogService.ApplyObsidianDialogStyle(dlg, DialogSize.Medium);
 
         dlg.PrimaryButtonClick += async (_, args) =>
         {
