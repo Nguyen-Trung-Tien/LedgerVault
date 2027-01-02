@@ -6,8 +6,8 @@
   <ItemGroup>
     <!-- MVVM & DI -->
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="10.0.16" />
-    <PackageVersion Include="Microsoft.Extensions.Logging" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
+    <PackageVersion Include="Microsoft.Extensions.Logging" Version="11.0.1" />
 
     <!-- Storage & SQLCipher -->
     <PackageVersion Include="Microsoft.Data.Sqlite.Core" Version="10.0.16" />
